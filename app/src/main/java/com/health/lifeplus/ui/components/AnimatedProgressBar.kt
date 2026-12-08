@@ -1,0 +1,201 @@
+package com.health.lifeplus.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.launch
+
+private data class Particle(
+    val vx: Float,
+    val vy: Float,
+    val size: Float,
+    val tint: Color,
+)
+
+/**
+ * Goal progress bar driven by [fillProgress] 0→1 (usually from [rememberProgressDrive]).
+ * Exact completion: one-shot shine + particle burst.
+ * Over: gentle pulse. Not over: looping light-flow.
+ */
+@Composable
+fun AnimatedProgressBar(
+    fraction: Float,
+    color: Color,
+    mode: ProgressMode,
+    fillProgress: Float,
+    replayKey: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLifePlusColors.current
+    val motion = rememberMotionEnabled()
+    val targetFill = fraction.coerceIn(0f, 1f)
+    val fill = (targetFill * fillProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+    val finished = fillProgress >= 0.995f && targetFill > 0.001f
+    var celebrateDone by rememberSaveable(replayKey) { mutableStateOf(false) }
+    val shineAnim = remember(replayKey) { Animatable(0f) }
+    val burstAnim = remember(replayKey) { Animatable(0f) }
+    val particles = remember(replayKey) {
+        List(12) { index ->
+            val angle = (-60f + index * 11f) * (PI.toFloat() / 180f)
+            Particle(
+                vx = cos(angle) * (0.45f + Random.nextFloat() * 0.55f),
+                vy = sin(angle) * (0.30f + Random.nextFloat() * 0.45f) - 0.40f,
+                size = 1.5f + Random.nextFloat() * 1.7f,
+                tint = listOf(color, Color.White, Color(0xFFFFE7B5))[index % 3],
+            )
+        }
+    }
+
+    LaunchedEffect(finished, mode, motion, replayKey) {
+        if (!finished || celebrateDone || !motion) return@LaunchedEffect
+        if (mode != ProgressMode.Exact || targetFill < 0.995f) return@LaunchedEffect
+        celebrateDone = true
+        shineAnim.snapTo(0f)
+        burstAnim.snapTo(0f)
+        launch {
+            shineAnim.animateTo(1f, tween(780, easing = LinearEasing))
+            shineAnim.snapTo(0f)
+        }
+        launch {
+            burstAnim.animateTo(1f, tween(980, easing = LinearEasing))
+            burstAnim.snapTo(0f)
+        }
+    }
+
+    val infinite = rememberInfiniteTransition(label = "barLoop")
+    val flow by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "lightFlow",
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.82f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "overPulse",
+    )
+
+    val shine = shineAnim.value
+    val burst = burstAnim.value
+    Box(
+        modifier
+            .height(6.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(targetFill, 0f..1f)
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val barTop = 0f
+            val barHeight = size.height
+            val radius = CornerRadius(barHeight / 2f, barHeight / 2f)
+            val barOffset = Offset(0f, barTop)
+            drawRoundRect(
+                color = colors.track,
+                topLeft = barOffset,
+                size = Size(size.width, barHeight),
+                cornerRadius = radius,
+            )
+            if (fill <= 0.001f) return@Canvas
+            val fillWidth = size.width * fill
+            val pulseAlpha = if (mode == ProgressMode.Over && motion && finished) pulse else 1f
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        color.copy(alpha = 0.72f * pulseAlpha),
+                        color.copy(alpha = pulseAlpha),
+                        Color.White.copy(alpha = 0.78f * pulseAlpha),
+                    ),
+                    endX = fillWidth,
+                ),
+                topLeft = barOffset,
+                size = Size(fillWidth, barHeight),
+                cornerRadius = radius,
+            )
+            if (mode != ProgressMode.Over && motion && fill > 0.05f) {
+                val band = fillWidth * 0.30f
+                val x = -band + (fillWidth + band) * flow
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.45f to Color.White.copy(alpha = 0.26f),
+                            1f to Color.Transparent,
+                        ),
+                        startX = x,
+                        endX = x + band,
+                    ),
+                    topLeft = barOffset,
+                    size = Size(fillWidth, barHeight),
+                )
+            }
+            if (shine in 0.001f..0.999f && fillWidth > 0f) {
+                val band = fillWidth * 0.44f
+                val x = -band + (fillWidth + band) * shine
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.5f to Color.White.copy(alpha = 0.78f),
+                            1f to Color.Transparent,
+                        ),
+                        startX = x,
+                        endX = x + band,
+                    ),
+                    topLeft = barOffset,
+                    size = Size(fillWidth, barHeight),
+                )
+            }
+            if (burst in 0.001f..0.999f) {
+                val origin = Offset(fillWidth.coerceAtMost(size.width) - 2.dp.toPx(), size.height / 2f)
+                particles.forEach { particle ->
+                    val life = burst
+                    val px = origin.x + particle.vx * life * size.width * 0.20f
+                    val py = origin.y + particle.vy * life * size.height * 2.0f
+                    val alpha = (1f - life).coerceIn(0f, 1f) * 0.85f
+                    drawCircle(
+                        color = particle.tint.copy(alpha = alpha),
+                        radius = particle.size.dp.toPx() * (1f - life * 0.35f),
+                        center = Offset(px, py),
+                    )
+                }
+            }
+        }
+    }
+}

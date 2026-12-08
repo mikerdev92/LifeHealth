@@ -1,0 +1,1099 @@
+package com.health.lifeplus.ui.dashboard
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.health.lifeplus.R
+import com.health.lifeplus.domain.PresentedEntry
+import com.health.lifeplus.domain.PresentedFeature
+import com.health.lifeplus.domain.PresentedItem
+import com.health.lifeplus.domain.formatLiveLine
+import com.health.lifeplus.domain.formatMinutes
+import com.health.lifeplus.ui.components.AnimatedProgressBar
+import com.health.lifeplus.ui.components.BrandIcon
+import com.health.lifeplus.ui.components.CountUpText
+import com.health.lifeplus.ui.components.DashboardIconButton
+import com.health.lifeplus.ui.components.GlowProgressRing
+import com.health.lifeplus.ui.components.Glyph
+import com.health.lifeplus.ui.components.GoalCelebrateHost
+import com.health.lifeplus.ui.components.HabitOrb
+import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.progressMode
+import com.health.lifeplus.ui.components.rememberMotionEnabled
+import com.health.lifeplus.ui.components.rememberSyncedProgress
+import com.health.lifeplus.ui.components.riseIn
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import com.health.lifeplus.ui.theme.LifePlusType
+import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.itemColor
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+internal val DashboardBarClearance = 124.dp
+
+@Composable
+fun TodayScreen(
+    state: TodayUiState,
+    onEvent: (TodayEvent) -> Unit,
+    onOpenMe: () -> Unit,
+) {
+    val scroll = rememberScrollState()
+    GoalCelebrateHost(
+        loading = state.loading,
+        selectedDate = state.selectedDate,
+        items = state.items,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = DashboardBarClearance),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                DashboardHeader(onOpenMe)
+                DateStrip(state, onEvent)
+                if (state.loading) {
+                    LoadingCard()
+                } else {
+                    ItemCard(state, onEvent)
+                    OverviewHeader()
+                    RingRow(
+                        items = state.items.filter { it.hasGoal },
+                        selectedDate = state.selectedDate,
+                        modifier = Modifier.graphicsLayer { alpha = 0.82f },
+                    )
+                    SummaryRow(state)
+                    state.steps?.let { StepsCard(it, state.selectedDate) }
+                    state.sleep?.let { SleepCard(it, state.selectedDate) }
+                    TimelineCard(state, onEvent)
+                    NotesCard(state, onEvent)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardHeader(onOpenMe: () -> Unit) {
+    val settingsDescription = stringResource(R.string.open_settings)
+    Row(Modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
+        BrandIcon("leaf", Modifier.size(42.dp))
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            LifeText(stringResource(R.string.app_name), LifePlusType.section)
+            LifeText(stringResource(R.string.tagline), LifePlusType.caption, muted = true)
+        }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onOpenMe)
+                .semantics { contentDescription = settingsDescription },
+            contentAlignment = Alignment.Center,
+        ) {
+            BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun DateStrip(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+    val locale = Locale.getDefault()
+    val formatted = remember(state.selectedDate, locale) {
+        DateTimeFormatter.ofPattern("MMM d (EEE)", locale).format(state.selectedDate)
+    }
+    val label = when {
+        state.isToday -> stringResource(R.string.date_today, formatted)
+        state.isYesterday -> stringResource(R.string.date_yesterday, formatted)
+        else -> formatted
+    }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val jumpToday = stringResource(R.string.jump_today)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(24.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        DayArrow(
+            forward = false,
+            enabled = true,
+            mirror = rtl,
+            description = stringResource(R.string.previous_day),
+            onClick = { onEvent(TodayEvent.PreviousDay) },
+        )
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onEvent(TodayEvent.JumpToToday) }
+                .semantics { contentDescription = jumpToday }
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BrandIcon("calendar", Modifier.size(22.dp))
+            LifeText(label, LifePlusType.label, modifier = Modifier.padding(start = 8.dp))
+        }
+        DayArrow(
+            forward = true,
+            enabled = !state.isToday,
+            mirror = rtl,
+            description = stringResource(if (state.isToday) R.string.next_day_unavailable else R.string.next_day),
+            onClick = { onEvent(TodayEvent.NextDay) },
+        )
+    }
+}
+
+@Composable
+private fun DayArrow(
+    forward: Boolean,
+    enabled: Boolean,
+    mirror: Boolean,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    val rotation = when {
+        forward && !mirror -> 180f
+        !forward && mirror -> 180f
+        else -> 0f
+    }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics {
+                contentDescription = description
+                if (!enabled) disabled()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Glyph(
+            "chevron",
+            if (enabled) colors.ink else colors.muted.copy(alpha = 0.4f),
+            Modifier.size(18.dp).rotate(rotation),
+        )
+    }
+}
+
+@Composable
+private fun LoadingCard() {
+    Box(Modifier.fillMaxWidth().glassSurface(24.dp).padding(22.dp)) {
+        LifeText(stringResource(R.string.loading_today), LifePlusType.body, muted = true)
+    }
+}
+
+@Composable
+private fun ItemCard(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().glassSurface(26.dp).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        state.items.forEachIndexed { index, item ->
+            ItemRow(item, state.selectedDate, index, onEvent)
+        }
+    }
+}
+
+@Composable
+private fun ItemRow(
+    item: PresentedItem,
+    selectedDate: LocalDate,
+    index: Int,
+    onEvent: (TodayEvent) -> Unit,
+) {
+    val tint = itemColor(item.colorKey)
+    val alert = itemColor("coral")
+    val value = item.valueText ?: stringResource(R.string.no_data)
+    val rowDescription = stringResource(R.string.item_row, item.title, value)
+    val customDescription = stringResource(R.string.log_custom, item.title)
+    val locale = Locale.getDefault()
+    val progress = rememberSyncedProgress(
+        replayKey = "${item.id}|$selectedDate",
+        ready = item.hasData || item.hasGoal,
+    )
+    val shownTotal = item.total * progress.toDouble()
+    val mode = progressMode(
+        aboveGoal = item.aboveGoal,
+        met = item.met,
+        total = item.total,
+        goal = item.goalValue,
+    )
+    val motion = rememberMotionEnabled()
+    val infinite = rememberInfiniteTransition(label = "iconPulse")
+    val pulseAnim by infinite.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "iconPulseScale",
+    )
+    val overPulse = if (item.aboveGoal && motion) pulseAnim else 1f
+    val iconDiameter = 48.dp
+    val stepGap = 4.dp
+    val stepDiameter = (iconDiameter - stepGap) / 2
+    Row(Modifier.riseIn(index + 1), verticalAlignment = Alignment.CenterVertically) {
+        ItemBadge(
+            iconKey = item.iconKey,
+            tint = if (item.aboveGoal) alert else tint,
+            diameter = iconDiameter,
+            modifier = Modifier.graphicsLayer {
+                scaleX = overPulse
+                scaleY = overPulse
+                alpha = if (item.aboveGoal) 0.82f + 0.18f * ((overPulse - 0.92f) / 0.16f) else 1f
+            },
+        )
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp)
+                .semantics { contentDescription = rowDescription },
+        ) {
+            LifeText(item.title, LifePlusType.label)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onEvent(TodayEvent.OpenQuickAdd(item.id)) }
+                    .semantics { contentDescription = customDescription },
+            ) {
+                if (item.hasData) {
+                    LifeText(
+                        text = formatLiveLine(
+                            shown = shownTotal,
+                            goal = item.goalValue,
+                            hasGoal = item.hasGoal,
+                            duration = item.duration,
+                            grouped = item.grouped,
+                            decimals = item.decimals,
+                            unitLabel = item.unitLabel,
+                            locale = locale,
+                        ),
+                        style = LifePlusType.value,
+                    )
+                } else {
+                    LifeText(
+                        stringResource(R.string.no_data),
+                        LifePlusType.value,
+                        muted = true,
+                    )
+                }
+                if (item.aboveGoal) {
+                    Spacer(Modifier.weight(1f))
+                    LifeText(
+                        stringResource(R.string.above_goal),
+                        LifePlusType.caption,
+                        color = alert,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+            if (item.hasGoal) {
+                AnimatedProgressBar(
+                    fraction = item.barFraction,
+                    color = if (item.aboveGoal) alert else tint,
+                    mode = mode,
+                    fillProgress = progress,
+                    replayKey = "${item.id}|$selectedDate",
+                    modifier = Modifier
+                        .padding(top = 5.dp)
+                        .fillMaxWidth(),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.width(iconDiameter),
+            horizontalArrangement = Arrangement.spacedBy(stepGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StepButton(
+                plus = false,
+                enabled = item.canDecrease,
+                description = stringResource(R.string.remove_step, item.stepText, item.title),
+                entranceDelayMillis = index * 30,
+                diameter = stepDiameter,
+                onClick = { onEvent(TodayEvent.Decrease(item.id)) },
+            )
+            StepButton(
+                plus = true,
+                enabled = item.canIncrease,
+                description = stringResource(R.string.add_step, item.stepText, item.title),
+                entranceDelayMillis = index * 30 + 40,
+                diameter = stepDiameter,
+                onClick = { onEvent(TodayEvent.Increase(item.id)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ItemBadge(
+    iconKey: String,
+    tint: Color,
+    diameter: Dp = 34.dp,
+    modifier: Modifier = Modifier,
+) {
+    HabitOrb(iconKey = iconKey, tint = tint, diameter = diameter, modifier = modifier)
+}
+
+@Composable
+private fun StepButton(
+    plus: Boolean,
+    enabled: Boolean,
+    description: String,
+    entranceDelayMillis: Int,
+    onClick: () -> Unit,
+    diameter: Dp = 22.dp,
+) {
+    DashboardIconButton(
+        icon = painterResource(if (plus) R.drawable.ic_add else R.drawable.ic_remove),
+        contentDescription = description,
+        onClick = onClick,
+        enabled = enabled,
+        entranceDelayMillis = entranceDelayMillis,
+        container = Color(0xFF3A261C),
+        iconTint = if (plus) Color(0xFF3A261C) else Color.White,
+        diameter = diameter,
+        emphasis = plus,
+    )
+}
+
+@Composable
+private fun GoalBar(
+    fraction: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+) {
+    val colors = LocalLifePlusColors.current
+    val motion = rememberMotionEnabled()
+    val animated by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = when {
+            !animate || !motion -> androidx.compose.animation.core.snap()
+            else -> androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.EaseOutCubic)
+        },
+        label = "goalBar",
+    )
+    Box(
+        modifier
+            .height(8.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(colors.track)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) },
+    ) {
+        if (animated > 0f) {
+            Box(
+                Modifier
+                    .fillMaxWidth(animated)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(color.copy(alpha = 0.72f), color, Color.White.copy(alpha = 0.85f)),
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverviewHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BrandIcon("stats", Modifier.size(22.dp))
+        LifeText(
+            stringResource(R.string.daily_overview),
+            LifePlusType.section,
+            modifier = Modifier.padding(start = 8.dp).semantics { heading() },
+        )
+    }
+}
+
+@Composable
+private fun RingRow(
+    items: List<PresentedItem>,
+    selectedDate: LocalDate,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items.forEach { item ->
+            OverviewRing(item, selectedDate)
+        }
+    }
+}
+
+@Composable
+private fun OverviewRing(item: PresentedItem, selectedDate: LocalDate) {
+    val tint = itemColor(item.colorKey)
+    val label = when (item.builtInKey) {
+        "water" -> stringResource(R.string.ring_hydration)
+        "coffee" -> stringResource(R.string.ring_caffeine)
+        else -> item.title
+    }
+    val percent = item.percent
+    val spoken = if (percent == null) {
+        stringResource(R.string.ring_empty, label)
+    } else {
+        stringResource(R.string.ring_percent, label, percent)
+    }
+    Column(
+        modifier = Modifier.width(76.dp).semantics { contentDescription = spoken },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        HabitOrb(iconKey = item.iconKey, tint = tint, diameter = 28.dp)
+        GlowProgressRing(
+            fraction = if (percent == null) 0f else item.barFraction,
+            color = if (item.aboveGoal) itemColor("coral") else tint,
+            centerAlpha = 0.55f,
+            modifier = Modifier.padding(top = 8.dp).size(68.dp),
+        ) {
+            if (percent == null) {
+                LifeText("—", LifePlusType.label, color = LocalLifePlusColors.current.muted)
+            } else {
+                CountUpText(
+                    target = percent.toDouble(),
+                    ready = true,
+                    replayKey = "ring-${item.id}|$selectedDate",
+                    style = LifePlusType.label,
+                    color = LocalLifePlusColors.current.ink,
+                    format = { "${it.roundToInt()}%" },
+                )
+            }
+        }
+        LifeText(label, LifePlusType.caption, muted = true, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun SummaryRow(state: TodayUiState) {
+    if (state.water == null && state.coffee == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        state.water?.let { card ->
+            SummaryCard(
+                title = stringResource(R.string.hydration_summary),
+                icon = "water",
+                tint = itemColor("water"),
+                feature = card,
+                body = waterCopy(card),
+                replayKey = "water|${state.selectedDate}",
+                modifier = Modifier.weight(1f),
+            )
+        }
+        state.coffee?.let { card ->
+            SummaryCard(
+                title = stringResource(R.string.caffeine_summary),
+                icon = "coffee",
+                tint = itemColor("coffee"),
+                feature = card,
+                body = coffeeCopy(card),
+                replayKey = "coffee|${state.selectedDate}",
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun waterCopy(card: PresentedFeature): String = when {
+    !card.hasData -> stringResource(R.string.water_empty)
+    card.met == true -> stringResource(R.string.water_met)
+    card.percent != null -> stringResource(R.string.water_progress, card.percent)
+    else -> stringResource(R.string.water_empty)
+}
+
+@Composable
+private fun coffeeCopy(card: PresentedFeature): String = when {
+    !card.hasData -> stringResource(R.string.coffee_empty)
+    card.aboveGoal -> stringResource(R.string.coffee_above)
+    else -> stringResource(R.string.coffee_within)
+}
+
+@Composable
+private fun SummaryCard(
+    title: String,
+    icon: String,
+    tint: Color,
+    feature: PresentedFeature,
+    body: String,
+    replayKey: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .heightIn(min = 148.dp)
+            .glassSurface(22.dp)
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ItemBadge(icon, tint)
+            LifeText(
+                title,
+                LifePlusType.caption,
+                muted = true,
+                modifier = Modifier.padding(start = 8.dp),
+                maxLines = 2,
+            )
+        }
+        if (feature.hasData) {
+            CountUpText(
+                target = feature.total,
+                ready = true,
+                replayKey = replayKey,
+                style = LifePlusType.section.copy(fontSize = 20.sp),
+                modifier = Modifier.padding(top = 12.dp),
+                format = { shown ->
+                    formatLiveLine(
+                        shown = shown,
+                        goal = feature.goalValue,
+                        hasGoal = feature.goalValue != null,
+                        duration = feature.duration,
+                        grouped = feature.grouped,
+                        decimals = feature.decimals,
+                        unitLabel = feature.unitLabel,
+                        locale = Locale.getDefault(),
+                    )
+                },
+            )
+        } else {
+            LifeText(
+                stringResource(R.string.no_data),
+                LifePlusType.section.copy(fontSize = 20.sp),
+                muted = true,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        LifeText(body, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
+    val colors = LocalLifePlusColors.current
+    val tint = itemColor("steps")
+    val progress = rememberSyncedProgress(
+        replayKey = "steps|$selectedDate",
+        ready = feature.hasData,
+    )
+    val shownTotal = feature.total * progress.toDouble()
+    val shownBar = feature.barFraction * progress
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(
+                corner = 22.dp,
+                fill = Brush.verticalGradient(
+                    0.00f to Color(0xF2FFFFFF),
+                    0.55f to Color(0xD8F4FFE8),
+                    1.00f to Color(0xC2E4F8C8),
+                ),
+            )
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ItemBadge("steps", tint, diameter = 44.dp)
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                LifeText(
+                    stringResource(R.string.steps_progress),
+                    LifePlusType.caption,
+                    muted = true,
+                )
+                if (feature.hasData) {
+                    LifeText(
+                        text = formatLiveLine(
+                            shown = shownTotal,
+                            goal = null,
+                            hasGoal = false,
+                            duration = false,
+                            grouped = true,
+                            decimals = 0,
+                            unitLabel = "steps",
+                            locale = Locale.getDefault(),
+                        ),
+                        style = LifePlusType.section.copy(fontSize = 22.sp),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                } else {
+                    LifeText(
+                        stringResource(R.string.no_data),
+                        LifePlusType.section.copy(fontSize = 22.sp),
+                        muted = true,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                feature.goalText?.let { goal ->
+                    LifeText(
+                        stringResource(R.string.of_goal, goal),
+                        LifePlusType.caption,
+                        muted = true,
+                    )
+                }
+            }
+            GlowProgressRing(
+                fraction = shownBar,
+                color = tint,
+                animate = false,
+                centerAlpha = 0.7f,
+                modifier = Modifier.size(76.dp),
+            ) {
+                if (feature.percent != null) {
+                    LifeText(
+                        text = "${(feature.percent * progress).roundToInt()}%",
+                        style = LifePlusType.label,
+                        color = colors.ink,
+                    )
+                }
+            }
+        }
+        GoalBar(
+            fraction = shownBar,
+            color = tint,
+            animate = false,
+            modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SleepCard(feature: PresentedFeature, selectedDate: LocalDate) {
+    val tint = itemColor("sleep")
+    val colors = LocalLifePlusColors.current
+    val shape = RoundedCornerShape(22.dp)
+    val progress = rememberSyncedProgress(
+        replayKey = "sleep|$selectedDate",
+        ready = feature.hasData,
+    )
+    val shownTotal = feature.total * progress.toDouble()
+    val shownBar = feature.barFraction * progress
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, colors.glassBorder, shape),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.bg_night_scenic),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
+            modifier = Modifier.matchParentSize(),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Color(0xCC120E0C)),
+        )
+        val onPhoto = Color(0xFFFFF8F2)
+        val onPhotoMuted = Color(0xFFE7D5C8)
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ItemBadge("sleep", tint)
+                Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                    LifeText(
+                        stringResource(R.string.sleep_summary),
+                        LifePlusType.caption,
+                        color = onPhotoMuted,
+                    )
+                    if (feature.hasData) {
+                        LifeText(
+                            text = formatMinutes(shownTotal),
+                            style = LifePlusType.section.copy(fontSize = 22.sp),
+                            color = onPhoto,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    } else {
+                        LifeText(
+                            stringResource(R.string.no_data),
+                            LifePlusType.section.copy(fontSize = 22.sp),
+                            color = onPhotoMuted,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    feature.goalText?.let { goal ->
+                        LifeText(
+                            stringResource(R.string.of_goal, goal),
+                            LifePlusType.caption,
+                            color = onPhotoMuted,
+                        )
+                    }
+                    if (feature.hasData && feature.met != null) {
+                        LifeText(
+                            stringResource(if (feature.met == true) R.string.sleep_good else R.string.sleep_below),
+                            LifePlusType.caption,
+                            color = if (feature.met == true) colors.positive else Color(0xFFFFC56A),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+                GlowProgressRing(
+                    fraction = shownBar,
+                    color = tint,
+                    animate = false,
+                    centerColor = Color(0xCC120E0C),
+                    modifier = Modifier.size(76.dp),
+                ) {
+                    if (feature.percent != null) {
+                        LifeText(
+                            text = "${(feature.percent * progress).roundToInt()}%",
+                            style = LifePlusType.label,
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
+            GoalBar(
+                fraction = shownBar,
+                color = tint,
+                animate = false,
+                modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimelineCard(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+    var expanded by remember(state.selectedDate) { mutableStateOf(false) }
+    val visible = if (expanded) state.timeline else state.timeline.take(4)
+    val editDescription = stringResource(R.string.edit_entry)
+    Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LifeText(
+                stringResource(R.string.activity_timeline),
+                LifePlusType.section,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            if (state.timeline.size > 4) {
+                val label = stringResource(if (expanded) R.string.show_less else R.string.view_all)
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { expanded = !expanded }
+                        .semantics { contentDescription = label }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LifeText(label, LifePlusType.label, color = LocalLifePlusColors.current.sun)
+                }
+            }
+        }
+        if (state.timeline.isEmpty()) {
+            LifeText(
+                stringResource(R.string.timeline_empty),
+                LifePlusType.body,
+                muted = true,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        } else {
+            visible.forEachIndexed { index, entry ->
+                TimelineEvent(
+                    entry = entry,
+                    index = index,
+                    showTop = index > 0,
+                    showBottom = index < visible.lastIndex,
+                    description = editDescription,
+                    onClick = { onEvent(TodayEvent.OpenEditor(entry.id)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineEvent(
+    entry: PresentedEntry,
+    index: Int,
+    showTop: Boolean,
+    showBottom: Boolean,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val tint = itemColor(entry.colorKey)
+    val rail = LocalLifePlusColors.current.sun.copy(alpha = 0.7f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .riseIn(index)
+            .padding(top = 2.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LifeText(
+            entry.timeText,
+            LifePlusType.caption,
+            muted = true,
+            modifier = Modifier.width(58.dp),
+            maxLines = 2,
+        )
+        Box(
+            Modifier
+                .width(14.dp)
+                .fillMaxHeight(),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val x = size.width / 2f
+                val y = size.height / 2f
+                val stroke = 2.dp.toPx()
+                if (showTop) {
+                    drawLine(rail, Offset(x, 0f), Offset(x, y), stroke, StrokeCap.Round)
+                }
+                if (showBottom) {
+                    drawLine(rail, Offset(x, y), Offset(x, size.height), stroke, StrokeCap.Round)
+                }
+                drawCircle(tint, radius = 4.dp.toPx(), center = Offset(x, y))
+                drawCircle(Color.White, radius = 1.6.dp.toPx(), center = Offset(x, y))
+            }
+        }
+        ItemBadge(entry.iconKey, tint, 22.dp)
+        LifeText(
+            entry.headline,
+            LifePlusType.caption,
+            modifier = Modifier.padding(start = 8.dp).weight(1f),
+            maxLines = 2,
+        )
+        LifeText(entry.detail, LifePlusType.caption, muted = true, maxLines = 2)
+    }
+}
+
+@Composable
+private fun NotesCard(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+    val colors = LocalLifePlusColors.current
+    var editing by remember(state.selectedDate) { mutableStateOf(false) }
+    var draft by remember(state.selectedDate) { mutableStateOf(state.noteText.orEmpty()) }
+    BackHandler(enabled = editing) { editing = false }
+    Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrandIcon("spark", Modifier.size(24.dp))
+            LifeText(
+                stringResource(R.string.habit_notes),
+                LifePlusType.section,
+                modifier = Modifier.padding(start = 8.dp).weight(1f).semantics { heading() },
+            )
+            val action = stringResource(if (state.noteText == null) R.string.add_note else R.string.edit_note)
+            if (!editing) {
+                NoteActionButton(
+                    label = action,
+                    onClick = {
+                        draft = state.noteText.orEmpty()
+                        editing = true
+                    },
+                )
+            }
+        }
+        if (editing) {
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it.take(500) },
+                textStyle = LifePlusType.body.copy(color = colors.ink),
+                cursorBrush = SolidColor(colors.sun),
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
+                    .background(colors.track)
+                    .padding(12.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (draft.isEmpty()) {
+                            LifeText(stringResource(R.string.note_hint), LifePlusType.body, muted = true)
+                        }
+                        inner()
+                    }
+                },
+            )
+            Row(
+                Modifier.padding(top = 10.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NoteActionButton(
+                    label = stringResource(R.string.cancel),
+                    onClick = { editing = false },
+                    soft = true,
+                )
+                NoteActionButton(
+                    label = stringResource(R.string.save),
+                    onClick = {
+                        onEvent(TodayEvent.SaveNote(draft))
+                        editing = false
+                    },
+                    emphasized = true,
+                )
+            }
+        } else if (state.noteText != null) {
+            LifeText(state.noteText, LifePlusType.body, modifier = Modifier.padding(top = 10.dp))
+            state.noteStamp?.let { stamp ->
+                LifeText(stamp, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 6.dp))
+            }
+        } else {
+            LifeText(
+                stringResource(R.string.note_empty),
+                LifePlusType.body,
+                muted = true,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoteActionButton(
+    label: String,
+    onClick: () -> Unit,
+    soft: Boolean = false,
+    emphasized: Boolean = false,
+) {
+    val colors = LocalLifePlusColors.current
+    val shape = RoundedCornerShape(14.dp)
+    val background = when {
+        emphasized -> Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
+        soft -> null
+        else -> Brush.horizontalGradient(listOf(Color(0xFFFFF3E0), Color(0xFFFFE0B8)))
+    }
+    val base = Modifier
+        .heightIn(min = 36.dp)
+        .clip(shape)
+        .then(
+            if (background != null) Modifier.background(background)
+            else Modifier.background(Color.Transparent),
+        )
+        .border(
+            width = 1.dp,
+            color = colors.sun.copy(alpha = if (emphasized) 0.25f else 0.55f),
+            shape = shape,
+        )
+        .clickable(onClick = onClick)
+        .semantics { contentDescription = label }
+        .padding(horizontal = 14.dp, vertical = 7.dp)
+    Box(base, contentAlignment = Alignment.Center) {
+        LifeText(
+            label,
+            LifePlusType.label,
+            color = when {
+                emphasized -> colors.onSun
+                soft -> colors.muted
+                else -> colors.sun
+            },
+        )
+    }
+}
+
+@Composable
+internal fun CompactChip(
+    label: String,
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLifePlusColors.current
+    val shape = RoundedCornerShape(14.dp)
+    val base = modifier
+        .heightIn(min = 40.dp)
+        .clip(shape)
+    val filledSurface = if (filled) {
+        base.background(
+            Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030))),
+        )
+    } else {
+        base.background(Color(0xFFFFF3E0))
+    }
+    Box(
+        filledSurface
+            .border(1.dp, colors.sun.copy(alpha = if (filled) 0.35f else 0.55f), shape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        LifeText(label, LifePlusType.label, color = if (filled) colors.onSun else colors.sun)
+    }
+}
+
+@Composable
+internal fun TextAction(label: String, filled: Boolean, onClick: () -> Unit) {
+    CompactChip(label = label, filled = filled, onClick = onClick)
+}

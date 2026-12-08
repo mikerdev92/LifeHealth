@@ -11,39 +11,33 @@ import com.health.lifeplus.ui.theme.LocalLifePlusColors
 @Composable
 fun ScenicBackdrop(modifier: Modifier = Modifier) {
     val colors = LocalLifePlusColors.current
-    Canvas(
-        modifier = modifier.clearAndSetSemantics {},
-    ) {
-        val sunCenter = Offset(size.width * 0.74f, size.height * 0.2f)
-        val sunRadius = size.minDimension * 0.14f
-        drawCircle(
-            color = colors.sunGlow,
-            radius = sunRadius * 1.8f,
-            center = sunCenter,
-        )
-        drawCircle(
-            color = colors.sun,
-            radius = sunRadius,
-            center = sunCenter,
-        )
-        val ridge = Path().apply {
-            moveTo(0f, size.height * 0.8f)
-            quadraticTo(
-                size.width * 0.32f,
-                size.height * 0.64f,
-                size.width * 0.58f,
-                size.height * 0.76f,
-            )
-            quadraticTo(
-                size.width * 0.82f,
-                size.height * 0.86f,
-                size.width,
-                size.height * 0.7f,
-            )
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
+    Canvas(modifier = modifier.clearAndSetSemantics {}) {
+        val sunCenter = Offset(size.width * 0.78f, size.height * 0.13f)
+        val sunRadius = size.minDimension * 0.10f
+        drawCircle(color = colors.sunGlow, radius = sunRadius * 2.6f, center = sunCenter)
+        drawCircle(color = colors.sun, radius = sunRadius, center = sunCenter)
+        fun ridge(crest: Float, alpha: Float) {
+            val path = Path().apply {
+                moveTo(0f, size.height * (crest + 0.08f))
+                quadraticTo(
+                    size.width * 0.22f,
+                    size.height * (crest - 0.05f),
+                    size.width * 0.48f,
+                    size.height * (crest + 0.02f),
+                )
+                quadraticTo(
+                    size.width * 0.74f,
+                    size.height * (crest + 0.08f),
+                    size.width,
+                    size.height * crest,
+                )
+                lineTo(size.width, size.height * (crest + 0.16f))
+                lineTo(0f, size.height * (crest + 0.16f))
+                close()
+            }
+            drawPath(path, colors.ridge.copy(alpha = alpha))
         }
-        drawPath(ridge, colors.ridge.copy(alpha = 0.45f))
+        ridge(crest = 0.20f, alpha = 0.45f)
+        ridge(crest = 0.27f, alpha = 0.78f)
     }
 }

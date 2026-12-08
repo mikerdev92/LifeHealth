@@ -4,10 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.health.lifeplus.ui.hello.HelloRoute
+import com.health.lifeplus.ui.dashboard.LifePlusShell
 
 object LifePlusDestination {
-    const val Hello = "hello"
+    const val Home = "home"
 }
 
 @Composable
@@ -15,10 +15,10 @@ fun LifePlusNavHost() {
     val navController = rememberNavController()
     NavHost(
         navController = navController,
-        startDestination = LifePlusDestination.Hello,
+        startDestination = LifePlusDestination.Home,
     ) {
-        composable(LifePlusDestination.Hello) {
-            HelloRoute()
+        composable(LifePlusDestination.Home) {
+            LifePlusShell()
         }
     }
 }
