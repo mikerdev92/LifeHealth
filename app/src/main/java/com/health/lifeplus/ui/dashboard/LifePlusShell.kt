@@ -1,6 +1,13 @@
 package com.health.lifeplus.ui.dashboard
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +20,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,9 +70,9 @@ fun LifePlusShell(
                 onEvent = onEvent,
                 onOpenMe = { tabName = ShellTab.Me.name },
             )
-            ShellTab.Stats -> ComingSoon(stringResource(R.string.stats_title), stringResource(R.string.stats_body))
-            ShellTab.Insights -> ComingSoon(stringResource(R.string.insights_title), stringResource(R.string.insights_body))
-            ShellTab.Me -> ComingSoon(stringResource(R.string.me_title), stringResource(R.string.me_body))
+            ShellTab.Stats -> StatsScreen()
+            ShellTab.Insights -> InsightsScreen()
+            ShellTab.Me -> MeScreen()
         }
         LifeBottomBar(
             selected = tab,
@@ -86,28 +93,6 @@ fun LifePlusShell(
                 .padding(bottom = 10.dp),
         )
         DashboardOverlays(state, onEvent)
-    }
-}
-
-@Composable
-private fun ComingSoon(title: String, body: String) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp)
-            .padding(bottom = DashboardBarClearance),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .glassSurface(28.dp)
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-        ) {
-            LifeText(title, LifePlusType.title)
-            LifeText(body, LifePlusType.body, muted = true, modifier = Modifier.padding(top = 8.dp))
-        }
     }
 }
 
@@ -161,11 +146,31 @@ private fun TabButton(
 ) {
     val colors = LocalLifePlusColors.current
     val tint = if (selected) colors.sun else colors.muted
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val plump by animateFloatAsState(
+        targetValue = if (hovered || pressed) 1.16f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "tabPlump",
+    )
     Column(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(role = Role.Tab, onClick = onClick)
+            .graphicsLayer {
+                scaleX = plump
+                scaleY = plump
+            }
+            .hoverable(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .semantics {
                 this.selected = selected
                 contentDescription = label

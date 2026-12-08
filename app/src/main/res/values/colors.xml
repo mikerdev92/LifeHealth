@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#FFF6EC</color>
+    <!-- System splash only. White field so the launcher icon is not sitting on a dark plate. -->
+    <color name="splash_system_background">#FFFFFF</color>
 </resources>

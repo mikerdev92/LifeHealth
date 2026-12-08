@@ -111,3 +111,65 @@ data class HabitNoteEntity(
     val updatedAtEpochMillis: Long,
     val timeZone: String,
 )
+
+@Entity(
+    tableName = "sessions",
+    foreignKeys = [
+        ForeignKey(
+            entity = ProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = TrackingItemEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["itemId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("profileId"), Index("itemId")],
+)
+data class SessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val itemId: Long,
+    val startEpochMillis: Long,
+    val endEpochMillis: Long?,
+    val timeZone: String,
+    val estimated: Boolean,
+    val needsConfirmation: Boolean,
+)
+
+@Entity(
+    tableName = "reminders",
+    foreignKeys = [
+        ForeignKey(
+            entity = ProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("profileId")],
+)
+data class ReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val itemId: Long?,
+    val label: String,
+    val hour: Int,
+    val minute: Int,
+    val weekdayMask: Int,
+    val enabled: Boolean,
+)
+
+@Entity(tableName = "widget_instances")
+data class WidgetInstanceEntity(
+    @PrimaryKey val appWidgetId: Int,
+    val profileMode: String,
+    val profileId: Long?,
+    val itemIdsCsv: String,
+    val palette: String,
+    val style: String,
+)

@@ -78,4 +78,154 @@ fun itemGradient(key: String): List<Color> = when (key) {
     else -> listOf(Color(0xFFFFD08A), Color(0xFFE08828))
 }
 
+val TwilightLight = LifePlusColors(
+    skyTop = Color(0xFFF0EEFF),
+    skyMid = Color(0xFFC8B8E8),
+    skyBottom = Color(0xFF9A88C8),
+    sun = Color(0xFFB8A0FF),
+    sunGlow = Color(0x59B8A0FF),
+    ridge = Color(0xFF6A5898),
+    ink = Color(0xFF241A3C),
+    muted = Color(0xFF5C5080),
+    glass = Color(0xC8FFFFFF),
+    glassBorder = Color(0x99B8A0E8),
+    shadow = Color(0x00000000),
+    track = Color(0x26241A3C),
+    positive = Color(0xFF4A9E7A),
+    onSun = Color(0xFF241A3C),
+)
+
+val TwilightDark = LifePlusColors(
+    skyTop = Color(0xFF141028),
+    skyMid = Color(0xFF4A3880),
+    skyBottom = Color(0xFF0A0818),
+    sun = Color(0xFFC8B0FF),
+    sunGlow = Color(0x66C8B0FF),
+    ridge = Color(0xFF382E5C),
+    ink = Color(0xFFF4F0FF),
+    muted = Color(0xFFC8C0E0),
+    glass = Color(0xC7141028),
+    glassBorder = Color(0x66C8B0FF),
+    shadow = Color(0x80000000),
+    track = Color(0x33FFFFFF),
+    positive = Color(0xFF9ED4B8),
+    onSun = Color(0xFF241A3C),
+)
+
+val ForestLight = LifePlusColors(
+    skyTop = Color(0xFFF2FAF0),
+    skyMid = Color(0xFFB8D8B0),
+    skyBottom = Color(0xFF88B880),
+    sun = Color(0xFF98D070),
+    sunGlow = Color(0x5998D070),
+    ridge = Color(0xFF5A8850),
+    ink = Color(0xFF1E3018),
+    muted = Color(0xFF4A6044),
+    glass = Color(0xC8FFFFFF),
+    glassBorder = Color(0x9988C878),
+    shadow = Color(0x00000000),
+    track = Color(0x261E3018),
+    positive = Color(0xFF2F7D55),
+    onSun = Color(0xFF1E3018),
+)
+
+val ForestDark = LifePlusColors(
+    skyTop = Color(0xFF101810),
+    skyMid = Color(0xFF3A6838),
+    skyBottom = Color(0xFF081008),
+    sun = Color(0xFFB0E878),
+    sunGlow = Color(0x66B0E878),
+    ridge = Color(0xFF2A4428),
+    ink = Color(0xFFF0F8EC),
+    muted = Color(0xFFC0D8B8),
+    glass = Color(0xC7101810),
+    glassBorder = Color(0x6688C878),
+    shadow = Color(0x80000000),
+    track = Color(0x33FFFFFF),
+    positive = Color(0xFF9ED4A8),
+    onSun = Color(0xFF1E3018),
+)
+
+val OceanLight = LifePlusColors(
+    skyTop = Color(0xFFE8F6FF),
+    skyMid = Color(0xFFA8D4F0),
+    skyBottom = Color(0xFF68A8D8),
+    sun = Color(0xFF78C8FF),
+    sunGlow = Color(0x5978C8FF),
+    ridge = Color(0xFF4888B0),
+    ink = Color(0xFF14283C),
+    muted = Color(0xFF446878),
+    glass = Color(0xC8FFFFFF),
+    glassBorder = Color(0x9978C8FF),
+    shadow = Color(0x00000000),
+    track = Color(0x2614283C),
+    positive = Color(0xFF2F7D88),
+    onSun = Color(0xFF14283C),
+)
+
+val OceanDark = LifePlusColors(
+    skyTop = Color(0xFF081820),
+    skyMid = Color(0xFF286888),
+    skyBottom = Color(0xFF040C14),
+    sun = Color(0xFF88D8FF),
+    sunGlow = Color(0x6688D8FF),
+    ridge = Color(0xFF1E4058),
+    ink = Color(0xFFE8F4FF),
+    muted = Color(0xFFB0C8D8),
+    glass = Color(0xC7081418),
+    glassBorder = Color(0x6688D8FF),
+    shadow = Color(0x80000000),
+    track = Color(0x33FFFFFF),
+    positive = Color(0xFF8ED4D0),
+    onSun = Color(0xFF14283C),
+)
+
+val AuroraLight = LifePlusColors(
+    skyTop = Color(0xFFE8FFF8),
+    skyMid = Color(0xFFA8E8D8),
+    skyBottom = Color(0xFFC8B0FF),
+    sun = Color(0xFF70E8C8),
+    sunGlow = Color(0x5970E8C8),
+    ridge = Color(0xFF6898A0),
+    ink = Color(0xFF1A2830),
+    muted = Color(0xFF4A6070),
+    glass = Color(0xC8FFFFFF),
+    glassBorder = Color(0x9970E8C8),
+    shadow = Color(0x00000000),
+    track = Color(0x261A2830),
+    positive = Color(0xFF3A9888),
+    onSun = Color(0xFF1A2830),
+)
+
+val AuroraDark = LifePlusColors(
+    skyTop = Color(0xFF081820),
+    skyMid = Color(0xFF388878),
+    skyBottom = Color(0xFF281848),
+    sun = Color(0xFF88FFE8),
+    sunGlow = Color(0x6688FFE8),
+    ridge = Color(0xFF284848),
+    ink = Color(0xFFE8FFF8),
+    muted = Color(0xFFB0D8D0),
+    glass = Color(0xC7081818),
+    glassBorder = Color(0x6688FFE8),
+    shadow = Color(0x80000000),
+    track = Color(0x33FFFFFF),
+    positive = Color(0xFF9ED4C8),
+    onSun = Color(0xFF1A2830),
+)
+
+fun resolveLifePlusColors(palette: com.health.lifeplus.data.preferences.LifePalette, dark: Boolean): LifePlusColors =
+    when (palette) {
+        com.health.lifeplus.data.preferences.LifePalette.SUNSET ->
+            if (dark) SunsetDark else SunsetLight
+        com.health.lifeplus.data.preferences.LifePalette.TWILIGHT ->
+            if (dark) TwilightDark else TwilightLight
+        com.health.lifeplus.data.preferences.LifePalette.FOREST ->
+            if (dark) ForestDark else ForestLight
+        com.health.lifeplus.data.preferences.LifePalette.OCEAN ->
+            if (dark) OceanDark else OceanLight
+        com.health.lifeplus.data.preferences.LifePalette.AURORA ->
+            if (dark) AuroraDark else AuroraLight
+    }
+
 val LocalLifePlusColors = staticCompositionLocalOf { SunsetDark }

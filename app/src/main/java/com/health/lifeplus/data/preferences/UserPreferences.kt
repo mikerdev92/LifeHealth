@@ -1,0 +1,61 @@
+package com.health.lifeplus.data.preferences
+
+enum class LifePalette {
+    SUNSET,
+    TWILIGHT,
+    FOREST,
+    OCEAN,
+    AURORA,
+    ;
+
+    companion object {
+        fun fromStored(value: String?): LifePalette =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: SUNSET
+    }
+}
+
+enum class ThemeMode {
+    LIGHT,
+    DARK,
+    SYSTEM,
+    ;
+
+    companion object {
+        fun fromStored(value: String?): ThemeMode =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: SYSTEM
+    }
+}
+
+data class UserPreferences(
+    val onboardingComplete: Boolean = false,
+    val activeProfileId: Long? = null,
+    val palette: LifePalette = LifePalette.SUNSET,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val metricUnits: Boolean = true,
+    val pinHash: String? = null,
+    val patternHash: String? = null,
+    val lockCredentialKind: LockCredentialKind = LockCredentialKind.PIN,
+    val widgetUnlockDurationMinutes: Int = 2,
+    val flagSecure: Boolean = false,
+    val widgetUnlockUntilEpochMillis: Long = 0L,
+    val autoLockTimeoutMinutes: Int = 0,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartMinute: Int = 22 * 60,
+    val quietHoursEndMinute: Int = 7 * 60,
+    val skipReminderWhenGoalMet: Boolean = false,
+    val reminderSnoozeMinutes: Int = 10,
+    val stepSyncEnabled: Boolean = false,
+    val usageStatsSyncEnabled: Boolean = false,
+    val lastUnlockedEpochMillis: Long = 0L,
+) {
+    fun hasAppLock(): Boolean = pinHash != null || patternHash != null
+
+    fun widgetUnlocked(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        !hasAppLock() || widgetUnlockUntilEpochMillis > nowMillis
+
+    fun shouldAutoLock(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (!hasAppLock() || autoLockTimeoutMinutes <= 0) return false
+        val timeout = autoLockTimeoutMinutes * 60_000L
+        return nowMillis - lastUnlockedEpochMillis > timeout
+    }
+}

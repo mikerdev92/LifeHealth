@@ -1,7 +1,9 @@
 package com.health.lifeplus.ui.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
 import com.health.lifeplus.data.CatalogHabit
+import com.health.lifeplus.domain.categoryDisplayTitle
+import com.health.lifeplus.domain.groupByTrackingCategory
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
@@ -39,8 +43,10 @@ import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.itemColor
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HabitsScreen(
+    onEditItem: (Long) -> Unit = {},
     viewModel: HabitsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -76,12 +82,12 @@ fun HabitsScreen(
                     LifeText(stringResource(R.string.loading_today), LifePlusType.body, muted = true)
                 }
             } else {
-                val grouped = state.habits.groupBy { it.category }
-                grouped.forEach { (category, habits) ->
+                groupByTrackingCategory(state.habits) { it.category }.forEach { (category, habits) ->
                     HabitCategoryCard(
                         category = category,
                         habits = habits,
                         onToggle = viewModel::setEnabled,
+                        onEdit = onEditItem,
                     )
                 }
             }
@@ -94,6 +100,7 @@ private fun HabitCategoryCard(
     category: String,
     habits: List<CatalogHabit>,
     onToggle: (Long, Boolean) -> Unit,
+    onEdit: (Long) -> Unit,
 ) {
     Column(
         Modifier
@@ -103,20 +110,22 @@ private fun HabitCategoryCard(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         LifeText(
-            category.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() },
+            categoryDisplayTitle(category),
             LifePlusType.section,
             modifier = Modifier.padding(bottom = 4.dp),
         )
         habits.forEach { habit ->
-            HabitToggleRow(habit = habit, onToggle = onToggle)
+            HabitToggleRow(habit = habit, onToggle = onToggle, onEdit = onEdit)
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HabitToggleRow(
     habit: CatalogHabit,
     onToggle: (Long, Boolean) -> Unit,
+    onEdit: (Long) -> Unit,
 ) {
     val colors = LocalLifePlusColors.current
     val tint = itemColor(habit.colorKey)
@@ -128,7 +137,11 @@ private fun HabitToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable(role = Role.Switch) { onToggle(habit.id, !habit.enabled) }
+            .combinedClickable(
+                role = Role.Switch,
+                onClick = { onToggle(habit.id, !habit.enabled) },
+                onLongClick = { onEdit(habit.id) },
+            )
             .semantics { contentDescription = description }
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

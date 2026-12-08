@@ -1,0 +1,239 @@
+package com.health.lifeplus.domain
+
+import com.health.lifeplus.domain.model.GoalType
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+enum class StatsPeriod {
+    DAY,
+    WEEK,
+    MONTH,
+    CUSTOM,
+}
+
+enum class StatsChartType {
+    BAR,
+    LINE,
+    PIE,
+}
+
+data class DayPoint(
+    val date: LocalDate,
+    val hasData: Boolean,
+    val total: Double,
+    val met: Boolean?,
+)
+
+data class ItemPeriodStats(
+    val item: DashItem,
+    val points: List<DayPoint>,
+    val average: Double?,
+    val minimum: Double?,
+    val maximum: Double?,
+    val daysWithData: Int,
+    val goalMetDays: Int,
+    val goalMissDays: Int,
+    val streak: Int,
+    val previousAverage: Double?,
+    val trendLabel: TrendLabel,
+    val trendDetail: String,
+)
+
+enum class TrendLabel {
+    IMPROVING,
+    DECLINING,
+    STABLE,
+    HIGHER,
+    LOWER,
+    NOT_ENOUGH_DATA,
+}
+
+data class PeriodBundle(
+    val period: StatsPeriod,
+    val from: LocalDate,
+    val to: LocalDate,
+    val items: List<ItemPeriodStats>,
+)
+
+fun periodBounds(
+    anchor: LocalDate,
+    period: StatsPeriod,
+    customFrom: LocalDate? = null,
+    customTo: LocalDate? = null,
+): Pair<LocalDate, LocalDate> = when (period) {
+    StatsPeriod.DAY -> anchor to anchor
+    StatsPeriod.WEEK -> {
+        val from = anchor.minusDays((anchor.dayOfWeek.value - 1).toLong())
+        from to from.plusDays(6)
+    }
+    StatsPeriod.MONTH -> {
+        val from = anchor.withDayOfMonth(1)
+        from to from.plusMonths(1).minusDays(1)
+    }
+    StatsPeriod.CUSTOM -> {
+        val rawFrom = customFrom ?: anchor.minusDays(6)
+        val rawTo = customTo ?: anchor
+        if (rawFrom.isAfter(rawTo)) rawTo to rawFrom else rawFrom to rawTo
+    }
+}
+
+fun shiftAnchor(anchor: LocalDate, period: StatsPeriod, direction: Int): LocalDate = when (period) {
+    StatsPeriod.DAY -> anchor.plusDays(direction.toLong())
+    StatsPeriod.WEEK -> anchor.plusWeeks(direction.toLong())
+    StatsPeriod.MONTH -> anchor.plusMonths(direction.toLong())
+    StatsPeriod.CUSTOM -> anchor
+}
+
+fun previousBounds(from: LocalDate, to: LocalDate): Pair<LocalDate, LocalDate> {
+    val length = ChronoUnit.DAYS.between(from, to)
+    val prevTo = from.minusDays(1)
+    val prevFrom = prevTo.minusDays(length)
+    return prevFrom to prevTo
+}
+
+fun buildPeriodStats(
+    items: List<DashItem>,
+    records: List<DatedRecord>,
+    period: StatsPeriod,
+    from: LocalDate,
+    to: LocalDate,
+): PeriodBundle {
+    val (prevFrom, prevTo) = previousBounds(from, to)
+    val days = generateSequence(from) { d -> d.plusDays(1).takeIf { !it.isAfter(to) } }.toList()
+    val prevDays = generateSequence(prevFrom) { d -> d.plusDays(1).takeIf { !it.isAfter(prevTo) } }.toList()
+    val byItem = records.groupBy { it.itemId }
+    val stats = items.map { item ->
+        val itemRecords = byItem[item.id].orEmpty()
+        val points = days.map { day ->
+            val dayValues = itemRecords.filter { it.date == day }.map { it.value }
+            val total = dayTotal(dayValues, item.aggregation)
+            val goal = goalSnapshot(
+                total,
+                GoalSpec(item.goalType, item.goal, item.goalMax),
+            )
+            DayPoint(
+                date = day,
+                hasData = total.hasData,
+                total = total.total,
+                met = goal.met,
+            )
+        }
+        val prevPoints = prevDays.map { day ->
+            val dayValues = itemRecords.filter { it.date == day }.map { it.value }
+            dayTotal(dayValues, item.aggregation)
+        }
+        val dataPoints = points.filter { it.hasData }
+        val prevData = prevPoints.filter { it.hasData }
+        val average = dataPoints.takeIf { it.isNotEmpty() }?.map { it.total }?.average()
+        val previousAverage = prevData.takeIf { it.isNotEmpty() }?.map { it.total }?.average()
+        val trend = trendLabel(
+            currentAvg = average,
+            previousAvg = previousAverage,
+            goalType = item.goalType,
+            daysWithData = dataPoints.size,
+            multiDay = days.size > 1,
+        )
+        ItemPeriodStats(
+            item = item,
+            points = points,
+            average = average,
+            minimum = dataPoints.minOfOrNull { it.total },
+            maximum = dataPoints.maxOfOrNull { it.total },
+            daysWithData = dataPoints.size,
+            goalMetDays = dataPoints.count { it.met == true },
+            goalMissDays = dataPoints.count { it.met == false },
+            streak = streakFrom(points, item.goalType),
+            previousAverage = previousAverage,
+            trendLabel = trend.first,
+            trendDetail = trend.second,
+        )
+    }
+    return PeriodBundle(period = period, from = from, to = to, items = stats)
+}
+
+data class DatedRecord(
+    val itemId: Long,
+    val date: LocalDate,
+    val value: Double,
+)
+
+private fun streakFrom(points: List<DayPoint>, goalType: GoalType): Int {
+    var streak = 0
+    for (point in points.asReversed()) {
+        val counts = when {
+            !point.hasData -> false
+            goalType == GoalType.NONE -> true
+            point.met == true -> true
+            else -> false
+        }
+        if (!counts) break
+        streak += 1
+    }
+    return streak
+}
+
+private fun trendLabel(
+    currentAvg: Double?,
+    previousAvg: Double?,
+    goalType: GoalType,
+    daysWithData: Int,
+    multiDay: Boolean,
+): Pair<TrendLabel, String> {
+    if (currentAvg == null) {
+        return TrendLabel.NOT_ENOUGH_DATA to "No records in this period yet."
+    }
+    if (multiDay && daysWithData < 3) {
+        return TrendLabel.NOT_ENOUGH_DATA to "Not enough days with data to compare yet."
+    }
+    if (previousAvg == null) {
+        return TrendLabel.NOT_ENOUGH_DATA to "Need a previous period with data to compare."
+    }
+    val c = currentAvg
+    val p = previousAvg
+    if (abs(p) <= GOAL_EPSILON) {
+        return if (abs(c) <= GOAL_EPSILON) {
+            TrendLabel.STABLE to "Average stayed near zero across both periods."
+        } else if (c > p) {
+            labelForRise(goalType) to "Average moved up from the previous period."
+        } else {
+            labelForFall(goalType) to "Average moved down from the previous period."
+        }
+    }
+    val change = (c - p) / abs(p)
+    if (abs(change) <= 0.10) {
+        return TrendLabel.STABLE to "Average is within 10% of the previous period."
+    }
+    return if (c > p) {
+        labelForRise(goalType) to "Average rose compared with the previous period."
+    } else {
+        labelForFall(goalType) to "Average fell compared with the previous period."
+    }
+}
+
+private fun labelForRise(goalType: GoalType): TrendLabel = when (goalType) {
+    GoalType.MINIMUM -> TrendLabel.IMPROVING
+    GoalType.MAXIMUM -> TrendLabel.DECLINING
+    else -> TrendLabel.HIGHER
+}
+
+private fun labelForFall(goalType: GoalType): TrendLabel = when (goalType) {
+    GoalType.MINIMUM -> TrendLabel.DECLINING
+    GoalType.MAXIMUM -> TrendLabel.IMPROVING
+    else -> TrendLabel.LOWER
+}
+
+fun goalRatioPoints(items: List<ItemPeriodStats>): List<Pair<DashItem, Float>> =
+    items.mapNotNull { stats ->
+        val goal = stats.item.goal ?: return@mapNotNull null
+        if (stats.item.goalType == GoalType.NONE || goal <= GOAL_EPSILON) return@mapNotNull null
+        val avg = stats.average ?: return@mapNotNull null
+        val ratio = (avg / goal).toFloat().coerceIn(0f, 1.5f)
+        stats.item to ratio
+    }
+
+fun trendPercent(current: Double?, previous: Double?): Int? {
+    if (current == null || previous == null) return null
+    if (abs(previous) <= GOAL_EPSILON) return null
+    return (((current - previous) / abs(previous)) * 100.0).toInt()
+}

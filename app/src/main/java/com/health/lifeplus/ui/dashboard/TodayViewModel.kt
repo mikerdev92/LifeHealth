@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.DeviceClock
+import com.health.lifeplus.data.ProfilesRepository
+import com.health.lifeplus.data.SessionsRepository
 import com.health.lifeplus.data.WriteUndo
 import com.health.lifeplus.domain.PresentedEntry
 import com.health.lifeplus.domain.PresentedFeature
@@ -21,9 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +37,11 @@ data class EditorUi(
     val colorKey: String,
     val initialValue: String,
     val decimals: Int,
+)
+
+data class SessionConfirmUi(
+    val sessionId: Long,
+    val itemTitle: String,
 )
 
 data class TodayUiState(
@@ -56,6 +61,8 @@ data class TodayUiState(
     val quickAddItemId: Long? = null,
     val editor: EditorUi? = null,
     val undoKind: UndoKind? = null,
+    val sessionConfirms: List<SessionConfirmUi> = emptyList(),
+    val sessionMessage: String? = null,
 )
 
 sealed interface TodayEvent {
@@ -64,6 +71,7 @@ sealed interface TodayEvent {
     data object JumpToToday : TodayEvent
     data class Increase(val id: Long) : TodayEvent
     data class Decrease(val id: Long) : TodayEvent
+    data class ToggleSession(val id: Long) : TodayEvent
     data class OpenQuickAdd(val itemId: Long?) : TodayEvent
     data object CloseQuickAdd : TodayEvent
     data class SelectQuickItem(val itemId: Long) : TodayEvent
@@ -76,36 +84,33 @@ sealed interface TodayEvent {
     data object Undo : TodayEvent
     data object DismissUndo : TodayEvent
     data object DismissTransient : TodayEvent
+    data class ConfirmSession(val sessionId: Long, val accept: Boolean) : TodayEvent
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TodayViewModel @Inject constructor(
     private val repository: DashboardRepository,
+    private val profilesRepository: ProfilesRepository,
+    private val sessionsRepository: SessionsRepository,
     private val clock: DeviceClock,
 ) : ViewModel() {
-    private val profileId = MutableStateFlow<Long?>(null)
     private val day = MutableStateFlow(clock.today())
     private val chrome = MutableStateFlow(Chrome())
     private val writeLock = Mutex()
     private var undoJob: Job? = null
 
-    val uiState: StateFlow<TodayUiState> = combine(
-        profileId.filterNotNull().flatMapLatest { id ->
-            day.flatMapLatest { date ->
-                repository.observe(id, date).map { snapshot -> snapshot }
-            }
-        },
-        chrome,
-    ) { snapshot, overlay ->
-        toUi(snapshot, overlay)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
-
-    init {
-        viewModelScope.launch {
-            profileId.value = repository.ensureSeeded()
+    val uiState: StateFlow<TodayUiState> = profilesRepository.activeProfileId.flatMapLatest { profileId ->
+        combine(
+            day.flatMapLatest { date -> repository.observe(profileId, date) },
+            sessionsRepository.observeActive(profileId),
+            sessionsRepository.observeNeedsConfirmation(profileId),
+            chrome,
+        ) { snapshot, sessions, pending, overlay ->
+            val activeIds = sessions.map { it.itemId }.toSet()
+            toUi(snapshot, overlay, activeIds, pending)
         }
-    }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
     fun onEvent(event: TodayEvent) {
         when (event) {
@@ -131,6 +136,20 @@ class TodayViewModel @Inject constructor(
             is TodayEvent.Decrease -> {
                 val date = day.value
                 write(UndoKind.ENTRY) { id -> repository.applyStep(id, event.id, date, -1) }
+            }
+            is TodayEvent.ToggleSession -> {
+                viewModelScope.launch {
+                    val profileId = profilesRepository.ensureActiveProfile()
+                    val active = sessionsRepository.activeSession(profileId, event.id)
+                    val result = if (active != null) {
+                        sessionsRepository.stopSession(profileId, event.id)
+                    } else {
+                        sessionsRepository.startSession(profileId, event.id)
+                    }
+                    if (result.isFailure) {
+                        chrome.update { it.copy(sessionMessage = SESSION_OVERLAP_MESSAGE) }
+                    }
+                }
             }
             is TodayEvent.OpenQuickAdd -> chrome.update {
                 it.copy(quickAddOpen = true, quickAddItemId = event.itemId ?: it.quickAddItemId, editorId = null)
@@ -162,13 +181,18 @@ class TodayViewModel @Inject constructor(
                 chrome.update { it.copy(undo = null, undoKind = null) }
             }
             TodayEvent.DismissTransient -> closeTransient()
+            is TodayEvent.ConfirmSession -> {
+                viewModelScope.launch {
+                    sessionsRepository.confirmSession(event.sessionId, event.accept)
+                }
+            }
         }
     }
 
     private fun write(kind: UndoKind, block: suspend (Long) -> WriteUndo?) {
         viewModelScope.launch {
             writeLock.withLock {
-                val id = profileId.value ?: return@withLock
+                val id = profilesRepository.ensureActiveProfile()
                 val undo = block(id) ?: return@withLock
                 offerUndo(undo, kind)
             }
@@ -196,10 +220,15 @@ class TodayViewModel @Inject constructor(
     }
 
     private fun closeTransient() {
-        chrome.update { it.copy(quickAddOpen = false, editorId = null) }
+        chrome.update { it.copy(quickAddOpen = false, editorId = null, sessionMessage = null) }
     }
 
-    private fun toUi(snapshot: com.health.lifeplus.domain.DashboardSnapshot, overlay: Chrome): TodayUiState {
+    private fun toUi(
+        snapshot: com.health.lifeplus.domain.DashboardSnapshot,
+        overlay: Chrome,
+        activeSessionItemIds: Set<Long>,
+        pendingSessions: List<com.health.lifeplus.data.local.SessionEntity>,
+    ): TodayUiState {
         val locale = Locale.getDefault()
         val presentation = presentToday(snapshot, locale)
         val today = clock.today()
@@ -210,7 +239,9 @@ class TodayViewModel @Inject constructor(
             selectedDate = snapshot.date,
             isToday = snapshot.date == today,
             isYesterday = snapshot.date == today.minusDays(1),
-            items = presentation.items,
+            items = presentation.items.map { item ->
+                item.copy(sessionActive = item.id in activeSessionItemIds)
+            },
             water = presentation.water,
             coffee = presentation.coffee,
             steps = presentation.steps,
@@ -233,6 +264,11 @@ class TodayViewModel @Inject constructor(
                 null
             },
             undoKind = overlay.undoKind,
+            sessionConfirms = pendingSessions.map { session ->
+                val title = snapshot.items.find { it.id == session.itemId }?.title ?: "Session"
+                SessionConfirmUi(sessionId = session.id, itemTitle = title)
+            },
+            sessionMessage = overlay.sessionMessage,
         )
     }
 
@@ -242,9 +278,11 @@ class TodayViewModel @Inject constructor(
         val editorId: Long? = null,
         val undo: WriteUndo? = null,
         val undoKind: UndoKind? = null,
+        val sessionMessage: String? = null,
     )
 
     private companion object {
         const val UNDO_VISIBLE_MS = 6_000L
+        const val SESSION_OVERLAP_MESSAGE = "overlap"
     }
 }

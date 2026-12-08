@@ -177,6 +177,7 @@ class PresentTodayTest {
                 title = item.title,
                 iconKey = item.iconKey,
                 colorKey = item.colorKey,
+                category = item.category,
                 aggregation = item.aggregation,
                 unitLabel = item.unitLabel,
                 step = item.step,

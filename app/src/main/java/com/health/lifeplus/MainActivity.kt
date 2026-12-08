@@ -2,16 +2,30 @@ package com.health.lifeplus
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.health.lifeplus.ui.LifePlusNavHost
+import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.health.lifeplus.data.preferences.PreferencesRepository
+import com.health.lifeplus.data.preferences.UserPreferences
+import com.health.lifeplus.ui.AppViewModel
+import com.health.lifeplus.ui.LifePlusApp
 import com.health.lifeplus.ui.theme.LifePlusTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var preferencesRepository: PreferencesRepository
+    private val appViewModel: AppViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -19,8 +33,23 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
-            LifePlusTheme {
-                LifePlusNavHost()
+            val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(UserPreferences())
+            DisposableEffect(lifecycle) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP) {
+                        appViewModel.onAppBackground()
+                    }
+                }
+                lifecycle.addObserver(observer)
+                onDispose { lifecycle.removeObserver(observer) }
+            }
+            if (prefs.flagSecure) {
+                window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            LifePlusTheme(palette = prefs.palette, themeMode = prefs.themeMode) {
+                LifePlusApp(viewModel = appViewModel)
             }
         }
     }

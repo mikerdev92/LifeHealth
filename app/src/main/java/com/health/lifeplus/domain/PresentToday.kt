@@ -17,6 +17,7 @@ data class DashItem(
     val title: String,
     val iconKey: String,
     val colorKey: String,
+    val category: String,
     val aggregation: Aggregation,
     val unitLabel: String,
     val step: Double,
@@ -56,6 +57,7 @@ data class PresentedItem(
     val title: String,
     val iconKey: String,
     val colorKey: String,
+    val category: String,
     val hasData: Boolean,
     val valueText: String?,
     val hasGoal: Boolean,
@@ -72,6 +74,7 @@ data class PresentedItem(
     val goalValue: Double?,
     val duration: Boolean,
     val grouped: Boolean,
+    val sessionActive: Boolean = false,
 )
 
 data class PresentedFeature(
@@ -195,6 +198,7 @@ private fun presentItem(item: DashItem, values: List<Double>, locale: Locale): P
         title = item.title,
         iconKey = item.iconKey,
         colorKey = item.colorKey,
+        category = item.category,
         hasData = total.hasData,
         valueText = formatValueLine(item, total, locale),
         hasGoal = hasGoal,

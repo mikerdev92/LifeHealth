@@ -1,6 +1,7 @@
 package com.health.lifeplus.data.local
 
 import androidx.room.Dao
+import androidx.room.OnConflictStrategy
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
@@ -11,8 +12,20 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles ORDER BY id ASC LIMIT 1")
     suspend fun first(): ProfileEntity?
 
+    @Query("SELECT * FROM profiles ORDER BY id ASC")
+    fun observeAll(): Flow<List<ProfileEntity>>
+
+    @Query("SELECT * FROM profiles WHERE id = :id")
+    suspend fun get(id: Long): ProfileEntity?
+
     @Insert
     suspend fun insert(profile: ProfileEntity): Long
+
+    @Update
+    suspend fun update(profile: ProfileEntity)
+
+    @Query("DELETE FROM profiles WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 @Dao
@@ -33,6 +46,11 @@ interface TrackingItemDao {
     suspend fun get(id: Long): TrackingItemEntity?
 
     @Query(
+        "SELECT * FROM tracking_items WHERE profileId = :profileId AND builtInKey = :key LIMIT 1",
+    )
+    suspend fun byBuiltInKey(profileId: Long, key: String): TrackingItemEntity?
+
+    @Query(
         "UPDATE tracking_items SET enabled = :enabled, showOnWidget = :enabled " +
             "WHERE id = :id AND profileId = :profileId",
     )
@@ -40,6 +58,21 @@ interface TrackingItemDao {
 
     @Insert
     suspend fun insertAll(items: List<TrackingItemEntity>)
+
+    @Update
+    suspend fun update(item: TrackingItemEntity)
+
+    @Query(
+        "UPDATE tracking_items SET archived = :archived, enabled = CASE WHEN :archived = 1 THEN 0 ELSE enabled END " +
+            "WHERE id = :id AND profileId = :profileId",
+    )
+    suspend fun setArchived(profileId: Long, id: Long, archived: Boolean)
+
+    @Query("DELETE FROM tracking_items WHERE id = :id AND profileId = :profileId")
+    suspend fun delete(profileId: Long, id: Long)
+
+    @Query("DELETE FROM tracking_items WHERE builtInKey IS NOT NULL AND builtInKey NOT IN (:keep)")
+    suspend fun deleteBuiltInsExcept(keep: List<String>)
 }
 
 @Dao
@@ -49,6 +82,12 @@ interface RecordDao {
             "ORDER BY localTime ASC, id ASC",
     )
     fun observeDay(profileId: Long, localDate: String): Flow<List<RecordEntity>>
+
+    @Query(
+        "SELECT * FROM records WHERE profileId = :profileId AND localDate >= :fromDate AND localDate <= :toDate " +
+            "ORDER BY localDate ASC, localTime ASC, id ASC",
+    )
+    fun observeRange(profileId: Long, fromDate: String, toDate: String): Flow<List<RecordEntity>>
 
     @Query(
         "SELECT * FROM records WHERE profileId = :profileId AND localDate = :localDate AND itemId = :itemId " +
@@ -85,4 +124,81 @@ interface HabitNoteDao {
 
     @Query("DELETE FROM habit_notes WHERE profileId = :profileId AND localDate = :localDate")
     suspend fun deleteDay(profileId: Long, localDate: String)
+
+    @Query("SELECT * FROM habit_notes WHERE profileId = :profileId ORDER BY localDate ASC")
+    suspend fun allForProfile(profileId: Long): List<HabitNoteEntity>
+}
+
+@Dao
+interface SessionDao {
+    @Query(
+        "SELECT * FROM sessions WHERE profileId = :profileId AND itemId = :itemId AND endEpochMillis IS NULL LIMIT 1",
+    )
+    suspend fun activeForItem(profileId: Long, itemId: Long): SessionEntity?
+
+    @Query("SELECT * FROM sessions WHERE profileId = :profileId AND endEpochMillis IS NULL")
+    fun observeActive(profileId: Long): Flow<List<SessionEntity>>
+
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    suspend fun get(id: Long): SessionEntity?
+
+    @Insert
+    suspend fun insert(session: SessionEntity): Long
+
+    @Update
+    suspend fun update(session: SessionEntity)
+
+    @Query("SELECT * FROM sessions WHERE profileId = :profileId ORDER BY startEpochMillis DESC")
+    suspend fun allForProfile(profileId: Long): List<SessionEntity>
+
+    @Query("SELECT * FROM sessions WHERE profileId = :profileId AND needsConfirmation = 1")
+    fun observeNeedsConfirmation(profileId: Long): Flow<List<SessionEntity>>
+
+    @Query("SELECT * FROM sessions WHERE profileId = :profileId AND endEpochMillis IS NULL")
+    suspend fun allActive(profileId: Long): List<SessionEntity>
+
+    @Query("SELECT * FROM sessions WHERE profileId = :profileId AND itemId = :itemId ORDER BY startEpochMillis ASC")
+    suspend fun allForItem(profileId: Long, itemId: Long): List<SessionEntity>
+}
+
+@Dao
+interface ReminderDao {
+    @Query("SELECT * FROM reminders WHERE profileId = :profileId ORDER BY hour ASC, minute ASC, id ASC")
+    fun observe(profileId: Long): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders WHERE profileId = :profileId AND enabled = 1")
+    suspend fun enabledForProfile(profileId: Long): List<ReminderEntity>
+
+    @Query("SELECT * FROM reminders WHERE id = :id")
+    suspend fun get(id: Long): ReminderEntity?
+
+    @Insert
+    suspend fun insert(reminder: ReminderEntity): Long
+
+    @Update
+    suspend fun update(reminder: ReminderEntity)
+
+    @Query("DELETE FROM reminders WHERE id = :id AND profileId = :profileId")
+    suspend fun delete(profileId: Long, id: Long)
+
+    @Query("SELECT * FROM reminders")
+    suspend fun all(): List<ReminderEntity>
+}
+
+@Dao
+interface WidgetInstanceDao {
+    @Query("SELECT * FROM widget_instances WHERE appWidgetId = :appWidgetId")
+    suspend fun get(appWidgetId: Int): WidgetInstanceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(instance: WidgetInstanceEntity)
+
+    @Query("DELETE FROM widget_instances WHERE appWidgetId = :appWidgetId")
+    suspend fun delete(appWidgetId: Int)
+
+    @Query("SELECT * FROM widget_instances")
+    suspend fun all(): List<WidgetInstanceEntity>
+
+    @Query("SELECT * FROM widget_instances WHERE appWidgetId = :id LIMIT 1")
+    fun observe(id: Int): Flow<WidgetInstanceEntity?>
 }

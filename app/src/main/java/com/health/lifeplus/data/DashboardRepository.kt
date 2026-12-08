@@ -10,12 +10,17 @@ import com.health.lifeplus.domain.DashItem
 import com.health.lifeplus.domain.DashNote
 import com.health.lifeplus.domain.DashRecord
 import com.health.lifeplus.domain.DashboardSnapshot
+import com.health.lifeplus.domain.DatedRecord
 import com.health.lifeplus.domain.GOAL_EPSILON
+import com.health.lifeplus.domain.PeriodBundle
+import com.health.lifeplus.domain.StatsPeriod
+import com.health.lifeplus.domain.buildPeriodStats
 import com.health.lifeplus.domain.canApplyDelta
 import com.health.lifeplus.domain.dayTotal
 import com.health.lifeplus.domain.defaultCatalog
 import com.health.lifeplus.domain.model.Aggregation
 import com.health.lifeplus.domain.model.GoalType
+import com.health.lifeplus.domain.previousBounds
 import com.health.lifeplus.domain.roundTo
 import com.health.lifeplus.domain.withinBounds
 import java.time.Instant
@@ -50,12 +55,9 @@ class DashboardRepository @Inject constructor(
 
     suspend fun ensureSeeded(): Long {
         database.profiles().first()?.let { return it.id }
-        return database.withTransaction {
-            database.profiles().first()?.let { return@withTransaction it.id }
-            val profileId = database.profiles().insert(ProfileEntity(name = "Me"))
-            database.items().insertAll(defaultCatalog().map { it.toEntity(profileId) })
-            profileId
-        }
+        val profileId = database.profiles().insert(ProfileEntity(name = "Me"))
+        database.items().insertAll(defaultCatalog().map { it.toEntity(profileId) })
+        return profileId
     }
 
     fun observe(profileId: Long, date: LocalDate): Flow<DashboardSnapshot> {
@@ -79,6 +81,31 @@ class DashboardRepository @Inject constructor(
 
     suspend fun setHabitEnabled(profileId: Long, itemId: Long, enabled: Boolean) {
         database.items().setEnabled(profileId, itemId, enabled)
+    }
+
+    fun observePeriodStats(
+        profileId: Long,
+        period: StatsPeriod,
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<PeriodBundle> {
+        val (prevFrom, _) = previousBounds(from, to)
+        return combine(
+            database.items().observeEnabled(profileId),
+            database.records().observeRange(profileId, prevFrom.toString(), to.toString()),
+        ) { items, records ->
+            val dated = records.mapNotNull { entity ->
+                val date = runCatching { LocalDate.parse(entity.localDate) }.getOrNull() ?: return@mapNotNull null
+                DatedRecord(itemId = entity.itemId, date = date, value = entity.value)
+            }
+            buildPeriodStats(
+                items = items.map { it.toDash() },
+                records = dated,
+                period = period,
+                from = from,
+                to = to,
+            )
+        }
     }
 
     suspend fun applyStep(profileId: Long, itemId: Long, date: LocalDate, direction: Int): WriteUndo? {
@@ -207,6 +234,7 @@ class DashboardRepository @Inject constructor(
 
     private fun TrackingItemEntity.toCatalog() = CatalogHabit(
         id = id,
+        builtInKey = builtInKey,
         title = title,
         iconKey = iconKey,
         colorKey = colorKey,
@@ -220,6 +248,7 @@ class DashboardRepository @Inject constructor(
         title = title,
         iconKey = iconKey,
         colorKey = colorKey,
+        category = category,
         aggregation = aggregation(),
         unitLabel = unitLabel,
         step = step,

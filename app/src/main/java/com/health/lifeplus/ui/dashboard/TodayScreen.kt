@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,8 +63,10 @@ import com.health.lifeplus.R
 import com.health.lifeplus.domain.PresentedEntry
 import com.health.lifeplus.domain.PresentedFeature
 import com.health.lifeplus.domain.PresentedItem
+import com.health.lifeplus.domain.categoryDisplayTitle
 import com.health.lifeplus.domain.formatLiveLine
 import com.health.lifeplus.domain.formatMinutes
+import com.health.lifeplus.domain.groupByTrackingCategory
 import com.health.lifeplus.ui.components.AnimatedProgressBar
 import com.health.lifeplus.ui.components.BrandIcon
 import com.health.lifeplus.ui.components.CountUpText
@@ -120,6 +123,17 @@ fun TodayScreen(
             ) {
                 DashboardHeader(onOpenMe)
                 DateStrip(state, onEvent)
+                SessionConfirmBanner(state, onEvent)
+                state.sessionMessage?.let {
+                    LifeText(
+                        stringResource(R.string.session_overlap_error),
+                        LifePlusType.body,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glassSurface(16.dp)
+                            .padding(12.dp),
+                    )
+                }
                 if (state.loading) {
                     LoadingCard()
                 } else {
@@ -159,6 +173,40 @@ private fun DashboardHeader(onOpenMe: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun SessionConfirmBanner(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+    val confirm = state.sessionConfirms.firstOrNull() ?: return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(18.dp)
+            .padding(12.dp),
+    ) {
+        LifeText(
+            stringResource(R.string.session_confirm_title, confirm.itemTitle),
+            LifePlusType.section,
+        )
+        LifeText(
+            stringResource(R.string.session_confirm_body),
+            LifePlusType.caption,
+            muted = true,
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactChip(
+                label = stringResource(R.string.session_confirm_accept),
+                filled = true,
+                onClick = { onEvent(TodayEvent.ConfirmSession(confirm.sessionId, true)) },
+            )
+            CompactChip(
+                label = stringResource(R.string.session_confirm_reject),
+                filled = false,
+                onClick = { onEvent(TodayEvent.ConfirmSession(confirm.sessionId, false)) },
+            )
         }
     }
 }
@@ -255,15 +303,72 @@ private fun LoadingCard() {
 
 @Composable
 private fun ItemCard(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+    val defaultItems = remember(state.items) { state.items.filter { it.hasGoal } }
+    val groups = remember(defaultItems) {
+        groupByTrackingCategory(defaultItems) { it.category }
+    }
+    var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
+    LaunchedEffect(groups) {
+        if (selectedCategory != CATEGORY_ALL && groups.none { it.first == selectedCategory }) {
+            selectedCategory = CATEGORY_ALL
+        }
+    }
+    val visibleGroups = if (selectedCategory == CATEGORY_ALL) {
+        groups
+    } else {
+        groups.filter { it.first == selectedCategory }
+    }
     Column(
         modifier = Modifier.fillMaxWidth().glassSurface(26.dp).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        state.items.forEachIndexed { index, item ->
-            ItemRow(item, state.selectedDate, index, onEvent)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CategoryChip(
+                label = stringResource(R.string.category_all),
+                selected = selectedCategory == CATEGORY_ALL,
+                onClick = { selectedCategory = CATEGORY_ALL },
+            )
+            groups.forEach { (key, _) ->
+                CategoryChip(
+                    label = categoryDisplayTitle(key),
+                    selected = selectedCategory == key,
+                    onClick = { selectedCategory = key },
+                )
+            }
+        }
+        var rowIndex = 0
+        visibleGroups.forEach { (key, items) ->
+            if (selectedCategory == CATEGORY_ALL) {
+                LifeText(
+                    categoryDisplayTitle(key),
+                    LifePlusType.label,
+                    color = LocalLifePlusColors.current.sun,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .semantics { heading() },
+                )
+            }
+            items.forEach { item ->
+                ItemRow(item, state.selectedDate, rowIndex, onEvent)
+                rowIndex += 1
+            }
+        }
+        if (visibleGroups.isEmpty()) {
+            LifeText(
+                stringResource(R.string.category_empty),
+                LifePlusType.body,
+                muted = true,
+            )
         }
     }
 }
+
+private const val CATEGORY_ALL = "all"
 
 @Composable
 private fun ItemRow(
@@ -302,8 +407,9 @@ private fun ItemRow(
     )
     val overPulse = if (item.aboveGoal && motion) pulseAnim else 1f
     val iconDiameter = 48.dp
-    val stepGap = 4.dp
-    val stepDiameter = (iconDiameter - stepGap) / 2
+    val stepGap = 14.dp
+    val stepDiameter = (iconDiameter - stepGap) / 2 * 1.25f
+    val stepRowWidth = stepDiameter * 2 + stepGap
     Row(Modifier.riseIn(index + 1), verticalAlignment = Alignment.CenterVertically) {
         ItemBadge(
             iconKey = item.iconKey,
@@ -321,7 +427,15 @@ private fun ItemRow(
                 .padding(horizontal = 10.dp)
                 .semantics { contentDescription = rowDescription },
         ) {
-            LifeText(item.title, LifePlusType.label)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LifeText(item.title, LifePlusType.label, modifier = Modifier.weight(1f))
+                if (item.duration && selectedDate == LocalDate.now()) {
+                    TimerTextButton(
+                        active = item.sessionActive,
+                        onClick = { onEvent(TodayEvent.ToggleSession(item.id)) },
+                    )
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -375,7 +489,7 @@ private fun ItemRow(
             }
         }
         Row(
-            modifier = Modifier.width(iconDiameter),
+            modifier = Modifier.width(stepRowWidth),
             horizontalArrangement = Arrangement.spacedBy(stepGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1058,6 +1172,50 @@ private fun NoteActionButton(
                 soft -> colors.muted
                 else -> colors.sun
             },
+        )
+    }
+}
+
+@Composable
+private fun TimerTextButton(
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(if (active) R.string.session_stop_short else R.string.session_start_short)
+    val description = stringResource(if (active) R.string.session_stop else R.string.session_start)
+    LifeText(
+        label,
+        LifePlusType.caption,
+        color = LocalLifePlusColors.current.sun,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun CategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier
+            .heightIn(min = 36.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFF3A261C) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        LifeText(
+            label,
+            LifePlusType.label,
+            color = if (selected) Color.White else Color(0xFF8A7568),
         )
     }
 }

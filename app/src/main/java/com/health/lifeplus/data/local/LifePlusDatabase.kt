@@ -9,8 +9,11 @@ import androidx.room.RoomDatabase
         TrackingItemEntity::class,
         RecordEntity::class,
         HabitNoteEntity::class,
+        SessionEntity::class,
+        ReminderEntity::class,
+        WidgetInstanceEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class LifePlusDatabase : RoomDatabase() {
@@ -18,4 +21,7 @@ abstract class LifePlusDatabase : RoomDatabase() {
     abstract fun items(): TrackingItemDao
     abstract fun records(): RecordDao
     abstract fun notes(): HabitNoteDao
+    abstract fun sessions(): SessionDao
+    abstract fun reminders(): ReminderDao
+    abstract fun widgetInstances(): WidgetInstanceDao
 }
