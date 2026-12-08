@@ -243,28 +243,11 @@ private fun StatsCategoryChip(
 
 @Composable
 private fun StatsHeader(onOpenMe: () -> Unit) {
-    val settingsDescription = stringResource(R.string.open_settings)
-    Row(Modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
-        BrandIcon("leaf", Modifier.size(42.dp))
-        Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            LifeText(
-                stringResource(R.string.stats_title),
-                LifePlusType.section,
-                modifier = Modifier.semantics { heading() },
-            )
-            LifeText(stringResource(R.string.stats_intro), LifePlusType.caption, muted = true)
-        }
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onOpenMe)
-                .semantics { contentDescription = settingsDescription },
-            contentAlignment = Alignment.Center,
-        ) {
-            BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
-        }
-    }
+    LifePlusPageHeader(
+        title = stringResource(R.string.stats_title),
+        subtitle = stringResource(R.string.stats_intro),
+        onOpenSettings = onOpenMe,
+    )
 }
 
 @Composable

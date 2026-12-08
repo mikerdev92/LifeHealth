@@ -41,6 +41,7 @@ import com.health.lifeplus.data.preferences.ThemeMode
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.dashboard.CompactChip
 import com.health.lifeplus.ui.dashboard.DashboardBarClearance
+import com.health.lifeplus.ui.dashboard.PageBackIcon
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
@@ -93,8 +94,51 @@ class MeSettingsViewModel @Inject constructor(
     fun setPalette(palette: LifePalette) = viewModelScope.launch { preferences.setPalette(palette) }
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
     fun setFlagSecure(on: Boolean) = viewModelScope.launch { preferences.setFlagSecure(on) }
-    fun switchProfile(id: Long) = viewModelScope.launch { profilesRepository.switchProfile(id) }
+    fun switchProfile(id: Long, onDone: (() -> Unit)? = null) = viewModelScope.launch {
+        profilesRepository.switchProfile(id)
+        onDone?.invoke()
+    }
     fun createProfile(name: String) = viewModelScope.launch { profilesRepository.createProfile(name) }
+
+    fun createDetailedProfile(
+        name: String,
+        gender: String?,
+        birthDate: String?,
+        heightCm: Double?,
+        weightKg: Double?,
+        bloodGroup: String?,
+        onDone: () -> Unit,
+    ) = viewModelScope.launch {
+        profilesRepository.createProfile(
+            name = name,
+            gender = gender,
+            birthDate = birthDate,
+            heightCm = heightCm,
+            weightKg = weightKg,
+            bloodGroup = bloodGroup,
+        )
+        onDone()
+    }
+
+    fun deleteProfile(id: Long, onDone: () -> Unit) = viewModelScope.launch {
+        if (profiles.value.size <= 1) return@launch
+        profilesRepository.deleteProfile(id)
+        onDone()
+    }
+
+    fun prunePlaceholders() = viewModelScope.launch {
+        profilesRepository.prunePlaceholderProfiles()
+    }
+
+    fun updateActiveProfile(transform: (ProfileEntity) -> ProfileEntity) = viewModelScope.launch {
+        val id = activeProfileId.value
+        updateProfile(id, transform)
+    }
+
+    fun updateProfile(id: Long, transform: (ProfileEntity) -> ProfileEntity) = viewModelScope.launch {
+        val current = profiles.value.firstOrNull { it.id == id } ?: return@launch
+        profilesRepository.updateProfile(transform(current))
+    }
 
     fun enabledItems(profileId: Long) = itemsRepository.observeEnabled(profileId)
 
@@ -707,10 +751,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltViewMo
 @Composable
 private fun MeScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(bottom = DashboardBarClearance),
+        Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -718,10 +759,14 @@ private fun MeScaffold(title: String, onBack: () -> Unit, content: @Composable (
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
         ) {
-            CompactChip(label = stringResource(R.string.back), filled = false, onClick = onBack)
-            LifeText(title, LifePlusType.title, modifier = Modifier.padding(vertical = 12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
+                PageBackIcon(onBack)
+                LifeText(title, LifePlusType.title, modifier = Modifier.padding(start = 4.dp))
+            }
             Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp), content = { content() })
         }
     }
@@ -749,7 +794,12 @@ private fun PalettePicker(selected: LifePalette, onSelect: (LifePalette) -> Unit
 
 @Composable
 fun WidgetDesignerMeScreen(onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = DashboardBarClearance)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(bottom = DashboardBarClearance),
+    ) {
         WidgetDesignerScreen(onBack = onBack)
     }
 }

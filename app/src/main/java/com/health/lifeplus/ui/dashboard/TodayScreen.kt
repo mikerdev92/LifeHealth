@@ -153,23 +153,62 @@ fun TodayScreen(
 
 @Composable
 private fun DashboardHeader(onOpenMe: () -> Unit) {
+    LifePlusPageHeader(
+        title = stringResource(R.string.app_name),
+        subtitle = stringResource(R.string.tagline),
+        onOpenSettings = onOpenMe,
+    )
+}
+
+/** Shared top bar: brand logo, page title/subtitle, optional settings. */
+@Composable
+fun LifePlusPageHeader(
+    title: String,
+    subtitle: String,
+    onOpenSettings: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val settingsDescription = stringResource(R.string.open_settings)
-    Row(Modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            PageBackIcon(onBack)
+        }
         BrandIcon("leaf", Modifier.size(42.dp))
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            LifeText(stringResource(R.string.app_name), LifePlusType.section)
-            LifeText(stringResource(R.string.tagline), LifePlusType.caption, muted = true)
+            LifeText(title, LifePlusType.section, modifier = Modifier.semantics { heading() })
+            LifeText(subtitle, LifePlusType.caption, muted = true)
         }
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onOpenMe)
-                .semantics { contentDescription = settingsDescription },
-            contentAlignment = Alignment.Center,
-        ) {
-            BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
+        if (onOpenSettings != null) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSettings)
+                    .semantics { contentDescription = settingsDescription },
+                contentAlignment = Alignment.Center,
+            ) {
+                BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
+            }
         }
+    }
+}
+
+@Composable
+fun PageBackIcon(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.back)
+    Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onBack)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        LifeText("‹", LifePlusType.title)
     }
 }
 

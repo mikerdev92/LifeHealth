@@ -57,7 +57,7 @@ class DashboardRepository @Inject constructor(
         database.profiles().first()?.let { return it.id }
         val profileId = database.profiles().insert(ProfileEntity(name = "Me"))
         database.items().insertAll(defaultCatalog().map { it.toEntity(profileId) })
-        return profileId
+        return profileId // placeholder; pruned after a real profile is created
     }
 
     fun observe(profileId: Long, date: LocalDate): Flow<DashboardSnapshot> {

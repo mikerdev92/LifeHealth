@@ -61,6 +61,7 @@ class ProfilesRepository @Inject constructor(
     }
 
     suspend fun ensureActiveProfile(): Long {
+        prunePlaceholderProfiles()
         val stored = preferences.preferences.first().activeProfileId
         return resolveActiveProfileId(stored)
     }
@@ -87,6 +88,8 @@ class ProfilesRepository @Inject constructor(
         weightKg: Double? = null,
         bloodGroup: String? = null,
     ): Long {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "Profile name required" }
         val metrics = ProfileMetrics(
             gender = gender?.trim()?.ifEmpty { null },
             birthDate = birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
@@ -97,7 +100,7 @@ class ProfilesRepository @Inject constructor(
         val profileId = database.withTransaction {
             val newId = database.profiles().insert(
                 ProfileEntity(
-                    name = name.trim().ifEmpty { "Profile" },
+                    name = trimmed,
                     gender = metrics.gender,
                     birthDate = birthDate,
                     heightCm = heightCm,
@@ -113,7 +116,38 @@ class ProfilesRepository @Inject constructor(
             newId
         }
         preferences.setActiveProfileId(profileId)
+        prunePlaceholderProfiles(keepId = profileId)
         return profileId
+    }
+
+    /**
+     * Removes leftover empty "Me"/"Profile" shells once a real profile exists
+     * (created when the DB was seeded before onboarding finished).
+     */
+    suspend fun prunePlaceholderProfiles(keepId: Long? = null) {
+        val all = database.profiles().observeAll().first()
+        val placeholders = all.filter { it.isPlaceholder() && it.id != keepId }
+        if (placeholders.isEmpty()) return
+        val hasReal = all.any { !it.isPlaceholder() || it.id == keepId }
+        if (!hasReal) return
+        val active = preferences.preferences.first().activeProfileId
+        placeholders.forEach { database.profiles().delete(it.id) }
+        if (active != null && placeholders.any { it.id == active }) {
+            val next = keepId
+                ?: database.profiles().observeAll().first().firstOrNull { !it.isPlaceholder() }?.id
+                ?: database.profiles().first()?.id
+            if (next != null) preferences.setActiveProfileId(next)
+        }
+    }
+
+    private fun ProfileEntity.isPlaceholder(): Boolean {
+        val generic = name.equals("Me", ignoreCase = true) || name.equals("Profile", ignoreCase = true)
+        return generic &&
+            gender.isNullOrBlank() &&
+            birthDate.isNullOrBlank() &&
+            heightCm == null &&
+            weightKg == null &&
+            bloodGroup.isNullOrBlank()
     }
 
     suspend fun switchProfile(profileId: Long) {
@@ -137,6 +171,7 @@ class ProfilesRepository @Inject constructor(
     }
 
     private suspend fun seedDefaultProfileLocked(): Long {
+        // Only used when the DB has zero profiles (wipe / first launch before onboarding).
         val profileId = database.profiles().insert(ProfileEntity(name = "Me"))
         database.items().insertAll(defaultCatalog().map { it.toEntity(profileId) })
         return profileId

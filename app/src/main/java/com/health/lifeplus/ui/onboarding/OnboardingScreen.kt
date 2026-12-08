@@ -86,12 +86,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
-private val PageInk = Color(0xFF2C241C)
-private val PageMuted = Color(0xFF8A7B70)
-private val PageSun = Color(0xFFF2B35A)
-private val PageField = Color(0xFFF4F1EE)
-private val PageTrack = Color(0xFFE7E1DB)
-private val PickerItemHeight = 44.dp
+private val PageInk = ProfileFormInk
+private val PageMuted = ProfileFormMuted
+private val PageSun = ProfileFormSun
+private val PageTrack = ProfileFormTrack
 
 @Composable
 fun OnboardingRoute(
@@ -172,7 +170,7 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun ProfileForm(
+internal fun ProfileForm(
     state: OnboardingUiState,
     onBack: () -> Unit,
     onNext: () -> Unit,
@@ -223,24 +221,31 @@ private fun ProfileForm(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     when (step) {
-                        0 -> NameStep(state.name, onName)
-                        1 -> BirthdayStep(state, onBirthYear, onBirthMonth, onBirthDay)
-                        2 -> GenderStep(state.gender, onGender)
-                        3 -> MeasureStep(
+                        0 -> ProfileNameStep(state.name, onName)
+                        1 -> ProfileBirthdayStep(
+                            year = state.birthYear ?: 2000,
+                            month = state.birthMonth ?: 1,
+                            day = state.birthDay ?: 1,
+                            onYear = onBirthYear,
+                            onMonth = onBirthMonth,
+                            onDay = onBirthDay,
+                        )
+                        2 -> ProfileGenderStep(state.gender, onGender)
+                        3 -> ProfileMeasureStep(
                             title = stringResource(R.string.profile_create_height_title),
                             unit = stringResource(R.string.profile_create_cm),
                             values = (OnboardingViewModel.HEIGHT_MIN..OnboardingViewModel.HEIGHT_MAX).toList(),
                             selected = state.heightCm ?: 170,
                             onSelected = onHeight,
                         )
-                        4 -> MeasureStep(
+                        4 -> ProfileMeasureStep(
                             title = stringResource(R.string.profile_create_weight_title),
                             unit = stringResource(R.string.profile_create_kg),
                             values = (OnboardingViewModel.WEIGHT_MIN..OnboardingViewModel.WEIGHT_MAX).toList(),
                             selected = state.weightKg ?: 60,
                             onSelected = onWeight,
                         )
-                        else -> BloodStep(state.bloodGroup, onBlood)
+                        else -> ProfileBloodStep(state.bloodGroup, onBlood)
                     }
                 }
             }
@@ -280,286 +285,6 @@ private fun StepProgress(step: Int) {
                     .clip(RoundedCornerShape(99.dp))
                     .background(if (index <= step) PageSun else PageTrack),
             )
-        }
-    }
-}
-
-@Composable
-private fun NameStep(name: String, onName: (String) -> Unit) {
-    LifeText(
-        stringResource(R.string.profile_create_name_title),
-        LifePlusType.title,
-        color = PageInk,
-        modifier = Modifier.semantics { heading() },
-    )
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(PageField)
-            .padding(horizontal = 16.dp, vertical = 18.dp),
-    ) {
-        BasicTextField(
-            value = name,
-            onValueChange = onName,
-            textStyle = LifePlusType.title.copy(color = PageInk),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Done,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            decorationBox = { inner ->
-                Box {
-                    if (name.isEmpty()) {
-                        LifeText(stringResource(R.string.profile_edit_name), LifePlusType.title, color = PageMuted)
-                    }
-                    inner()
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun BirthdayStep(
-    state: OnboardingUiState,
-    onYear: (Int) -> Unit,
-    onMonth: (Int) -> Unit,
-    onDay: (Int) -> Unit,
-) {
-    val locale = Locale.getDefault()
-    val years = remember {
-        (OnboardingViewModel.BIRTH_YEAR_MIN..OnboardingViewModel.BIRTH_YEAR_MAX).toList()
-    }
-    val months = remember { (1..12).toList() }
-    val days = remember { (1..31).toList() }
-    LifeText(
-        stringResource(R.string.profile_create_birthday_title),
-        LifePlusType.title,
-        color = PageInk,
-        modifier = Modifier.semantics { heading() },
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(PageField)
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NumberWheelPicker(
-            values = years,
-            selected = state.birthYear ?: 2000,
-            onSelected = onYear,
-            labelOf = { it.toString() },
-            caption = stringResource(R.string.profile_create_year),
-            modifier = Modifier.weight(1f),
-        )
-        NumberWheelPicker(
-            values = months,
-            selected = state.birthMonth ?: 1,
-            onSelected = onMonth,
-            labelOf = { Month.of(it).getDisplayName(TextStyle.SHORT, locale) },
-            caption = stringResource(R.string.profile_create_month),
-            modifier = Modifier.weight(1f),
-        )
-        NumberWheelPicker(
-            values = days,
-            selected = state.birthDay ?: 1,
-            onSelected = onDay,
-            labelOf = { it.toString() },
-            caption = stringResource(R.string.profile_create_day),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun GenderStep(selected: String?, onSelect: (String) -> Unit) {
-    LifeText(
-        stringResource(R.string.profile_create_gender_title),
-        LifePlusType.title,
-        color = PageInk,
-        modifier = Modifier.semantics { heading() },
-    )
-    listOf(
-        Triple("female", R.string.profile_gender_female, R.drawable.gender_female),
-        Triple("male", R.string.profile_gender_male, R.drawable.gender_male),
-        Triple("other", R.string.profile_gender_other, R.drawable.gender_other),
-    ).forEach { (key, labelRes, imageRes) ->
-        val chosen = selected == key
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (chosen) PageSun.copy(alpha = 0.28f) else PageField)
-                .then(
-                    if (chosen) Modifier.border(2.dp, PageSun, RoundedCornerShape(18.dp))
-                    else Modifier,
-                )
-                .clickable { onSelect(key) }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Image(
-                painter = painterResource(imageRes),
-                contentDescription = stringResource(labelRes),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White),
-            )
-            LifeText(stringResource(labelRes), LifePlusType.label, color = PageInk)
-        }
-    }
-}
-
-@Composable
-private fun MeasureStep(
-    title: String,
-    unit: String,
-    values: List<Int>,
-    selected: Int,
-    onSelected: (Int) -> Unit,
-) {
-    LifeText(title, LifePlusType.title, color = PageInk, modifier = Modifier.semantics { heading() })
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(PageField)
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NumberWheelPicker(
-                values = values,
-                selected = selected,
-                onSelected = onSelected,
-                modifier = Modifier.width(120.dp),
-            )
-            LifeText(unit, LifePlusType.section, color = PageMuted, modifier = Modifier.padding(start = 8.dp))
-        }
-    }
-}
-
-@Composable
-private fun BloodStep(selected: String?, onSelect: (String) -> Unit) {
-    LifeText(
-        stringResource(R.string.profile_create_blood_title),
-        LifePlusType.title,
-        color = PageInk,
-        modifier = Modifier.semantics { heading() },
-    )
-    val types = listOf("A", "B", "AB", "O")
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        types.forEach { type ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (selected == type) PageSun else PageField)
-                    .clickable { onSelect(type) }
-                    .padding(vertical = 18.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                LifeText(type, LifePlusType.label, color = PageInk)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun NumberWheelPicker(
-    values: List<Int>,
-    selected: Int,
-    onSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    labelOf: (Int) -> String = { it.toString() },
-    caption: String? = null,
-) {
-    val itemHeightPx = with(LocalDensity.current) { PickerItemHeight.toPx() }
-    val visibleCount = 5
-    val listHeight = PickerItemHeight * visibleCount
-    val selectedIndex = values.indexOf(selected).coerceAtLeast(0)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
-    val fling = rememberSnapFlingBehavior(lazyListState = listState)
-
-    LaunchedEffect(selected, values) {
-        val index = values.indexOf(selected).coerceAtLeast(0)
-        if (listState.firstVisibleItemIndex != index || listState.firstVisibleItemScrollOffset != 0) {
-            listState.scrollToItem(index)
-        }
-    }
-    LaunchedEffect(listState, values) {
-        snapshotFlow { listState.isScrollInProgress }
-            .distinctUntilChanged()
-            .filter { !it }
-            .collect {
-                val center = listState.firstVisibleItemIndex +
-                    if (listState.firstVisibleItemScrollOffset > itemHeightPx / 2f) 1 else 0
-                val index = center.coerceIn(0, values.lastIndex)
-                val value = values[index]
-                if (value != selected) onSelected(value)
-            }
-    }
-
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        caption?.let {
-            LifeText(it, LifePlusType.caption, color = PageMuted, modifier = Modifier.padding(bottom = 4.dp))
-        }
-        Box(
-            Modifier
-                .height(listHeight)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(PickerItemHeight)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.7f)),
-            )
-            LazyColumn(
-                state = listState,
-                flingBehavior = fling,
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    vertical = PickerItemHeight * ((visibleCount - 1) / 2),
-                ),
-            ) {
-                itemsIndexed(values, key = { _, value -> value }) { index, value ->
-                    val distance = abs(
-                        (listState.firstVisibleItemIndex - index) +
-                            listState.firstVisibleItemScrollOffset / itemHeightPx,
-                    )
-                    val alpha = (1f - distance * 0.28f).coerceIn(0.28f, 1f)
-                    val scale = (1f - distance * 0.08f).coerceIn(0.86f, 1f)
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(PickerItemHeight)
-                            .graphicsLayer {
-                                this.alpha = alpha
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LifeText(labelOf(value), LifePlusType.label, color = PageInk)
-                    }
-                }
-            }
         }
     }
 }

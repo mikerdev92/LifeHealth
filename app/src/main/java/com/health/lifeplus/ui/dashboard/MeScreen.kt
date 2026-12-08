@@ -1,172 +1,406 @@
 package com.health.lifeplus.ui.dashboard
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
+import com.health.lifeplus.data.local.ProfileEntity
 import com.health.lifeplus.ui.components.BrandIcon
+import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.components.riseIn
+import com.health.lifeplus.ui.item.EditItemScreen
 import com.health.lifeplus.ui.me.AppearanceScreen
 import com.health.lifeplus.ui.me.BackupScreen
-import com.health.lifeplus.ui.me.ProfilesScreen
+import com.health.lifeplus.ui.me.MeSettingsViewModel
 import com.health.lifeplus.ui.me.RemindersScreen
 import com.health.lifeplus.ui.me.SecurityScreen
 import com.health.lifeplus.ui.me.WidgetDesignerMeScreen
-import com.health.lifeplus.ui.item.EditItemScreen
-import com.health.lifeplus.ui.profile.ProfileEditScreen
+import com.health.lifeplus.ui.onboarding.OnboardingViewModel
+import com.health.lifeplus.ui.onboarding.ProfileBloodStep
+import com.health.lifeplus.ui.onboarding.ProfileBirthdayStep
+import com.health.lifeplus.ui.onboarding.ProfileFormField
+import com.health.lifeplus.ui.onboarding.ProfileFormSun
+import com.health.lifeplus.ui.onboarding.ProfileGenderStep
+import com.health.lifeplus.ui.onboarding.ProfileMeasureStep
+import com.health.lifeplus.ui.onboarding.ProfileNameStep
+import com.health.lifeplus.ui.onboarding.ProfileUnitsStep
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.size
 
-private enum class MeDestination {
-    Root,
+private enum class SettingsDestination {
+    Hub,
     Habits,
     Appearance,
     Reminders,
-    Profiles,
     Backup,
     Security,
     WidgetDesigner,
-    ProfileEdit,
+    Profiles,
     EditItem,
 }
 
+private enum class ProfileField {
+    Name,
+    Gender,
+    Birth,
+    Height,
+    Weight,
+    Blood,
+    Units,
+}
+
 @Composable
-fun MeScreen() {
-    var destName by rememberSaveable { mutableStateOf(MeDestination.Root.name) }
-    var editItemId by rememberSaveable { mutableStateOf(0L) }
-    val dest = MeDestination.valueOf(destName)
-    when (dest) {
-        MeDestination.Habits -> {
-            Box(Modifier.fillMaxSize()) {
-                HabitsScreen(onEditItem = { id ->
-                    editItemId = id
-                    destName = MeDestination.EditItem.name
-                })
-                NoteActionChip(
-                    label = stringResource(R.string.back),
-                    onClick = { destName = MeDestination.Root.name },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, top = 8.dp),
-                )
-            }
+fun MeScreen(
+    onOpenSettings: () -> Unit,
+    viewModel: MeSettingsViewModel = hiltViewModel(),
+) {
+    var switchBanner by remember { mutableStateOf<String?>(null) }
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    var editField by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.prunePlaceholders()
+    }
+
+    LaunchedEffect(switchBanner) {
+        if (switchBanner != null) {
+            delay(2_200)
+            switchBanner = null
         }
-        MeDestination.Appearance -> AppearanceScreen(onBack = { destName = MeDestination.Root.name })
-        MeDestination.Reminders -> RemindersScreen(onBack = { destName = MeDestination.Root.name })
-        MeDestination.Profiles -> ProfilesScreen(
-            onBack = { destName = MeDestination.Root.name },
-            onEditActive = { destName = MeDestination.ProfileEdit.name },
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        MeProfileRoot(
+            viewModel = viewModel,
+            onOpenSettings = onOpenSettings,
+            onChangeProfile = { pickerOpen = true },
+            onEditField = { editField = it.name },
         )
-        MeDestination.ProfileEdit -> ProfileEditScreen(onBack = { destName = MeDestination.Profiles.name })
-        MeDestination.WidgetDesigner -> WidgetDesignerMeScreen(onBack = { destName = MeDestination.Root.name })
-        MeDestination.EditItem -> EditItemScreen(
-            itemId = editItemId,
-            onBack = { destName = MeDestination.Habits.name },
+
+        ProfileSwitchSuccessBanner(
+            message = switchBanner,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(top = 10.dp),
         )
-        MeDestination.Backup -> BackupScreen(onBack = { destName = MeDestination.Root.name })
-        MeDestination.Security -> SecurityScreen(onBack = { destName = MeDestination.Root.name })
-        MeDestination.Root -> MeRoot(onNavigate = { destName = it.name })
+
+        if (pickerOpen) {
+            ProfileSwitcherDialog(
+                viewModel = viewModel,
+                onDismiss = { pickerOpen = false },
+                onSwitched = { message ->
+                    pickerOpen = false
+                    switchBanner = message
+                },
+            )
+        }
+
+        val field = editField?.let { runCatching { ProfileField.valueOf(it) }.getOrNull() }
+        val activeId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+        if (field != null && activeId > 0) {
+            ProfileFieldEditDialog(
+                profileId = activeId,
+                field = field,
+                viewModel = viewModel,
+                onDismiss = { editField = null },
+                onSaved = { message ->
+                    editField = null
+                    switchBanner = message
+                },
+            )
+        }
     }
 }
 
 @Composable
-private fun MeRoot(onNavigate: (MeDestination) -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(bottom = DashboardBarClearance),
-        contentAlignment = Alignment.TopCenter,
-    ) {
+fun SettingsScreen() {
+    var destName by rememberSaveable { mutableStateOf(SettingsDestination.Hub.name) }
+    var editItemId by rememberSaveable { mutableStateOf(0L) }
+    val dest = SettingsDestination.valueOf(destName)
+
+    when (dest) {
+        SettingsDestination.Hub -> MeSettingsHub(
+            onNavigate = { destName = it.name },
+        )
+        SettingsDestination.Habits -> HabitsScreen(
+            onEditItem = { id ->
+                editItemId = id
+                destName = SettingsDestination.EditItem.name
+            },
+            onBack = { destName = SettingsDestination.Hub.name },
+        )
+        SettingsDestination.Profiles -> ManageProfilesPage(
+            onBack = { destName = SettingsDestination.Hub.name },
+            viewModel = hiltViewModel(),
+        )
+        SettingsDestination.Appearance -> AppearanceScreen(onBack = { destName = SettingsDestination.Hub.name })
+        SettingsDestination.Reminders -> RemindersScreen(onBack = { destName = SettingsDestination.Hub.name })
+        SettingsDestination.WidgetDesigner -> WidgetDesignerMeScreen(onBack = { destName = SettingsDestination.Hub.name })
+        SettingsDestination.EditItem -> EditItemScreen(
+            itemId = editItemId,
+            onBack = { destName = SettingsDestination.Habits.name },
+        )
+        SettingsDestination.Backup -> BackupScreen(onBack = { destName = SettingsDestination.Hub.name })
+        SettingsDestination.Security -> SecurityScreen(onBack = { destName = SettingsDestination.Hub.name })
+    }
+}
+
+@Composable
+private fun MeProfileRoot(
+    viewModel: MeSettingsViewModel,
+    onOpenSettings: () -> Unit,
+    onChangeProfile: () -> Unit,
+    onEditField: (ProfileField) -> Unit,
+) {
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val activeId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    val active = profiles.firstOrNull { it.id == activeId } ?: profiles.firstOrNull()
+    val missing = stringResource(R.string.me_profile_missing)
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 16.dp),
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LifeText(
-                stringResource(R.string.me_title),
-                LifePlusType.title,
-                modifier = Modifier.semantics { heading() },
+            LifePlusPageHeader(
+                title = stringResource(R.string.me_active_profile),
+                subtitle = stringResource(R.string.me_active_subtitle),
+                onOpenSettings = onOpenSettings,
             )
-            LifeText(stringResource(R.string.me_intro), LifePlusType.body, muted = true)
+            if (active == null) {
+                Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
+                    LifeText(stringResource(R.string.loading_today), LifePlusType.body, muted = true)
+                }
+            } else {
+                ActiveProfileCard(
+                    profile = active,
+                    missing = missing,
+                    onEditField = onEditField,
+                )
+            }
+            CompactChip(
+                label = stringResource(R.string.me_change_profile),
+                filled = true,
+                onClick = onChangeProfile,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveProfileCard(
+    profile: ProfileEntity,
+    missing: String,
+    onEditField: (ProfileField) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(22.dp)
+            .padding(16.dp)
+            .riseIn(0),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HabitOrb(iconKey = "person", tint = LocalLifePlusColors.current.sun, diameter = 52.dp)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                ProfileInfoRow(
+                    label = stringResource(R.string.profile_edit_name),
+                    value = profile.name,
+                    onClick = { onEditField(ProfileField.Name) },
+                    emphasize = true,
+                )
+                LifeText(stringResource(R.string.profile_active), LifePlusType.caption, muted = true)
+            }
+        }
+        ProfileInfoRow(
+            stringResource(R.string.profile_edit_gender),
+            profile.gender?.replaceFirstChar { it.uppercase() } ?: missing,
+            onClick = { onEditField(ProfileField.Gender) },
+        )
+        ProfileInfoRow(
+            stringResource(R.string.profile_edit_birth),
+            profile.birthDate ?: missing,
+            onClick = { onEditField(ProfileField.Birth) },
+        )
+        ProfileInfoRow(
+            stringResource(R.string.profile_edit_height),
+            profile.heightCm?.let { "${formatNumber(it)} cm" } ?: missing,
+            onClick = { onEditField(ProfileField.Height) },
+        )
+        ProfileInfoRow(
+            stringResource(R.string.profile_edit_weight),
+            profile.weightKg?.let { "${formatNumber(it)} kg" } ?: missing,
+            onClick = { onEditField(ProfileField.Weight) },
+        )
+        ProfileInfoRow(
+            stringResource(R.string.profile_edit_blood),
+            profile.bloodGroup ?: missing,
+            onClick = { onEditField(ProfileField.Blood) },
+        )
+        ProfileInfoRow(
+            stringResource(R.string.profile_edit_units),
+            if (profile.metric) stringResource(R.string.units_metric) else stringResource(R.string.units_imperial),
+            onClick = { onEditField(ProfileField.Units) },
+        )
+    }
+}
+
+@Composable
+private fun ProfileInfoRow(
+    label: String,
+    value: String,
+    onClick: (() -> Unit)? = null,
+    emphasize: Boolean = false,
+) {
+    val rowModifier = if (onClick != null) {
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    if (emphasize) {
+        Column(rowModifier) {
+            LifeText(value, LifePlusType.section)
+        }
+    } else {
+        Row(
+            rowModifier,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LifeText(label, LifePlusType.caption, muted = true)
+            LifeText(value, LifePlusType.body)
+        }
+    }
+}
+
+private fun formatNumber(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
+
+@Composable
+private fun MeSettingsHub(
+    onNavigate: (SettingsDestination) -> Unit,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LifePlusPageHeader(
+                title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.settings_intro),
+            )
             MeRow(
                 icon = "person",
-                title = stringResource(R.string.me_profile),
-                body = stringResource(R.string.me_profile_body),
+                title = stringResource(R.string.manage_profiles),
+                body = stringResource(R.string.manage_profiles_body),
                 index = 0,
-                onClick = { onNavigate(MeDestination.Profiles) },
+                onClick = { onNavigate(SettingsDestination.Profiles) },
             )
             MeRow(
                 icon = "spark",
                 title = stringResource(R.string.add_habits),
                 body = stringResource(R.string.habits_manage_body),
                 index = 1,
-                onClick = { onNavigate(MeDestination.Habits) },
+                onClick = { onNavigate(SettingsDestination.Habits) },
             )
             MeRow(
                 icon = "settings",
                 title = stringResource(R.string.me_appearance),
                 body = stringResource(R.string.me_appearance_body),
                 index = 2,
-                onClick = { onNavigate(MeDestination.Appearance) },
+                onClick = { onNavigate(SettingsDestination.Appearance) },
             )
             MeRow(
                 icon = "clock",
                 title = stringResource(R.string.me_reminders),
                 body = stringResource(R.string.me_reminders_body),
                 index = 3,
-                onClick = { onNavigate(MeDestination.Reminders) },
+                onClick = { onNavigate(SettingsDestination.Reminders) },
             )
             MeRow(
                 icon = "leaf",
                 title = stringResource(R.string.me_widgets),
                 body = stringResource(R.string.me_widgets_body),
                 index = 4,
-                onClick = { onNavigate(MeDestination.WidgetDesigner) },
+                onClick = { onNavigate(SettingsDestination.WidgetDesigner) },
             )
             MeRow(
                 icon = "check",
                 title = stringResource(R.string.me_privacy),
                 body = stringResource(R.string.me_privacy_body),
                 index = 5,
-                onClick = { onNavigate(MeDestination.Security) },
+                onClick = { onNavigate(SettingsDestination.Security) },
             )
             MeRow(
                 icon = "settings",
                 title = stringResource(R.string.backup_title),
                 body = stringResource(R.string.backup_body),
                 index = 6,
-                onClick = { onNavigate(MeDestination.Backup) },
+                onClick = { onNavigate(SettingsDestination.Backup) },
             )
-            Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp).riseIn(6)) {
+            Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp).riseIn(7)) {
                 LifeText(stringResource(R.string.me_privacy_notice_title), LifePlusType.section)
                 LifeText(
                     stringResource(R.string.me_privacy_notice_body),
@@ -175,6 +409,295 @@ private fun MeRoot(onNavigate: (MeDestination) -> Unit) {
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSwitcherDialog(
+    viewModel: MeSettingsViewModel,
+    onDismiss: () -> Unit,
+    onSwitched: (displayName: String) -> Unit,
+) {
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val activeId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    val colors = LocalLifePlusColors.current
+    BackHandler(onBack = onDismiss)
+    Box(
+        Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .padding(bottom = 24.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(colors.glass.copy(alpha = 0.96f))
+                .border(1.dp, colors.sun.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            LifeText(stringResource(R.string.me_switch_profile_title), LifePlusType.section)
+            Column(
+                Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                profiles.forEach { profile ->
+                    val selected = profile.id == activeId
+                    val switchedMessage = stringResource(R.string.me_profile_switched, profile.name)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (selected) colors.sun.copy(alpha = 0.22f)
+                                else Color.White.copy(alpha = 0.55f),
+                            )
+                            .border(
+                                width = if (selected) 1.5.dp else 0.dp,
+                                color = if (selected) colors.sun else Color.Transparent,
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .clickable {
+                                if (selected) {
+                                    onDismiss()
+                                } else {
+                                    viewModel.switchProfile(profile.id) {
+                                        onSwitched(switchedMessage)
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HabitOrb("person", colors.sun, diameter = 36.dp)
+                        LifeText(
+                            profile.name,
+                            LifePlusType.section,
+                            modifier = Modifier.padding(start = 10.dp).weight(1f),
+                        )
+                        if (selected) {
+                            LifeText(
+                                stringResource(R.string.profile_active),
+                                LifePlusType.caption,
+                                color = colors.sun,
+                            )
+                        }
+                    }
+                }
+            }
+            CompactChip(
+                label = stringResource(R.string.close),
+                filled = false,
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileFieldEditDialog(
+    profileId: Long,
+    field: ProfileField,
+    viewModel: MeSettingsViewModel,
+    onDismiss: () -> Unit,
+    onSaved: (String) -> Unit,
+) {
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val profile = profiles.firstOrNull { it.id == profileId } ?: return
+
+    var name by rememberSaveable(profile.id, field) { mutableStateOf(profile.name) }
+    var gender by rememberSaveable(profile.id, field) { mutableStateOf(profile.gender) }
+    var birthYear by rememberSaveable(profile.id, field) {
+        mutableStateOf(profile.birthDate?.let { runCatching { LocalDate.parse(it).year }.getOrNull() } ?: 2000)
+    }
+    var birthMonth by rememberSaveable(profile.id, field) {
+        mutableStateOf(profile.birthDate?.let { runCatching { LocalDate.parse(it).monthValue }.getOrNull() } ?: 1)
+    }
+    var birthDay by rememberSaveable(profile.id, field) {
+        mutableStateOf(profile.birthDate?.let { runCatching { LocalDate.parse(it).dayOfMonth }.getOrNull() } ?: 1)
+    }
+    var heightCm by rememberSaveable(profile.id, field) {
+        mutableStateOf(profile.heightCm?.toInt() ?: 170)
+    }
+    var weightKg by rememberSaveable(profile.id, field) {
+        mutableStateOf(profile.weightKg?.toInt() ?: 60)
+    }
+    var blood by rememberSaveable(profile.id, field) { mutableStateOf(profile.bloodGroup) }
+    var metric by rememberSaveable(profile.id, field) { mutableStateOf(profile.metric) }
+
+    val canSave = when (field) {
+        ProfileField.Name -> name.isNotBlank()
+        ProfileField.Gender -> !gender.isNullOrBlank()
+        ProfileField.Birth -> true
+        ProfileField.Height -> true
+        ProfileField.Weight -> true
+        ProfileField.Blood -> !blood.isNullOrBlank()
+        ProfileField.Units -> true
+    }
+
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .padding(bottom = 24.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(ProfileFormField.copy(alpha = 0.98f))
+                .border(1.dp, ProfileFormSun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                when (field) {
+                    ProfileField.Name -> ProfileNameStep(name) { name = it.take(40) }
+                    ProfileField.Gender -> ProfileGenderStep(gender) { gender = it }
+                    ProfileField.Birth -> ProfileBirthdayStep(
+                        year = birthYear,
+                        month = birthMonth,
+                        day = birthDay,
+                        onYear = { birthYear = it },
+                        onMonth = { birthMonth = it },
+                        onDay = { birthDay = it },
+                    )
+                    ProfileField.Height -> ProfileMeasureStep(
+                        title = stringResource(R.string.profile_create_height_title),
+                        unit = stringResource(R.string.profile_create_cm),
+                        values = (OnboardingViewModel.HEIGHT_MIN..OnboardingViewModel.HEIGHT_MAX).toList(),
+                        selected = heightCm,
+                        onSelected = { heightCm = it },
+                    )
+                    ProfileField.Weight -> ProfileMeasureStep(
+                        title = stringResource(R.string.profile_create_weight_title),
+                        unit = stringResource(R.string.profile_create_kg),
+                        values = (OnboardingViewModel.WEIGHT_MIN..OnboardingViewModel.WEIGHT_MAX).toList(),
+                        selected = weightKg,
+                        onSelected = { weightKg = it },
+                    )
+                    ProfileField.Blood -> ProfileBloodStep(blood) { blood = it }
+                    ProfileField.Units -> ProfileUnitsStep(metric) { metric = it }
+                }
+            }
+            val fieldLabel = when (field) {
+                ProfileField.Name -> stringResource(R.string.profile_edit_name)
+                ProfileField.Gender -> stringResource(R.string.profile_edit_gender)
+                ProfileField.Birth -> stringResource(R.string.profile_edit_birth)
+                ProfileField.Height -> stringResource(R.string.profile_edit_height)
+                ProfileField.Weight -> stringResource(R.string.profile_edit_weight)
+                ProfileField.Blood -> stringResource(R.string.profile_edit_blood)
+                ProfileField.Units -> stringResource(R.string.profile_edit_units)
+            }
+            val savedMessage = stringResource(R.string.me_profile_updated, fieldLabel)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CompactChip(
+                    label = stringResource(R.string.cancel),
+                    filled = false,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                CompactChip(
+                    label = stringResource(R.string.save),
+                    filled = true,
+                    onClick = {
+                        if (!canSave) return@CompactChip
+                        viewModel.updateProfile(profileId) { current ->
+                            when (field) {
+                                ProfileField.Name -> current.copy(name = name.trim())
+                                ProfileField.Gender -> current.copy(gender = gender)
+                                ProfileField.Birth -> current.copy(
+                                    birthDate = runCatching {
+                                        LocalDate.of(
+                                            birthYear,
+                                            birthMonth,
+                                            birthDay.coerceAtMost(
+                                                LocalDate.of(birthYear, birthMonth, 1).lengthOfMonth(),
+                                            ),
+                                        ).toString()
+                                    }.getOrNull(),
+                                )
+                                ProfileField.Height -> current.copy(heightCm = heightCm.toDouble())
+                                ProfileField.Weight -> current.copy(weightKg = weightKg.toDouble())
+                                ProfileField.Blood -> current.copy(bloodGroup = blood)
+                                ProfileField.Units -> current.copy(metric = metric)
+                            }
+                        }
+                        onSaved(savedMessage)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSwitchSuccessBanner(
+    message: String?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLifePlusColors.current
+    AnimatedVisibility(
+        visible = message != null,
+        enter = slideInVertically { -it } + fadeIn(),
+        exit = slideOutVertically { -it } + fadeOut(),
+        modifier = modifier,
+    ) {
+        Box(
+            Modifier
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.positive.copy(alpha = 0.95f))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            LifeText(
+                message.orEmpty(),
+                LifePlusType.caption,
+                color = Color.White,
+            )
         }
     }
 }
@@ -203,16 +726,425 @@ private fun MeRow(
             LifeText(body, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 4.dp))
         }
         if (onClick != null) {
-            LifeText("â€º", LifePlusType.section, color = colors.sun)
+            LifeText("›", LifePlusType.section, color = colors.sun)
         }
     }
 }
 
 @Composable
-private fun NoteActionChip(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun ManageProfilesPage(
+    onBack: () -> Unit,
+    viewModel: MeSettingsViewModel,
 ) {
-    CompactChip(label = label, filled = false, onClick = onClick, modifier = modifier)
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val activeId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    val colors = LocalLifePlusColors.current
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var deleteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editField by rememberSaveable { mutableStateOf<String?>(null) }
+    var banner by remember { mutableStateOf<String?>(null) }
+    val deleteTarget = profiles.firstOrNull { it.id == deleteId }
+    val editTarget = profiles.firstOrNull { it.id == editId }
+    val canDelete = profiles.size > 1
+    val createdPattern = stringResource(R.string.me_profile_created)
+    val deletedPattern = stringResource(R.string.me_profile_deleted)
+    val missing = stringResource(R.string.me_profile_missing)
+
+    LaunchedEffect(banner) {
+        if (banner != null) {
+            delay(2_200)
+            banner = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PageBackIcon(onBack)
+                Column(Modifier.padding(start = 4.dp)) {
+                    LifeText(stringResource(R.string.manage_profiles), LifePlusType.section)
+                    LifeText(stringResource(R.string.manage_profiles_body), LifePlusType.caption, muted = true)
+                }
+            }
+            profiles.forEach { profile ->
+                val switchedMessage = stringResource(R.string.me_profile_switched, profile.name)
+                val selected = profile.id == activeId
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .glassSurface(18.dp)
+                        .clickable {
+                            if (!selected) {
+                                viewModel.switchProfile(profile.id) { banner = switchedMessage }
+                            }
+                        }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HabitOrb("person", colors.sun, diameter = 36.dp)
+                    Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                        LifeText(profile.name, LifePlusType.section)
+                        if (selected) {
+                            LifeText(stringResource(R.string.profile_active), LifePlusType.caption, color = colors.sun)
+                        }
+                    }
+                    CompactChip(
+                        label = stringResource(R.string.profile_edit),
+                        filled = false,
+                        onClick = {
+                            editId = profile.id
+                            editField = null
+                        },
+                    )
+                    if (canDelete) {
+                        CompactChip(
+                            label = stringResource(R.string.profile_delete),
+                            filled = false,
+                            onClick = { deleteId = profile.id },
+                        )
+                    }
+                }
+            }
+            if (!canDelete) {
+                LifeText(stringResource(R.string.profile_delete_last), LifePlusType.caption, muted = true)
+            }
+            CompactChip(
+                label = stringResource(R.string.profile_new),
+                filled = true,
+                onClick = { creating = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        ProfileSwitchSuccessBanner(
+            message = banner,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp),
+        )
+        if (creating) {
+            CreateProfileDialog(
+                onDismiss = { creating = false },
+                onCreate = { name, gender, birth, height, weight, blood ->
+                    viewModel.createDetailedProfile(name, gender, birth, height, weight, blood) {
+                        banner = createdPattern.format(name)
+                    }
+                },
+            )
+        }
+        deleteTarget?.let { target ->
+            ConfirmDeleteProfileDialog(
+                name = target.name,
+                onDismiss = { deleteId = null },
+                onConfirm = {
+                    val removed = target.name
+                    viewModel.deleteProfile(target.id) {
+                        deleteId = null
+                        banner = deletedPattern.format(removed)
+                    }
+                },
+            )
+        }
+        editTarget?.let { target ->
+            val field = editField?.let { runCatching { ProfileField.valueOf(it) }.getOrNull() }
+            if (field != null) {
+                ProfileFieldEditDialog(
+                    profileId = target.id,
+                    field = field,
+                    viewModel = viewModel,
+                    onDismiss = { editField = null },
+                    onSaved = { message ->
+                        editField = null
+                        banner = message
+                    },
+                )
+            } else {
+                ManageProfileEditSheet(
+                    profile = target,
+                    missing = missing,
+                    onDismiss = { editId = null },
+                    onEditField = { editField = it.name },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManageProfileEditSheet(
+    profile: ProfileEntity,
+    missing: String,
+    onDismiss: () -> Unit,
+    onEditField: (ProfileField) -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .padding(bottom = 24.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(colors.glass.copy(alpha = 0.98f))
+                .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            LifeText(stringResource(R.string.profile_edit_title), LifePlusType.section)
+            LifeText(profile.name, LifePlusType.caption, muted = true)
+            Column(
+                Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ProfileInfoRow(
+                    stringResource(R.string.profile_edit_name),
+                    profile.name,
+                    onClick = { onEditField(ProfileField.Name) },
+                )
+                ProfileInfoRow(
+                    stringResource(R.string.profile_edit_gender),
+                    profile.gender?.replaceFirstChar { it.uppercase() } ?: missing,
+                    onClick = { onEditField(ProfileField.Gender) },
+                )
+                ProfileInfoRow(
+                    stringResource(R.string.profile_edit_birth),
+                    profile.birthDate ?: missing,
+                    onClick = { onEditField(ProfileField.Birth) },
+                )
+                ProfileInfoRow(
+                    stringResource(R.string.profile_edit_height),
+                    profile.heightCm?.let { "${formatNumber(it)} cm" } ?: missing,
+                    onClick = { onEditField(ProfileField.Height) },
+                )
+                ProfileInfoRow(
+                    stringResource(R.string.profile_edit_weight),
+                    profile.weightKg?.let { "${formatNumber(it)} kg" } ?: missing,
+                    onClick = { onEditField(ProfileField.Weight) },
+                )
+                ProfileInfoRow(
+                    stringResource(R.string.profile_edit_blood),
+                    profile.bloodGroup ?: missing,
+                    onClick = { onEditField(ProfileField.Blood) },
+                )
+                ProfileInfoRow(
+                    stringResource(R.string.profile_edit_units),
+                    if (profile.metric) {
+                        stringResource(R.string.units_metric)
+                    } else {
+                        stringResource(R.string.units_imperial)
+                    },
+                    onClick = { onEditField(ProfileField.Units) },
+                )
+            }
+            CompactChip(
+                label = stringResource(R.string.close),
+                filled = false,
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CreateProfileDialog(
+    onDismiss: () -> Unit,
+    onCreate: (
+        name: String,
+        gender: String?,
+        birthDate: String?,
+        heightCm: Double?,
+        weightKg: Double?,
+        bloodGroup: String?,
+    ) -> Unit,
+) {
+    var step by rememberSaveable { mutableStateOf(0) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var gender by rememberSaveable { mutableStateOf<String?>(null) }
+    var birthYear by rememberSaveable { mutableStateOf(2000) }
+    var birthMonth by rememberSaveable { mutableStateOf(1) }
+    var birthDay by rememberSaveable { mutableStateOf(1) }
+    var heightCm by rememberSaveable { mutableStateOf(170) }
+    var weightKg by rememberSaveable { mutableStateOf(60) }
+    var blood by rememberSaveable { mutableStateOf<String?>(null) }
+    val canContinue = when (step) {
+        0 -> name.isNotBlank()
+        1 -> true
+        2 -> !gender.isNullOrBlank()
+        3 -> true
+        4 -> true
+        else -> !blood.isNullOrBlank()
+    }
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .padding(bottom = 24.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(ProfileFormField.copy(alpha = 0.98f))
+                .border(1.dp, ProfileFormSun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                when (step) {
+                    0 -> ProfileNameStep(name) { name = it.take(40) }
+                    1 -> ProfileBirthdayStep(birthYear, birthMonth, birthDay, { birthYear = it }, { birthMonth = it }, { birthDay = it })
+                    2 -> ProfileGenderStep(gender) { gender = it }
+                    3 -> ProfileMeasureStep(
+                        title = stringResource(R.string.profile_create_height_title),
+                        unit = stringResource(R.string.profile_create_cm),
+                        values = (OnboardingViewModel.HEIGHT_MIN..OnboardingViewModel.HEIGHT_MAX).toList(),
+                        selected = heightCm,
+                        onSelected = { heightCm = it },
+                    )
+                    4 -> ProfileMeasureStep(
+                        title = stringResource(R.string.profile_create_weight_title),
+                        unit = stringResource(R.string.profile_create_kg),
+                        values = (OnboardingViewModel.WEIGHT_MIN..OnboardingViewModel.WEIGHT_MAX).toList(),
+                        selected = weightKg,
+                        onSelected = { weightKg = it },
+                    )
+                    else -> ProfileBloodStep(blood) { blood = it }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactChip(
+                    label = stringResource(R.string.cancel),
+                    filled = false,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                CompactChip(
+                    label = stringResource(if (step < 5) R.string.profile_create_continue else R.string.profile_create),
+                    filled = true,
+                    onClick = {
+                        if (!canContinue) return@CompactChip
+                        if (step < 5) {
+                            step += 1
+                        } else {
+                            val birth = runCatching {
+                                LocalDate.of(
+                                    birthYear,
+                                    birthMonth,
+                                    birthDay.coerceAtMost(LocalDate.of(birthYear, birthMonth, 1).lengthOfMonth()),
+                                ).toString()
+                            }.getOrNull()
+                            onCreate(
+                                name.trim(),
+                                gender,
+                                birth,
+                                heightCm.toDouble(),
+                                weightKg.toDouble(),
+                                blood,
+                            )
+                            onDismiss()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDeleteProfileDialog(
+    name: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .padding(bottom = 24.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(colors.glass.copy(alpha = 0.98f))
+                .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LifeText(stringResource(R.string.profile_delete_title), LifePlusType.section)
+            LifeText(stringResource(R.string.profile_delete_body, name), LifePlusType.body, muted = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactChip(
+                    label = stringResource(R.string.cancel),
+                    filled = false,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                CompactChip(
+                    label = stringResource(R.string.profile_delete),
+                    filled = true,
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
 }

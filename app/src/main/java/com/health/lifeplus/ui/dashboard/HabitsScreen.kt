@@ -47,15 +47,12 @@ import com.health.lifeplus.ui.theme.itemColor
 @Composable
 fun HabitsScreen(
     onEditItem: (Long) -> Unit = {},
+    onBack: (() -> Unit)? = null,
     viewModel: HabitsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Box(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = DashboardBarClearance),
+        Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -63,14 +60,15 @@ fun HabitsScreen(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 16.dp),
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LifeText(stringResource(R.string.add_habits), LifePlusType.title)
-            LifeText(
-                stringResource(R.string.habits_manage_body),
-                LifePlusType.body,
-                muted = true,
+            LifePlusPageHeader(
+                title = stringResource(R.string.add_habits),
+                subtitle = stringResource(R.string.habits_manage_body),
+                onBack = onBack,
             )
             if (state.loading) {
                 Box(

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -17,8 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,14 +32,12 @@ import com.health.lifeplus.ui.theme.itemColor
 
 @Composable
 fun InsightsScreen(
+    onOpenMe: () -> Unit,
     viewModel: InsightsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Box(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(bottom = DashboardBarClearance),
+        Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -50,16 +45,16 @@ fun InsightsScreen(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 16.dp),
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LifeText(
-                stringResource(R.string.insights_title),
-                LifePlusType.title,
-                modifier = Modifier.semantics { heading() },
+            LifePlusPageHeader(
+                title = stringResource(R.string.insights_title),
+                subtitle = stringResource(R.string.insights_intro),
+                onOpenSettings = onOpenMe,
             )
-            LifeText(stringResource(R.string.insights_intro), LifePlusType.body, muted = true)
             if (state.loading) {
                 Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
                     LifeText(stringResource(R.string.loading_today), LifePlusType.body, muted = true)

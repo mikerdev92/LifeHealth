@@ -3,9 +3,12 @@ package com.health.lifeplus.ui.item
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +22,8 @@ import com.health.lifeplus.R
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.dashboard.CompactChip
+import com.health.lifeplus.ui.dashboard.DashboardBarClearance
+import com.health.lifeplus.ui.dashboard.PageBackIcon
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 
@@ -31,9 +36,22 @@ fun EditItemScreen(
     LaunchedEffect(itemId) { viewModel.load(itemId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = LocalLifePlusColors.current
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        CompactChip(label = stringResource(R.string.back), filled = false, onClick = onBack)
-        LifeText(stringResource(R.string.edit_item_title), LifePlusType.title)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = DashboardBarClearance),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PageBackIcon(onBack)
+            LifeText(
+                stringResource(R.string.edit_item_title),
+                LifePlusType.title,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
         Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(stringResource(R.string.edit_item_name), state.title, viewModel::setTitle)
             Field(stringResource(R.string.edit_item_goal), state.goal, viewModel::setGoal)

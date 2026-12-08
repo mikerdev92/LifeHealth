@@ -55,6 +55,7 @@ private enum class ShellTab {
     Stats,
     Insights,
     Me,
+    Settings,
 }
 
 @Composable
@@ -68,6 +69,9 @@ fun LifePlusShell(
     val celebrate by celebrateViewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = todayViewModel::onEvent
     val motion = rememberMotionEnabled()
+    val openSettings: () -> Unit = {
+        tabName = ShellTab.Settings.name
+    }
     LaunchedEffect(state.loading, state.isToday, state.items, motion) {
         celebrateViewModel.considerToday(
             loading = state.loading,
@@ -82,14 +86,15 @@ fun LifePlusShell(
             ShellTab.Today -> TodayScreen(
                 state = state,
                 onEvent = onEvent,
-                onOpenMe = { tabName = ShellTab.Me.name },
+                onOpenMe = openSettings,
             )
-            ShellTab.Stats -> StatsScreen(onOpenMe = { tabName = ShellTab.Me.name })
-            ShellTab.Insights -> InsightsScreen()
-            ShellTab.Me -> MeScreen()
+            ShellTab.Stats -> StatsScreen(onOpenMe = openSettings)
+            ShellTab.Insights -> InsightsScreen(onOpenMe = openSettings)
+            ShellTab.Me -> MeScreen(onOpenSettings = openSettings)
+            ShellTab.Settings -> SettingsScreen()
         }
         LifeBottomBar(
-            selected = tab,
+            selected = tab.takeUnless { it == ShellTab.Settings },
             onSelect = { next ->
                 if (next != ShellTab.Today) onEvent(TodayEvent.DismissTransient)
                 tabName = next.name
@@ -119,7 +124,7 @@ fun LifePlusShell(
 
 @Composable
 private fun LifeBottomBar(
-    selected: ShellTab,
+    selected: ShellTab?,
     onSelect: (ShellTab) -> Unit,
     onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier,
