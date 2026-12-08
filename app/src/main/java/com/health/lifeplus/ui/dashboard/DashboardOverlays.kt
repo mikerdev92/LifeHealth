@@ -140,7 +140,8 @@ private fun QuickAddSheet(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLifePlusColors.current
-    val selected = state.items.firstOrNull { it.id == state.quickAddItemId } ?: state.items.firstOrNull()
+    val manualItems = remember(state.items) { state.items.filterNot { it.autoTracked } }
+    val selected = manualItems.firstOrNull { it.id == state.quickAddItemId } ?: manualItems.firstOrNull()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -168,7 +169,7 @@ private fun QuickAddSheet(
                 diameter = 32.dp,
             )
         }
-        if (state.items.isEmpty()) {
+        if (manualItems.isEmpty()) {
             LifeText(stringResource(R.string.quick_empty), LifePlusType.body, muted = true)
             return
         }
@@ -179,7 +180,7 @@ private fun QuickAddSheet(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            state.items.forEach { item ->
+            manualItems.forEach { item ->
                 val active = item.id == selected?.id
                 Box(
                     modifier = Modifier

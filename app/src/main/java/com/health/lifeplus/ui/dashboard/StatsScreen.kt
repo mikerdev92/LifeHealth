@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.dashboard
 
+import android.app.DatePickerDialog
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,16 +10,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -31,12 +44,16 @@ import com.health.lifeplus.domain.ItemPeriodStats
 import com.health.lifeplus.domain.StatsChartType
 import com.health.lifeplus.domain.StatsPeriod
 import com.health.lifeplus.domain.TrendLabel
+import com.health.lifeplus.domain.bucketDayPoints
+import com.health.lifeplus.domain.buildStatsAdvice
+import com.health.lifeplus.domain.categoryDisplayTitle
 import com.health.lifeplus.domain.formatMagnitude
 import com.health.lifeplus.domain.formatMinutes
+import com.health.lifeplus.domain.groupByTrackingCategory
 import com.health.lifeplus.domain.trendPercent
 import com.health.lifeplus.ui.components.AnimatedBarChart
-import com.health.lifeplus.ui.components.AnimatedDonutChart
 import com.health.lifeplus.ui.components.AnimatedLineChart
+import com.health.lifeplus.ui.components.BrandIcon
 import com.health.lifeplus.ui.components.ChartPoint
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
@@ -51,17 +68,19 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private const val CATEGORY_ALL = "all"
+
 @Composable
 fun StatsScreen(
+    onOpenMe: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
+    phoneAccessViewModel: PhoneAccessPromptViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val phoneAccess by phoneAccessViewModel.uiState.collectAsStateWithLifecycle()
     val locale = Locale.getDefault()
     Box(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(bottom = DashboardBarClearance),
+        Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -69,34 +88,21 @@ fun StatsScreen(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 16.dp),
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LifeText(
-                stringResource(R.string.stats_title),
-                LifePlusType.title,
-                modifier = Modifier.semantics { heading() },
-            )
-            LifeText(stringResource(R.string.stats_intro), LifePlusType.body, muted = true)
-            PeriodChips(state.period, viewModel::setPeriod)
-            PeriodNavigator(
+            StatsHeader(onOpenMe)
+            StatsControls(
+                frequency = state.frequency,
                 from = state.from,
                 to = state.to,
-                period = state.period,
                 locale = locale,
-                onShift = viewModel::shiftPeriod,
+                onFrequency = viewModel::setFrequency,
+                onShift = viewModel::shiftRange,
+                onRange = viewModel::setRange,
             )
-            if (state.period == StatsPeriod.CUSTOM) {
-                CustomPeriodControls(
-                    from = state.customFrom,
-                    to = state.customTo,
-                    locale = locale,
-                    onNudgeFrom = viewModel::nudgeCustomFrom,
-                    onNudgeTo = viewModel::nudgeCustomTo,
-                )
-            }
-            ChartTypeChips(state.chartType, viewModel::setChartType)
             val bundle = state.bundle
             if (bundle == null) {
                 Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
@@ -107,14 +113,103 @@ fun StatsScreen(
                     LifeText(stringResource(R.string.stats_no_items), LifePlusType.body, muted = true)
                 }
             } else {
-                bundle.items.forEachIndexed { index, stats ->
+                StatsChartList(
+                    items = bundle.items,
+                    chartType = state.chartType,
+                    frequency = state.frequency,
+                    today = state.today,
+                    locale = locale,
+                    phoneAccess = phoneAccess.access,
+                    onChartType = viewModel::setChartType,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsChartList(
+    items: List<ItemPeriodStats>,
+    chartType: StatsChartType,
+    frequency: StatsPeriod,
+    today: LocalDate,
+    locale: Locale,
+    phoneAccess: PhoneAccessState,
+    onChartType: (StatsChartType) -> Unit,
+) {
+    val groups = remember(items) {
+        groupByTrackingCategory(items) { it.item.category }
+    }
+    var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
+    LaunchedEffect(groups) {
+        if (selectedCategory != CATEGORY_ALL && groups.none { it.first == selectedCategory }) {
+            selectedCategory = CATEGORY_ALL
+        }
+    }
+    val visibleGroups = if (selectedCategory == CATEGORY_ALL) {
+        groups
+    } else {
+        groups.filter { it.first == selectedCategory }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(26.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatsCategoryChip(
+                label = stringResource(R.string.category_all),
+                selected = selectedCategory == CATEGORY_ALL,
+                onClick = { selectedCategory = CATEGORY_ALL },
+            )
+            groups.forEach { (key, _) ->
+                StatsCategoryChip(
+                    label = categoryDisplayTitle(key),
+                    selected = selectedCategory == key,
+                    onClick = { selectedCategory = key },
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PeriodChip(
+                label = stringResource(R.string.chart_bar),
+                selected = chartType == StatsChartType.BAR,
+                onClick = { onChartType(StatsChartType.BAR) },
+                modifier = Modifier.weight(1f),
+            )
+            PeriodChip(
+                label = stringResource(R.string.chart_line),
+                selected = chartType == StatsChartType.LINE,
+                onClick = { onChartType(StatsChartType.LINE) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (visibleGroups.isEmpty()) {
+            LifeText(stringResource(R.string.category_empty), LifePlusType.body, muted = true)
+        } else {
+            var rowIndex = 0
+            visibleGroups.forEach { (_, statsItems) ->
+                statsItems.forEach { stats ->
                     HabitStatsCard(
                         stats = stats,
-                        chartType = state.chartType,
-                        period = state.period,
+                        chartType = chartType,
+                        frequency = frequency,
+                        today = today,
                         locale = locale,
-                        entranceIndex = index,
+                        phoneAccess = phoneAccess,
+                        entranceIndex = rowIndex,
                     )
+                    rowIndex += 1
                 }
             }
         }
@@ -122,141 +217,195 @@ fun StatsScreen(
 }
 
 @Composable
-private fun PeriodChips(selected: StatsPeriod, onSelect: (StatsPeriod) -> Unit) {
-    Row(
+private fun StatsCategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
         Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .heightIn(min = 36.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFF3A261C) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        CompactChip(
-            label = stringResource(R.string.period_day),
-            filled = selected == StatsPeriod.DAY,
-            onClick = { onSelect(StatsPeriod.DAY) },
-        )
-        CompactChip(
-            label = stringResource(R.string.period_week),
-            filled = selected == StatsPeriod.WEEK,
-            onClick = { onSelect(StatsPeriod.WEEK) },
-        )
-        CompactChip(
-            label = stringResource(R.string.period_month),
-            filled = selected == StatsPeriod.MONTH,
-            onClick = { onSelect(StatsPeriod.MONTH) },
-        )
-        CompactChip(
-            label = stringResource(R.string.period_custom),
-            filled = selected == StatsPeriod.CUSTOM,
-            onClick = { onSelect(StatsPeriod.CUSTOM) },
+        LifeText(
+            label,
+            LifePlusType.label,
+            color = if (selected) Color.White else Color(0xFF8A7568),
         )
     }
 }
 
 @Composable
-private fun ChartTypeChips(selected: StatsChartType, onSelect: (StatsChartType) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        CompactChip(
-            label = stringResource(R.string.chart_bar),
-            filled = selected == StatsChartType.BAR,
-            onClick = { onSelect(StatsChartType.BAR) },
-        )
-        CompactChip(
-            label = stringResource(R.string.chart_line),
-            filled = selected == StatsChartType.LINE,
-            onClick = { onSelect(StatsChartType.LINE) },
-        )
-        CompactChip(
-            label = stringResource(R.string.chart_pie),
-            filled = selected == StatsChartType.PIE,
-            onClick = { onSelect(StatsChartType.PIE) },
-        )
+private fun StatsHeader(onOpenMe: () -> Unit) {
+    val settingsDescription = stringResource(R.string.open_settings)
+    Row(Modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
+        BrandIcon("leaf", Modifier.size(42.dp))
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            LifeText(
+                stringResource(R.string.stats_title),
+                LifePlusType.section,
+                modifier = Modifier.semantics { heading() },
+            )
+            LifeText(stringResource(R.string.stats_intro), LifePlusType.caption, muted = true)
+        }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onOpenMe)
+                .semantics { contentDescription = settingsDescription },
+            contentAlignment = Alignment.Center,
+        ) {
+            BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
+        }
     }
 }
 
 @Composable
-private fun PeriodNavigator(
+private fun StatsControls(
+    frequency: StatsPeriod,
     from: LocalDate,
     to: LocalDate,
-    period: StatsPeriod,
     locale: Locale,
+    onFrequency: (StatsPeriod) -> Unit,
     onShift: (Int) -> Unit,
+    onRange: (LocalDate, LocalDate) -> Unit,
 ) {
-    val label = remember(from, to, period, locale) { formatPeriodRange(from, to, period, locale) }
+    val context = LocalContext.current
+    val rangeLabel = remember(from, to, locale) { formatRangeLabel(from, to, locale) }
     val prevDesc = stringResource(R.string.period_prev)
     val nextDesc = stringResource(R.string.period_next)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .glassSurface(16.dp)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        CompactChip(
-            label = "‹",
-            filled = false,
-            onClick = { onShift(-1) },
-            modifier = Modifier.semantics { contentDescription = prevDesc },
-        )
-        LifeText(label, LifePlusType.label)
-        CompactChip(
-            label = "›",
-            filled = false,
-            onClick = { onShift(1) },
-            modifier = Modifier.semantics { contentDescription = nextDesc },
-        )
-    }
-}
-
-@Composable
-private fun CustomPeriodControls(
-    from: LocalDate,
-    to: LocalDate,
-    locale: Locale,
-    onNudgeFrom: (Int) -> Unit,
-    onNudgeTo: (Int) -> Unit,
-) {
-    val fmt = remember(locale) { DateTimeFormatter.ofPattern("MMM d, yyyy", locale) }
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(16.dp)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .glassSurface(26.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        DateNudgeRow(
-            title = stringResource(R.string.period_from),
-            value = fmt.format(from),
-            onNudge = onNudgeFrom,
-        )
-        DateNudgeRow(
-            title = stringResource(R.string.period_to),
-            value = fmt.format(to),
-            onNudge = onNudgeTo,
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PeriodChip(
+                label = stringResource(R.string.period_day),
+                selected = frequency == StatsPeriod.DAY,
+                onClick = { onFrequency(StatsPeriod.DAY) },
+                modifier = Modifier.weight(1f),
+            )
+            PeriodChip(
+                label = stringResource(R.string.period_week),
+                selected = frequency == StatsPeriod.WEEK,
+                onClick = { onFrequency(StatsPeriod.WEEK) },
+                modifier = Modifier.weight(1f),
+            )
+            PeriodChip(
+                label = stringResource(R.string.period_month),
+                selected = frequency == StatsPeriod.MONTH,
+                onClick = { onFrequency(StatsPeriod.MONTH) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color.White.copy(alpha = 0.72f))
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            NavChevron(
+                label = "‹",
+                description = prevDesc,
+                onClick = { onShift(-1) },
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                val start = LocalDate.of(year, month + 1, day)
+                                DatePickerDialog(
+                                    context,
+                                    { _, endYear, endMonth, endDay ->
+                                        onRange(start, LocalDate.of(endYear, endMonth + 1, endDay))
+                                    },
+                                    to.year,
+                                    to.monthValue - 1,
+                                    to.dayOfMonth,
+                                ).apply {
+                                    datePicker.maxDate = System.currentTimeMillis()
+                                    setTitle(context.getString(R.string.period_to))
+                                }.show()
+                            },
+                            from.year,
+                            from.monthValue - 1,
+                            from.dayOfMonth,
+                        ).apply {
+                            datePicker.maxDate = System.currentTimeMillis()
+                            setTitle(context.getString(R.string.period_from))
+                        }.show()
+                    }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LifeText(rangeLabel, LifePlusType.label)
+            }
+            NavChevron(
+                label = "›",
+                description = nextDesc,
+                onClick = { onShift(1) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PeriodChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .heightIn(min = 36.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFF3A261C) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        LifeText(
+            label,
+            LifePlusType.label,
+            color = if (selected) Color.White else Color(0xFF8A7568),
         )
     }
 }
 
 @Composable
-private fun DateNudgeRow(
-    title: String,
-    value: String,
-    onNudge: (Int) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+private fun NavChevron(label: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
     ) {
-        LifeText(title, LifePlusType.caption, muted = true, modifier = Modifier.weight(1f))
-        CompactChip(label = "−", filled = false, onClick = { onNudge(-1) })
-        LifeText(value, LifePlusType.label, modifier = Modifier.padding(horizontal = 10.dp))
-        CompactChip(label = "+", filled = false, onClick = { onNudge(1) })
+        LifeText(label, LifePlusType.section, color = Color(0xFF3A261C))
     }
 }
 
@@ -264,13 +413,16 @@ private fun DateNudgeRow(
 private fun HabitStatsCard(
     stats: ItemPeriodStats,
     chartType: StatsChartType,
-    period: StatsPeriod,
+    frequency: StatsPeriod,
+    today: LocalDate,
     locale: Locale,
+    phoneAccess: PhoneAccessState,
     entranceIndex: Int,
 ) {
     val tint = itemColor(stats.item.colorKey)
-    val points = remember(stats, period, locale) {
-        toChartPoints(stats, period, locale)
+    val colors = LocalLifePlusColors.current
+    val points = remember(stats, frequency, locale) {
+        toChartPoints(stats, frequency, locale)
     }
     val goal = stats.item.goal?.toFloat()
     val goalLabel = goal?.let {
@@ -279,25 +431,62 @@ private fun HabitStatsCard(
             if (stats.item.duration) formatMinutes(it.toDouble()) else formatCompact(it.toDouble(), stats.item.decimals),
         )
     }
+    val minText = stats.minimum?.let { formatChartValue(it, stats.item) } ?: "—"
+    val maxText = stats.maximum?.let { formatChartValue(it, stats.item) } ?: "—"
+    val advice = remember(stats, today) { buildStatsAdvice(stats, today) }
+    val denied = phoneAccess.deniedFor(stats.item.builtInKey)
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(22.dp)
-            .padding(16.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .padding(14.dp)
             .riseIn(entranceIndex.coerceAtMost(6)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LifeText(
+                categoryDisplayTitle(stats.item.category),
+                LifePlusType.label,
+                color = colors.sun,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
+            LifeText(
+                "${stringResource(R.string.stats_min)} $minText",
+                LifePlusType.caption,
+                muted = true,
+            )
+            LifeText(
+                "${stringResource(R.string.stats_max)} $maxText",
+                LifePlusType.caption,
+                muted = true,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             HabitOrb(stats.item.iconKey, tint, diameter = 40.dp)
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                LifeText(stats.item.title, LifePlusType.section)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LifeText(stats.item.title, LifePlusType.section, modifier = Modifier.weight(1f))
+                    if (denied) {
+                        LifeText(
+                            stringResource(R.string.not_allowed),
+                            LifePlusType.caption,
+                            color = itemColor("coral"),
+                        )
+                    }
+                }
                 LifeText(
                     averageCaption(stats, locale),
                     LifePlusType.caption,
-                    color = LocalLifePlusColors.current.positive,
+                    color = if (denied) itemColor("coral") else colors.positive,
                 )
             }
-            LifeText("›", LifePlusType.section, muted = true)
         }
         when (chartType) {
             StatsChartType.BAR -> AnimatedBarChart(
@@ -312,44 +501,12 @@ private fun HabitStatsCard(
                 goal = goal,
                 goalLabel = goalLabel,
             )
-            StatsChartType.PIE -> {
-                val slices = pieSlices(stats, locale)
-                if (slices.isEmpty()) {
-                    LifeText(stringResource(R.string.stats_day_empty, "—"), LifePlusType.caption, muted = true)
-                } else {
-                    AnimatedDonutChart(
-                        slices = slices,
-                        colors = listOf(
-                            tint,
-                            itemColor("coral"),
-                            itemColor("steps"),
-                            itemColor("coffee"),
-                            itemColor("sleep"),
-                            LocalLifePlusColors.current.sun,
-                        ),
-                    )
-                }
-            }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            StatChip(stringResource(R.string.stats_min), stats.minimum?.let { formatChartValue(it, stats.item) } ?: "—")
-            StatChip(stringResource(R.string.stats_max), stats.maximum?.let { formatChartValue(it, stats.item) } ?: "—")
-            StatChip(stringResource(R.string.stats_streak), stats.streak.toString())
-        }
-        LifeText(stats.trendDetail, LifePlusType.caption, muted = true)
-    }
-}
-
-@Composable
-private fun StatChip(label: String, value: String) {
-    Column(
-        Modifier
-            .glassSurface(14.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        LifeText(label, LifePlusType.caption, muted = true)
-        LifeText(value, LifePlusType.label)
+        LifeText(
+            advice.message,
+            LifePlusType.caption,
+            color = if (advice.positive) colors.positive else Color(0xFFC45C3A),
+        )
     }
 }
 
@@ -382,32 +539,25 @@ private fun averageCaption(stats: ItemPeriodStats, locale: Locale): String {
 
 private fun toChartPoints(
     stats: ItemPeriodStats,
-    period: StatsPeriod,
+    frequency: StatsPeriod,
     locale: Locale,
 ): List<ChartPoint> {
-    val dayFmt = DateTimeFormatter.ofPattern(if (period == StatsPeriod.MONTH) "d" else "E", locale)
-    val showValues = stats.points.size <= 14
-    return stats.points.map { point ->
+    val bucketed = bucketDayPoints(stats.points, frequency)
+    val dayFmt = when (frequency) {
+        StatsPeriod.MONTH -> DateTimeFormatter.ofPattern("MMM", locale)
+        StatsPeriod.WEEK -> DateTimeFormatter.ofPattern("MMM d", locale)
+        else -> DateTimeFormatter.ofPattern(
+            if (bucketed.size > 14) "d" else "E",
+            locale,
+        )
+    }
+    return bucketed.map { point ->
         ChartPoint(
             label = dayFmt.format(point.date),
             value = if (point.hasData) point.total.toFloat() else null,
-            valueLabel = if (showValues && point.hasData) formatChartValue(point.total, stats.item) else null,
+            valueLabel = if (point.hasData) formatChartValue(point.total, stats.item) else null,
         )
     }
-}
-
-private fun pieSlices(stats: ItemPeriodStats, locale: Locale): List<Pair<String, Float>> {
-    val hasGoal = stats.item.goal != null && stats.goalMetDays + stats.goalMissDays > 0
-    if (hasGoal) {
-        return listOf(
-            "Met" to stats.goalMetDays.toFloat().coerceAtLeast(0.001f),
-            "Missed" to stats.goalMissDays.toFloat().coerceAtLeast(0.001f),
-        )
-    }
-    val dayFmt = DateTimeFormatter.ofPattern("E", locale)
-    return stats.points
-        .filter { it.hasData && it.total > 0 }
-        .map { dayFmt.format(it.date) to it.total.toFloat() }
 }
 
 private fun formatChartValue(value: Double, item: DashItem): String {
@@ -420,22 +570,15 @@ private fun formatChartValue(value: Double, item: DashItem): String {
     return formatCompact(value, item.decimals)
 }
 
-private fun formatPeriodRange(
-    from: LocalDate,
-    to: LocalDate,
-    period: StatsPeriod,
-    locale: Locale,
-): String {
+private fun formatRangeLabel(from: LocalDate, to: LocalDate, locale: Locale): String {
     val short = DateTimeFormatter.ofPattern("MMM d", locale)
     val long = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
-    return when (period) {
-        StatsPeriod.DAY -> long.format(from)
-        StatsPeriod.MONTH -> DateTimeFormatter.ofPattern("MMMM yyyy", locale).format(from)
-        else -> if (from.year == to.year) {
-            "${short.format(from)} – ${short.format(to)}, ${from.year}"
-        } else {
-            "${long.format(from)} – ${long.format(to)}"
-        }
+    return if (from == to) {
+        long.format(from)
+    } else if (from.year == to.year) {
+        "${short.format(from)} – ${short.format(to)}, ${from.year}"
+    } else {
+        "${long.format(from)} – ${long.format(to)}"
     }
 }
 

@@ -28,11 +28,22 @@ data class OnboardingUiState(
     val birthMonth: Int? = null,
     val birthDay: Int? = null,
     val gender: String? = null,
-    val heightCm: String = "",
-    val weightKg: String = "",
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
     val bloodGroup: String? = null,
     val phase: ProfileCreatePhase = ProfileCreatePhase.FORM,
-)
+) {
+    val canContinue: Boolean
+        get() = when (step) {
+            0 -> name.isNotBlank()
+            1 -> birthYear != null && birthMonth != null && birthDay != null
+            2 -> !gender.isNullOrBlank()
+            3 -> heightCm != null
+            4 -> weightKg != null
+            5 -> !bloodGroup.isNullOrBlank()
+            else -> false
+        }
+}
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
@@ -46,27 +57,40 @@ class OnboardingViewModel @Inject constructor(
 
     fun setGender(value: String) = _state.update { it.copy(gender = value) }
 
-    fun setHeight(value: String) = _state.update { it.copy(heightCm = value.filterNumber(5)) }
-
-    fun setWeight(value: String) = _state.update { it.copy(weightKg = value.filterNumber(5)) }
-
     fun setBlood(value: String) = _state.update { it.copy(bloodGroup = value) }
 
-    fun nudgeBirthYear(direction: Int) = _state.update { state ->
-        val base = state.birthYear ?: 2000
-        state.copy(birthYear = (base + direction).coerceIn(1920, LocalDate.now().year))
+    fun setBirthYear(value: Int) = _state.update {
+        it.copy(birthYear = value.coerceIn(BIRTH_YEAR_MIN, BIRTH_YEAR_MAX))
     }
 
-    fun nudgeBirthMonth(direction: Int) = _state.update { state ->
-        val base = state.birthMonth ?: 1
-        val next = base + direction
-        state.copy(birthMonth = ((next - 1).mod(12)) + 1)
+    fun setBirthMonth(value: Int) = _state.update {
+        it.copy(birthMonth = value.coerceIn(1, 12))
     }
 
-    fun nudgeBirthDay(direction: Int) = _state.update { state ->
-        val base = state.birthDay ?: 1
-        val next = base + direction
-        state.copy(birthDay = ((next - 1).mod(31)) + 1)
+    fun setBirthDay(value: Int) = _state.update {
+        it.copy(birthDay = value.coerceIn(1, 31))
+    }
+
+    fun setHeightCm(value: Int) = _state.update {
+        it.copy(heightCm = value.coerceIn(HEIGHT_MIN, HEIGHT_MAX))
+    }
+
+    fun setWeightKg(value: Int) = _state.update {
+        it.copy(weightKg = value.coerceIn(WEIGHT_MIN, WEIGHT_MAX))
+    }
+
+    fun ensureStepDefaults() {
+        when (_state.value.step) {
+            1 -> _state.update {
+                it.copy(
+                    birthYear = it.birthYear ?: 2000,
+                    birthMonth = it.birthMonth ?: 1,
+                    birthDay = it.birthDay ?: 1,
+                )
+            }
+            3 -> _state.update { it.copy(heightCm = it.heightCm ?: 170) }
+            4 -> _state.update { it.copy(weightKg = it.weightKg ?: 60) }
+        }
     }
 
     fun back() {
@@ -76,18 +100,15 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun skip() {
-        val state = _state.value
-        if (state.step == 0 || state.phase != ProfileCreatePhase.FORM) return
-        clearCurrentStep()
-        advance()
-    }
-
     fun next() {
         val state = _state.value
-        if (state.phase != ProfileCreatePhase.FORM) return
-        if (state.step == 0 && state.name.isBlank()) return
-        advance()
+        if (state.phase != ProfileCreatePhase.FORM || !state.canContinue) return
+        if (state.step in listOf(1, 3, 4)) ensureStepDefaults()
+        if (state.step < PROFILE_STEP_COUNT - 1) {
+            _state.update { it.copy(step = state.step + 1) }
+        } else {
+            saveProfile()
+        }
     }
 
     fun enterDashboard() {
@@ -96,43 +117,30 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    private fun advance() {
-        val state = _state.value
-        if (state.step < PROFILE_STEP_COUNT - 1) {
-            _state.update { it.copy(step = state.step + 1) }
-        } else {
-            saveProfile()
-        }
-    }
-
-    private fun clearCurrentStep() {
-        _state.update { state ->
-            when (state.step) {
-                1 -> state.copy(birthYear = null, birthMonth = null, birthDay = null)
-                2 -> state.copy(gender = null)
-                3 -> state.copy(heightCm = "")
-                4 -> state.copy(weightKg = "")
-                5 -> state.copy(bloodGroup = null)
-                else -> state
-            }
-        }
-    }
-
     private fun saveProfile() {
         val snapshot = _state.value
-        if (snapshot.name.isBlank() || snapshot.phase == ProfileCreatePhase.SAVING) return
+        if (!snapshot.canContinue || snapshot.phase == ProfileCreatePhase.SAVING) return
         _state.update { it.copy(phase = ProfileCreatePhase.SAVING) }
         viewModelScope.launch {
             profilesRepository.createProfile(
                 name = snapshot.name.trim(),
                 gender = snapshot.gender,
                 birthDate = snapshot.birthIso(),
-                heightCm = snapshot.heightCm.toMeasureOrNull(),
-                weightKg = snapshot.weightKg.toMeasureOrNull(),
+                heightCm = snapshot.heightCm?.toDouble(),
+                weightKg = snapshot.weightKg?.toDouble(),
                 bloodGroup = snapshot.bloodGroup,
             )
             _state.update { it.copy(phase = ProfileCreatePhase.SUCCESS) }
         }
+    }
+
+    companion object {
+        const val BIRTH_YEAR_MIN = 1920
+        val BIRTH_YEAR_MAX: Int get() = LocalDate.now().year
+        const val HEIGHT_MIN = 100
+        const val HEIGHT_MAX = 230
+        const val WEIGHT_MIN = 30
+        const val WEIGHT_MAX = 200
     }
 }
 
@@ -140,28 +148,7 @@ private fun OnboardingUiState.birthIso(): String? {
     val year = birthYear ?: return null
     val month = birthMonth ?: return null
     val day = birthDay ?: return null
-    return runCatching { LocalDate.of(year, month, day.coerceAtMost(LocalDate.of(year, month, 1).lengthOfMonth())) }
-        .getOrNull()
-        ?.toString()
-}
-
-private fun String.toMeasureOrNull(): Double? {
-    val parsed = replace(',', '.').toDoubleOrNull() ?: return null
-    return parsed.takeIf { it > 0.0 && it < 500.0 }
-}
-
-private fun String.filterNumber(max: Int): String {
-    val cleaned = buildString {
-        var dot = false
-        for (ch in this@filterNumber) {
-            when {
-                ch.isDigit() -> append(ch)
-                (ch == '.' || ch == ',') && !dot -> {
-                    append('.')
-                    dot = true
-                }
-            }
-        }
-    }
-    return cleaned.take(max)
+    return runCatching {
+        LocalDate.of(year, month, day.coerceAtMost(LocalDate.of(year, month, 1).lengthOfMonth()))
+    }.getOrNull()?.toString()
 }

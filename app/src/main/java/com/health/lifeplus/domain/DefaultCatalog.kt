@@ -65,9 +65,13 @@ fun defaultCatalog(): List<CatalogItem> {
     return listOf(
         next("water", "Water", "water", "water", "drinks", ItemType.QUANTITY, unit = "cups", step = 1.0, goal = 8.0, goalType = GoalType.MINIMUM, enabled = true),
         next("coffee", "Coffee", "coffee", "coffee", "drinks", ItemType.QUANTITY, unit = "cups", step = 1.0, goal = 4.0, goalType = GoalType.MAXIMUM, enabled = true),
-        next("cigarettes", "Cigarettes", "cigarettes", "cigarettes", "smoking", ItemType.COUNT, unit = "times", step = 1.0, goal = 5.0, goalType = GoalType.MAXIMUM, enabled = true),
+        next("cigarettes", "Cigarettes", "cigarettes", "cigarettes", "smoking", ItemType.COUNT, unit = "times", step = 1.0, goal = 0.0, goalType = GoalType.MAXIMUM, enabled = true),
         next("steps", "Steps", "steps", "steps", "activity", ItemType.COUNT, unit = "steps", step = 1000.0, goal = 8000.0, goalType = GoalType.MINIMUM, enabled = true, grouped = true),
         next("sleep", "Sleep", "sleep", "sleep", "sleep", ItemType.DURATION, unit = "min", step = 15.0, goal = 480.0, goalType = GoalType.MINIMUM, enabled = true, fallback = 480),
         next("reading", "Reading", "reading", "reading", "digital", ItemType.DURATION, unit = "min", step = 5.0, goal = 30.0, goalType = GoalType.MINIMUM, enabled = true),
+        next("calls", "Calls", "person", "coral", "digital", ItemType.COUNT, unit = "times", step = 1.0, goal = 20.0, goalType = GoalType.MAXIMUM, enabled = true),
+        next("call_minutes", "Call time", "clock", "coral", "digital", ItemType.DURATION, unit = "min", step = 1.0, goal = 60.0, goalType = GoalType.MAXIMUM, enabled = true, decimals = 0),
+        next("messages", "Messages", "note", "steps", "digital", ItemType.COUNT, unit = "times", step = 1.0, goal = 40.0, goalType = GoalType.MAXIMUM, enabled = true),
+        next("screen", "Screen on", "spark", "sleep", "digital", ItemType.DURATION, unit = "min", step = 5.0, goal = 180.0, goalType = GoalType.MAXIMUM, enabled = true),
     )
 }

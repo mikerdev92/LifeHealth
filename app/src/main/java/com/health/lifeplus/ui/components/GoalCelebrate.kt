@@ -1,11 +1,14 @@
 package com.health.lifeplus.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,11 +38,9 @@ import com.health.lifeplus.domain.PresentedItem
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.itemColor
-import java.time.LocalDate
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class CelebratedGoal(
@@ -62,61 +58,17 @@ fun completedGoals(items: List<PresentedItem>): List<CelebratedGoal> {
         .map { CelebratedGoal(it.id, it.title, it.iconKey, it.colorKey) }
 }
 
-@Composable
-fun GoalCelebrateHost(
-    loading: Boolean,
-    selectedDate: LocalDate,
-    items: List<PresentedItem>,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val completed = remember(items) { completedGoals(items) }
-    val completedIds = remember(completed) { completed.map { it.id }.sorted() }
-    var knownRaw by rememberSaveable(selectedDate) { mutableStateOf("") }
-    var visible by remember { mutableStateOf(false) }
-    var shownGoals by remember { mutableStateOf<List<CelebratedGoal>>(emptyList()) }
-    val motion = rememberMotionEnabled()
-
-    LaunchedEffect(loading, selectedDate, completedIds) {
-        if (loading) return@LaunchedEffect
-        val knownIds = knownRaw
-            .split(',')
-            .mapNotNull { it.toLongOrNull() }
-            .toSet()
-        val newly = completed.filter { it.id !in knownIds }
-        knownRaw = completedIds.joinToString(",")
-        if (newly.isEmpty()) return@LaunchedEffect
-        shownGoals = newly
-        visible = true
-        delay(if (motion) 1900L else 1100L)
-        visible = false
-    }
-
-    Box(modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .then(if (visible) Modifier.blur(22.dp) else Modifier),
-        ) {
-            content()
-        }
-        if (visible && shownGoals.isNotEmpty()) {
-            GoalCelebrateOverlay(
-                goals = shownGoals,
-                motion = motion,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
-}
-
+/** Full-screen celebrate layer — blocks all input until it finishes. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GoalCelebrateOverlay(
+fun GoalCelebrateOverlay(
+    visible: Boolean,
     goals: List<CelebratedGoal>,
     motion: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    if (!visible || goals.isEmpty()) return
+    BackHandler(enabled = true) { /* block back until overlay ends */ }
     val colors = LocalLifePlusColors.current
     val enter = remember { Animatable(0f) }
     val burst = remember { Animatable(0f) }
@@ -158,7 +110,14 @@ private fun GoalCelebrateOverlay(
     }
 
     Box(
-        modifier.semantics { contentDescription = spoken },
+        modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            )
+            .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         Box(

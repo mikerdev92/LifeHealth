@@ -74,6 +74,7 @@ data class PresentedItem(
     val goalValue: Double?,
     val duration: Boolean,
     val grouped: Boolean,
+    val autoTracked: Boolean = false,
     val sessionActive: Boolean = false,
 )
 
@@ -192,6 +193,7 @@ private fun presentItem(item: DashItem, values: List<Double>, locale: Locale): P
     } else {
         goal.fraction.coerceIn(0.0, 1.0).toFloat()
     }
+    val auto = item.builtInKey in AutoTrackedBuiltIns
     return PresentedItem(
         id = item.id,
         builtInKey = item.builtInKey,
@@ -206,8 +208,8 @@ private fun presentItem(item: DashItem, values: List<Double>, locale: Locale): P
         percent = percent,
         aboveGoal = goal.aboveGoal,
         met = if (total.hasData) goal.met else null,
-        canDecrease = canApplyDelta(total, -item.step, item.min, item.max),
-        canIncrease = canApplyDelta(total, item.step, item.min, item.max),
+        canDecrease = !auto && canApplyDelta(total, -item.step, item.min, item.max),
+        canIncrease = !auto && canApplyDelta(total, item.step, item.min, item.max),
         stepText = formatMagnitude(item.step, item, locale),
         decimals = item.decimals,
         unitLabel = item.unitLabel,
@@ -215,8 +217,18 @@ private fun presentItem(item: DashItem, values: List<Double>, locale: Locale): P
         goalValue = item.goal,
         duration = item.duration,
         grouped = item.grouped,
+        autoTracked = auto,
     )
 }
+
+/** Built-ins filled from device sensors / system logs — not manual +/- or timers. */
+val AutoTrackedBuiltIns = setOf(
+    "steps",
+    "calls",
+    "call_minutes",
+    "messages",
+    "screen",
+)
 
 private fun presentTimeline(snapshot: DashboardSnapshot, locale: Locale): List<PresentedEntry> {
     val items = snapshot.items.associateBy { it.id }

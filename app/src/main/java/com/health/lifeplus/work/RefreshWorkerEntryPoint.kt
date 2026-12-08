@@ -1,5 +1,6 @@
 package com.health.lifeplus.work
 
+import com.health.lifeplus.data.PhoneActivitySyncRepository
 import com.health.lifeplus.data.SessionsRepository
 import com.health.lifeplus.data.StepSyncRepository
 import com.health.lifeplus.data.UsageStatsSyncRepository
@@ -15,4 +16,5 @@ interface RefreshWorkerEntryPoint {
     fun preferencesRepository(): PreferencesRepository
     fun stepSyncRepository(): StepSyncRepository
     fun usageStatsSyncRepository(): UsageStatsSyncRepository
+    fun phoneActivitySyncRepository(): PhoneActivitySyncRepository
 }

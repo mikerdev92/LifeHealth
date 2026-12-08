@@ -73,7 +73,6 @@ import com.health.lifeplus.ui.components.CountUpText
 import com.health.lifeplus.ui.components.DashboardIconButton
 import com.health.lifeplus.ui.components.GlowProgressRing
 import com.health.lifeplus.ui.components.Glyph
-import com.health.lifeplus.ui.components.GoalCelebrateHost
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
@@ -87,6 +86,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.itemColor
@@ -102,54 +103,49 @@ fun TodayScreen(
     state: TodayUiState,
     onEvent: (TodayEvent) -> Unit,
     onOpenMe: () -> Unit,
+    phoneAccessViewModel: PhoneAccessPromptViewModel = hiltViewModel(),
 ) {
     val scroll = rememberScrollState()
-    GoalCelebrateHost(
-        loading = state.loading,
-        selectedDate = state.selectedDate,
-        items = state.items,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(scroll)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 8.dp, bottom = DashboardBarClearance),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                DashboardHeader(onOpenMe)
-                DateStrip(state, onEvent)
-                SessionConfirmBanner(state, onEvent)
-                state.sessionMessage?.let {
-                    LifeText(
-                        stringResource(R.string.session_overlap_error),
-                        LifePlusType.body,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .glassSurface(16.dp)
-                            .padding(12.dp),
-                    )
-                }
-                if (state.loading) {
-                    LoadingCard()
-                } else {
-                    ItemCard(state, onEvent)
-                    OverviewHeader()
-                    RingRow(
-                        items = state.items.filter { it.hasGoal },
-                        selectedDate = state.selectedDate,
-                        modifier = Modifier.graphicsLayer { alpha = 0.82f },
-                    )
-                    SummaryRow(state)
-                    state.steps?.let { StepsCard(it, state.selectedDate) }
-                    state.sleep?.let { SleepCard(it, state.selectedDate) }
-                    TimelineCard(state, onEvent)
-                    NotesCard(state, onEvent)
-                }
+    val phoneAccess by phoneAccessViewModel.uiState.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = DashboardBarClearance),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            DashboardHeader(onOpenMe)
+            DateStrip(state, onEvent)
+            SessionConfirmBanner(state, onEvent)
+            state.sessionMessage?.let {
+                LifeText(
+                    stringResource(R.string.session_overlap_error),
+                    LifePlusType.body,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassSurface(16.dp)
+                        .padding(12.dp),
+                )
+            }
+            if (state.loading) {
+                LoadingCard()
+            } else {
+                ItemCard(state, onEvent, phoneAccess.access)
+                OverviewHeader()
+                RingRow(
+                    items = state.items.filter { it.hasGoal },
+                    selectedDate = state.selectedDate,
+                    modifier = Modifier.graphicsLayer { alpha = 0.82f },
+                )
+                SummaryRow(state)
+                state.steps?.let { StepsCard(it, state.selectedDate) }
+                state.sleep?.let { SleepCard(it, state.selectedDate) }
+                TimelineCard(state, onEvent)
+                NotesCard(state, onEvent)
             }
         }
     }
@@ -302,7 +298,11 @@ private fun LoadingCard() {
 }
 
 @Composable
-private fun ItemCard(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+private fun ItemCard(
+    state: TodayUiState,
+    onEvent: (TodayEvent) -> Unit,
+    phoneAccess: PhoneAccessState,
+) {
     val defaultItems = remember(state.items) { state.items.filter { it.hasGoal } }
     val groups = remember(defaultItems) {
         groupByTrackingCategory(defaultItems) { it.category }
@@ -354,7 +354,7 @@ private fun ItemCard(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
                 )
             }
             items.forEach { item ->
-                ItemRow(item, state.selectedDate, rowIndex, onEvent)
+                ItemRow(item, state.selectedDate, rowIndex, onEvent, phoneAccess)
                 rowIndex += 1
             }
         }
@@ -376,6 +376,7 @@ private fun ItemRow(
     selectedDate: LocalDate,
     index: Int,
     onEvent: (TodayEvent) -> Unit,
+    phoneAccess: PhoneAccessState,
 ) {
     val tint = itemColor(item.colorKey)
     val alert = itemColor("coral")
@@ -429,7 +430,15 @@ private fun ItemRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LifeText(item.title, LifePlusType.label, modifier = Modifier.weight(1f))
-                if (item.duration && selectedDate == LocalDate.now()) {
+                if (item.autoTracked) {
+                    val denied = phoneAccess.deniedFor(item.builtInKey)
+                    LifeText(
+                        stringResource(if (denied) R.string.not_allowed else R.string.auto_tracked),
+                        LifePlusType.caption,
+                        muted = true,
+                        color = if (denied) itemColor("coral") else LocalLifePlusColors.current.muted,
+                    )
+                } else if (item.duration && selectedDate == LocalDate.now()) {
                     TimerTextButton(
                         active = item.sessionActive,
                         onClick = { onEvent(TodayEvent.ToggleSession(item.id)) },
@@ -441,8 +450,15 @@ private fun ItemRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { onEvent(TodayEvent.OpenQuickAdd(item.id)) }
-                    .semantics { contentDescription = customDescription },
+                    .then(
+                        if (item.autoTracked) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .clickable { onEvent(TodayEvent.OpenQuickAdd(item.id)) }
+                                .semantics { contentDescription = customDescription }
+                        },
+                    ),
             ) {
                 if (item.hasData) {
                     LifeText(
@@ -488,27 +504,29 @@ private fun ItemRow(
                 )
             }
         }
-        Row(
-            modifier = Modifier.width(stepRowWidth),
-            horizontalArrangement = Arrangement.spacedBy(stepGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StepButton(
-                plus = false,
-                enabled = item.canDecrease,
-                description = stringResource(R.string.remove_step, item.stepText, item.title),
-                entranceDelayMillis = index * 30,
-                diameter = stepDiameter,
-                onClick = { onEvent(TodayEvent.Decrease(item.id)) },
-            )
-            StepButton(
-                plus = true,
-                enabled = item.canIncrease,
-                description = stringResource(R.string.add_step, item.stepText, item.title),
-                entranceDelayMillis = index * 30 + 40,
-                diameter = stepDiameter,
-                onClick = { onEvent(TodayEvent.Increase(item.id)) },
-            )
+        if (!item.autoTracked) {
+            Row(
+                modifier = Modifier.width(stepRowWidth),
+                horizontalArrangement = Arrangement.spacedBy(stepGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StepButton(
+                    plus = false,
+                    enabled = item.canDecrease,
+                    description = stringResource(R.string.remove_step, item.stepText, item.title),
+                    entranceDelayMillis = index * 30,
+                    diameter = stepDiameter,
+                    onClick = { onEvent(TodayEvent.Decrease(item.id)) },
+                )
+                StepButton(
+                    plus = true,
+                    enabled = item.canIncrease,
+                    description = stringResource(R.string.add_step, item.stepText, item.title),
+                    entranceDelayMillis = index * 30 + 40,
+                    diameter = stepDiameter,
+                    onClick = { onEvent(TodayEvent.Increase(item.id)) },
+                )
+            }
         }
     }
 }

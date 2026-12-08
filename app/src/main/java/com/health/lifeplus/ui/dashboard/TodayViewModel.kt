@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.DeviceClock
+import com.health.lifeplus.data.PhoneActivitySyncRepository
 import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.SessionsRepository
+import com.health.lifeplus.data.StepSyncRepository
 import com.health.lifeplus.data.WriteUndo
 import com.health.lifeplus.domain.PresentedEntry
 import com.health.lifeplus.domain.PresentedFeature
@@ -93,12 +95,18 @@ class TodayViewModel @Inject constructor(
     private val repository: DashboardRepository,
     private val profilesRepository: ProfilesRepository,
     private val sessionsRepository: SessionsRepository,
+    private val phoneActivitySyncRepository: PhoneActivitySyncRepository,
+    private val stepSyncRepository: StepSyncRepository,
     private val clock: DeviceClock,
 ) : ViewModel() {
     private val day = MutableStateFlow(clock.today())
     private val chrome = MutableStateFlow(Chrome())
     private val writeLock = Mutex()
     private var undoJob: Job? = null
+
+    init {
+        refreshDeviceMetrics()
+    }
 
     val uiState: StateFlow<TodayUiState> = profilesRepository.activeProfileId.flatMapLatest { profileId ->
         combine(
@@ -128,16 +136,20 @@ class TodayViewModel @Inject constructor(
             TodayEvent.JumpToToday -> {
                 closeTransient()
                 day.value = clock.today()
+                refreshDeviceMetrics()
             }
             is TodayEvent.Increase -> {
+                if (isAutoTracked(event.id)) return
                 val date = day.value
                 write(UndoKind.ENTRY) { id -> repository.applyStep(id, event.id, date, 1) }
             }
             is TodayEvent.Decrease -> {
+                if (isAutoTracked(event.id)) return
                 val date = day.value
                 write(UndoKind.ENTRY) { id -> repository.applyStep(id, event.id, date, -1) }
             }
             is TodayEvent.ToggleSession -> {
+                if (isAutoTracked(event.id)) return
                 viewModelScope.launch {
                     val profileId = profilesRepository.ensureActiveProfile()
                     val active = sessionsRepository.activeSession(profileId, event.id)
@@ -151,12 +163,20 @@ class TodayViewModel @Inject constructor(
                     }
                 }
             }
-            is TodayEvent.OpenQuickAdd -> chrome.update {
-                it.copy(quickAddOpen = true, quickAddItemId = event.itemId ?: it.quickAddItemId, editorId = null)
+            is TodayEvent.OpenQuickAdd -> {
+                val requested = event.itemId
+                if (requested != null && isAutoTracked(requested)) return
+                chrome.update {
+                    it.copy(quickAddOpen = true, quickAddItemId = requested ?: it.quickAddItemId, editorId = null)
+                }
             }
             TodayEvent.CloseQuickAdd -> chrome.update { it.copy(quickAddOpen = false) }
-            is TodayEvent.SelectQuickItem -> chrome.update { it.copy(quickAddItemId = event.itemId) }
+            is TodayEvent.SelectQuickItem -> {
+                if (isAutoTracked(event.itemId)) return
+                chrome.update { it.copy(quickAddItemId = event.itemId) }
+            }
             is TodayEvent.LogAmount -> {
+                if (isAutoTracked(event.itemId)) return
                 val date = day.value
                 write(UndoKind.ENTRY) { id -> repository.logAmount(id, event.itemId, date, event.amount) }
             }
@@ -188,6 +208,19 @@ class TodayViewModel @Inject constructor(
             }
         }
     }
+
+    fun refreshDeviceMetrics() {
+        viewModelScope.launch {
+            runCatching {
+                profilesRepository.ensureCatalogItems()
+                stepSyncRepository.syncTodayIfPossible()
+                phoneActivitySyncRepository.syncTodayIfPossible()
+            }
+        }
+    }
+
+    private fun isAutoTracked(itemId: Long): Boolean =
+        uiState.value.items.any { it.id == itemId && it.autoTracked }
 
     private fun write(kind: UndoKind, block: suspend (Long) -> WriteUndo?) {
         viewModelScope.launch {

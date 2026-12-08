@@ -65,6 +65,27 @@ class PeriodStatsTest {
     }
 
     @Test
+    fun bucketDayPointsGroupsByWeekAndMonth() {
+        val monday = LocalDate.of(2026, 11, 30) // Monday
+        val days = (0..13).map { offset ->
+            DayPoint(
+                date = monday.plusDays(offset.toLong()),
+                hasData = true,
+                total = 2.0 + offset,
+                met = true,
+            )
+        }
+        val weeks = bucketDayPoints(days, StatsPeriod.WEEK)
+        assertEquals(2, weeks.size)
+        assertEquals(monday, weeks[0].date)
+        assertEquals(monday.plusDays(7), weeks[1].date)
+        val months = bucketDayPoints(days, StatsPeriod.MONTH)
+        assertEquals(2, months.size)
+        assertEquals(LocalDate.of(2026, 11, 1), months[0].date)
+        assertEquals(LocalDate.of(2026, 12, 1), months[1].date)
+    }
+
+    @Test
     fun customPeriodUsesProvidedBounds() {
         val item = sampleItem()
         val from = LocalDate.of(2026, 12, 1)

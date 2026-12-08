@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +42,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
 import com.health.lifeplus.ui.components.BrandIcon
 import com.health.lifeplus.ui.components.DashboardIconButton
+import com.health.lifeplus.ui.components.GoalCelebrateOverlay
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 
@@ -57,11 +60,22 @@ private enum class ShellTab {
 @Composable
 fun LifePlusShell(
     todayViewModel: TodayViewModel = hiltViewModel(),
+    celebrateViewModel: GoalCelebrateViewModel = hiltViewModel(),
 ) {
     var tabName by rememberSaveable { mutableStateOf(ShellTab.Today.name) }
     val tab = ShellTab.valueOf(tabName)
     val state by todayViewModel.uiState.collectAsStateWithLifecycle()
+    val celebrate by celebrateViewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = todayViewModel::onEvent
+    val motion = rememberMotionEnabled()
+    LaunchedEffect(state.loading, state.isToday, state.items, motion) {
+        celebrateViewModel.considerToday(
+            loading = state.loading,
+            isToday = state.isToday,
+            items = state.items,
+            motion = motion,
+        )
+    }
     Box(Modifier.fillMaxSize()) {
         SunsetSky(Modifier.fillMaxSize())
         when (tab) {
@@ -70,7 +84,7 @@ fun LifePlusShell(
                 onEvent = onEvent,
                 onOpenMe = { tabName = ShellTab.Me.name },
             )
-            ShellTab.Stats -> StatsScreen()
+            ShellTab.Stats -> StatsScreen(onOpenMe = { tabName = ShellTab.Me.name })
             ShellTab.Insights -> InsightsScreen()
             ShellTab.Me -> MeScreen()
         }
@@ -93,6 +107,13 @@ fun LifePlusShell(
                 .padding(bottom = 10.dp),
         )
         DashboardOverlays(state, onEvent)
+        PhoneAccessPromptOverlay()
+        // Topmost: above phone prompt, quick-add, and bottom bar.
+        GoalCelebrateOverlay(
+            visible = celebrate.visible,
+            goals = celebrate.goals,
+            motion = motion,
+        )
     }
 }
 

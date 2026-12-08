@@ -4,7 +4,11 @@ import androidx.room.withTransaction
 import com.health.lifeplus.data.local.LifePlusDatabase
 import com.health.lifeplus.data.local.ProfileEntity
 import com.health.lifeplus.data.preferences.PreferencesRepository
+import com.health.lifeplus.domain.ProfileMetrics
+import com.health.lifeplus.domain.calculateDailyTargets
 import com.health.lifeplus.domain.defaultCatalog
+import com.health.lifeplus.domain.withPersonalizedGoal
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,6 +39,27 @@ class ProfilesRepository @Inject constructor(
         database.items().deleteBuiltInsExcept(keep)
     }
 
+    /** Insert any missing built-in catalog items for the active profile. */
+    suspend fun ensureCatalogItems() {
+        val profileId = ensureActiveProfile()
+        val existing = database.items().observeCatalog(profileId).first()
+        val existingKeys = existing.mapNotNull { it.builtInKey }.toSet()
+        val catalog = defaultCatalog()
+        val missing = catalog.filter { it.builtInKey !in existingKeys }
+        if (missing.isNotEmpty()) {
+            database.items().insertAll(missing.map { it.toEntity(profileId) })
+        }
+        // Keep built-in display titles in sync (e.g. Call minutes → Call time).
+        val titles = catalog.associate { it.builtInKey to it.title }
+        existing.forEach { item ->
+            val key = item.builtInKey ?: return@forEach
+            val wanted = titles[key] ?: return@forEach
+            if (item.title != wanted) {
+                database.items().update(item.copy(title = wanted))
+            }
+        }
+    }
+
     suspend fun ensureActiveProfile(): Long {
         val stored = preferences.preferences.first().activeProfileId
         return resolveActiveProfileId(stored)
@@ -62,18 +87,29 @@ class ProfilesRepository @Inject constructor(
         weightKg: Double? = null,
         bloodGroup: String? = null,
     ): Long {
+        val metrics = ProfileMetrics(
+            gender = gender?.trim()?.ifEmpty { null },
+            birthDate = birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            heightCm = heightCm,
+            weightKg = weightKg,
+        )
+        val targets = calculateDailyTargets(metrics)
         val profileId = database.withTransaction {
             val newId = database.profiles().insert(
                 ProfileEntity(
                     name = name.trim().ifEmpty { "Profile" },
-                    gender = gender?.trim()?.ifEmpty { null },
+                    gender = metrics.gender,
                     birthDate = birthDate,
                     heightCm = heightCm,
                     weightKg = weightKg,
                     bloodGroup = bloodGroup?.trim()?.ifEmpty { null },
                 ),
             )
-            database.items().insertAll(defaultCatalog().map { it.toEntity(newId) })
+            database.items().insertAll(
+                defaultCatalog()
+                    .map { it.withPersonalizedGoal(targets) }
+                    .map { it.toEntity(newId) },
+            )
             newId
         }
         preferences.setActiveProfileId(profileId)

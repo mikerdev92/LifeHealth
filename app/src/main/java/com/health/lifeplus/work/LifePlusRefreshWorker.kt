@@ -3,6 +3,7 @@ package com.health.lifeplus.work
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.health.lifeplus.data.PhoneActivitySyncRepository
 import com.health.lifeplus.data.SessionsRepository
 import com.health.lifeplus.data.StepSyncRepository
 import com.health.lifeplus.data.UsageStatsSyncRepository
@@ -22,6 +23,7 @@ class LifePlusRefreshWorker(
             entry.sessionsRepository().applyFallbackClosures()
             if (prefs.stepSyncEnabled) entry.stepSyncRepository().syncTodayIfPossible()
             if (prefs.usageStatsSyncEnabled) entry.usageStatsSyncRepository().syncTodayIfPossible()
+            entry.phoneActivitySyncRepository().syncTodayIfPossible()
             refreshLifePlusWidgets(applicationContext)
             Result.success()
         }.getOrElse { Result.retry() }

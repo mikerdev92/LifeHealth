@@ -20,14 +20,44 @@ class PresentTodayTest {
     fun enabledCatalogMatchesTheTodayList() {
         val enabled = defaultCatalog().filter { it.enabled }
         assertEquals(
-            listOf("water", "coffee", "cigarettes", "steps", "sleep", "reading"),
+            listOf(
+                "water",
+                "coffee",
+                "cigarettes",
+                "steps",
+                "sleep",
+                "reading",
+                "calls",
+                "call_minutes",
+                "messages",
+                "screen",
+            ),
             enabled.map { it.builtInKey },
         )
         assertEquals(8.0, enabled.first { it.builtInKey == "water" }.goal!!, 0.0)
         assertEquals(GoalType.MAXIMUM, enabled.first { it.builtInKey == "coffee" }.goalType)
         assertEquals(1000.0, enabled.first { it.builtInKey == "steps" }.step, 0.0)
         assertEquals(480.0, enabled.first { it.builtInKey == "sleep" }.goal!!, 0.0)
+        assertEquals("Call time", enabled.first { it.builtInKey == "call_minutes" }.title)
         assertEquals(defaultCatalog().size, defaultCatalog().map { it.builtInKey }.toSet().size)
+    }
+
+    @Test
+    fun autoTrackedPhoneMetricsCannotBeSteppedManually() {
+        val presented = presentToday(snapshot(records = emptyList()), locale).items
+        val auto = presented.filter { it.builtInKey in AutoTrackedBuiltIns }
+        assertEquals(
+            setOf("steps", "calls", "call_minutes", "messages", "screen"),
+            auto.map { it.builtInKey }.toSet(),
+        )
+        auto.forEach { item ->
+            assertTrue(item.autoTracked)
+            assertFalse(item.canIncrease)
+            assertFalse(item.canDecrease)
+        }
+        val water = presented.first { it.builtInKey == "water" }
+        assertFalse(water.autoTracked)
+        assertTrue(water.canIncrease)
     }
 
     @Test
@@ -72,7 +102,7 @@ class PresentTodayTest {
         assertEquals("2 / 4 cups", byKey.getValue("coffee").valueText)
         assertEquals(50, byKey.getValue("coffee").percent)
         assertFalse(byKey.getValue("coffee").aboveGoal)
-        assertEquals("3 / 5", byKey.getValue("cigarettes").valueText)
+        assertEquals("3 / 0", byKey.getValue("cigarettes").valueText)
         assertEquals("3,860 / 8,000", byKey.getValue("steps").valueText)
         assertEquals(48, byKey.getValue("steps").percent)
         assertEquals("7 h 20 m / 8 h", byKey.getValue("sleep").valueText)

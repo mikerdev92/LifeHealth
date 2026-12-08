@@ -11,6 +11,8 @@
     <string name="date_yesterday">Yesterday, %1$s</string>
     <string name="no_data">No data</string>
     <string name="above_goal">Above your goal</string>
+    <string name="auto_tracked">Auto</string>
+    <string name="not_allowed">Not allowed</string>
     <string name="add_step">Add %1$s to %2$s</string>
     <string name="remove_step">Remove %1$s from %2$s</string>
     <string name="log_custom">Enter a number for %1$s</string>
@@ -83,9 +85,9 @@
     <string name="category_empty">No habits with goals in this category. Set a goal in Me → Add Habits.</string>
     <string name="back">Back</string>
     <string name="stats_intro">Trends from the records you keep on this device.</string>
-    <string name="period_day">Per day</string>
-    <string name="period_week">Per week</string>
-    <string name="period_month">Per month</string>
+    <string name="period_day">Daily</string>
+    <string name="period_week">Weekly</string>
+    <string name="period_month">Monthly</string>
     <string name="period_custom">Custom</string>
     <string name="period_prev">Previous period</string>
     <string name="period_next">Next period</string>
@@ -112,6 +114,12 @@
     <string name="stats_missed">Missed</string>
     <string name="stats_met_count">Met %1$d</string>
     <string name="stats_miss_count">Missed %1$d</string>
+    <string name="stats_phone_access_title">Phone activity (auto)</string>
+    <string name="stats_phone_access_body">Allow call log, SMS, and usage access so Today and Stats can fill call time, messages, and screen-on automatically. Numbers and message text are never stored.</string>
+    <string name="stats_phone_allow_calls">Allow call log</string>
+    <string name="stats_phone_allow_sms">Allow SMS</string>
+    <string name="stats_phone_allow_usage">Allow screen-on</string>
+    <string name="stats_phone_refresh">Refresh phone data</string>
     <string name="insights_intro">Gentle habit notes from your recent logs. Not a medical score.</string>
     <string name="me_intro">Manage tracking, appearance, and privacy. Everything stays on this device.</string>
     <string name="me_profile">Profile</string>

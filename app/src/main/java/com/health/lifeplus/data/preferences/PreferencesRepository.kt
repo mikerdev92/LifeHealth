@@ -8,11 +8,13 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "lifeplus_prefs")
@@ -41,6 +43,7 @@ class PreferencesRepository @Inject constructor(
         val ReminderSnoozeMin = intPreferencesKey("reminder_snooze_min")
         val StepSyncEnabled = booleanPreferencesKey("step_sync_enabled")
         val UsageStatsSyncEnabled = booleanPreferencesKey("usage_stats_sync_enabled")
+        val CelebratedGoals = stringSetPreferencesKey("celebrated_goals")
         val LastUnlocked = longPreferencesKey("last_unlocked_epoch")
     }
 
@@ -154,5 +157,23 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setUsageStatsSyncEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.UsageStatsSyncEnabled] = enabled }
+    }
+
+    /** Item ids already celebrated for [dayKey] (yyyy-MM-dd). */
+    suspend fun celebratedGoalIdsFor(dayKey: String): Set<Long> {
+        val entries = context.dataStore.data.first()[Keys.CelebratedGoals].orEmpty()
+        return entries.mapNotNull { entry ->
+            val parts = entry.split(':', limit = 2)
+            if (parts.size == 2 && parts[0] == dayKey) parts[1].toLongOrNull() else null
+        }.toSet()
+    }
+
+    suspend fun markGoalsCelebrated(dayKey: String, ids: List<Long>) {
+        if (ids.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            val next = prefs[Keys.CelebratedGoals].orEmpty().toMutableSet()
+            ids.forEach { id -> next += "$dayKey:$id" }
+            prefs[Keys.CelebratedGoals] = next
+        }
     }
 }

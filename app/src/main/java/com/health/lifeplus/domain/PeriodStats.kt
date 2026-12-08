@@ -15,7 +15,6 @@ enum class StatsPeriod {
 enum class StatsChartType {
     BAR,
     LINE,
-    PIE,
 }
 
 data class DayPoint(
@@ -236,4 +235,40 @@ fun trendPercent(current: Double?, previous: Double?): Int? {
     if (current == null || previous == null) return null
     if (abs(previous) <= GOAL_EPSILON) return null
     return (((current - previous) / abs(previous)) * 100.0).toInt()
+}
+
+/**
+ * Groups daily points into day / week / month buckets for Stats charts.
+ * Week buckets start on Monday. Bucket value is the average of days with data.
+ */
+fun bucketDayPoints(
+    points: List<DayPoint>,
+    frequency: StatsPeriod,
+): List<DayPoint> {
+    if (points.isEmpty()) return emptyList()
+    if (frequency == StatsPeriod.DAY || frequency == StatsPeriod.CUSTOM) return points
+    val groups = linkedMapOf<LocalDate, MutableList<DayPoint>>()
+    for (point in points) {
+        val key = when (frequency) {
+            StatsPeriod.WEEK -> point.date.minusDays((point.date.dayOfWeek.value - 1).toLong())
+            StatsPeriod.MONTH -> point.date.withDayOfMonth(1)
+            else -> point.date
+        }
+        groups.getOrPut(key) { mutableListOf() }.add(point)
+    }
+    return groups.map { (start, days) ->
+        val withData = days.filter { it.hasData }
+        val average = withData.takeIf { it.isNotEmpty() }?.map { it.total }?.average()
+        DayPoint(
+            date = start,
+            hasData = average != null,
+            total = average ?: 0.0,
+            met = when {
+                withData.isEmpty() -> null
+                withData.all { it.met == true } -> true
+                withData.any { it.met == false } -> false
+                else -> null
+            },
+        )
+    }
 }

@@ -14,8 +14,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +31,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,13 +55,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -67,10 +77,13 @@ import com.health.lifeplus.ui.theme.LifePlusType
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 private val PageInk = Color(0xFF2C241C)
@@ -78,6 +91,7 @@ private val PageMuted = Color(0xFF8A7B70)
 private val PageSun = Color(0xFFF2B35A)
 private val PageField = Color(0xFFF4F1EE)
 private val PageTrack = Color(0xFFE7E1DB)
+private val PickerItemHeight = 44.dp
 
 @Composable
 fun OnboardingRoute(
@@ -85,19 +99,21 @@ fun OnboardingRoute(
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.step) {
+        viewModel.ensureStepDefaults()
+    }
     OnboardingScreen(
         state = state,
         onBack = viewModel::back,
         onNext = viewModel::next,
-        onSkip = viewModel::skip,
         onName = viewModel::setName,
         onGender = viewModel::setGender,
-        onHeight = viewModel::setHeight,
-        onWeight = viewModel::setWeight,
+        onHeight = viewModel::setHeightCm,
+        onWeight = viewModel::setWeightKg,
         onBlood = viewModel::setBlood,
-        onNudgeYear = viewModel::nudgeBirthYear,
-        onNudgeMonth = viewModel::nudgeBirthMonth,
-        onNudgeDay = viewModel::nudgeBirthDay,
+        onBirthYear = viewModel::setBirthYear,
+        onBirthMonth = viewModel::setBirthMonth,
+        onBirthDay = viewModel::setBirthDay,
         onEnterDashboard = {
             viewModel.enterDashboard()
             onFinished()
@@ -110,15 +126,14 @@ fun OnboardingScreen(
     state: OnboardingUiState,
     onBack: () -> Unit,
     onNext: () -> Unit,
-    onSkip: () -> Unit,
     onName: (String) -> Unit,
     onGender: (String) -> Unit,
-    onHeight: (String) -> Unit,
-    onWeight: (String) -> Unit,
+    onHeight: (Int) -> Unit,
+    onWeight: (Int) -> Unit,
     onBlood: (String) -> Unit,
-    onNudgeYear: (Int) -> Unit,
-    onNudgeMonth: (Int) -> Unit,
-    onNudgeDay: (Int) -> Unit,
+    onBirthYear: (Int) -> Unit,
+    onBirthMonth: (Int) -> Unit,
+    onBirthDay: (Int) -> Unit,
     onEnterDashboard: () -> Unit,
 ) {
     val view = LocalView.current
@@ -143,15 +158,14 @@ fun OnboardingScreen(
                 state = state,
                 onBack = onBack,
                 onNext = onNext,
-                onSkip = onSkip,
                 onName = onName,
                 onGender = onGender,
                 onHeight = onHeight,
                 onWeight = onWeight,
                 onBlood = onBlood,
-                onNudgeYear = onNudgeYear,
-                onNudgeMonth = onNudgeMonth,
-                onNudgeDay = onNudgeDay,
+                onBirthYear = onBirthYear,
+                onBirthMonth = onBirthMonth,
+                onBirthDay = onBirthDay,
             )
         }
     }
@@ -162,17 +176,16 @@ private fun ProfileForm(
     state: OnboardingUiState,
     onBack: () -> Unit,
     onNext: () -> Unit,
-    onSkip: () -> Unit,
     onName: (String) -> Unit,
     onGender: (String) -> Unit,
-    onHeight: (String) -> Unit,
-    onWeight: (String) -> Unit,
+    onHeight: (Int) -> Unit,
+    onWeight: (Int) -> Unit,
     onBlood: (String) -> Unit,
-    onNudgeYear: (Int) -> Unit,
-    onNudgeMonth: (Int) -> Unit,
-    onNudgeDay: (Int) -> Unit,
+    onBirthYear: (Int) -> Unit,
+    onBirthMonth: (Int) -> Unit,
+    onBirthDay: (Int) -> Unit,
 ) {
-    val canContinue = state.step != 0 || state.name.isNotBlank()
+    val canContinue = state.canContinue
     val busy = state.phase == ProfileCreatePhase.SAVING
     Column(
         Modifier
@@ -211,19 +224,21 @@ private fun ProfileForm(
                 ) {
                     when (step) {
                         0 -> NameStep(state.name, onName)
-                        1 -> BirthdayStep(state, onNudgeYear, onNudgeMonth, onNudgeDay)
+                        1 -> BirthdayStep(state, onBirthYear, onBirthMonth, onBirthDay)
                         2 -> GenderStep(state.gender, onGender)
                         3 -> MeasureStep(
                             title = stringResource(R.string.profile_create_height_title),
-                            value = state.heightCm,
                             unit = stringResource(R.string.profile_create_cm),
-                            onValue = onHeight,
+                            values = (OnboardingViewModel.HEIGHT_MIN..OnboardingViewModel.HEIGHT_MAX).toList(),
+                            selected = state.heightCm ?: 170,
+                            onSelected = onHeight,
                         )
                         4 -> MeasureStep(
                             title = stringResource(R.string.profile_create_weight_title),
-                            value = state.weightKg,
                             unit = stringResource(R.string.profile_create_kg),
-                            onValue = onWeight,
+                            values = (OnboardingViewModel.WEIGHT_MIN..OnboardingViewModel.WEIGHT_MAX).toList(),
+                            selected = state.weightKg ?: 60,
+                            onSelected = onWeight,
                         )
                         else -> BloodStep(state.bloodGroup, onBlood)
                     }
@@ -238,9 +253,8 @@ private fun ProfileForm(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.step > 0) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth()) {
                     TextButton(stringResource(R.string.back), onBack, enabled = !busy)
-                    TextButton(stringResource(R.string.profile_create_skip), onSkip, enabled = !busy)
                 }
             }
             PrimaryButton(
@@ -278,7 +292,13 @@ private fun NameStep(name: String, onName: (String) -> Unit) {
         color = PageInk,
         modifier = Modifier.semantics { heading() },
     )
-    FieldBox {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(PageField)
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+    ) {
         BasicTextField(
             value = name,
             onValueChange = onName,
@@ -309,28 +329,51 @@ private fun BirthdayStep(
     onDay: (Int) -> Unit,
 ) {
     val locale = Locale.getDefault()
+    val years = remember {
+        (OnboardingViewModel.BIRTH_YEAR_MIN..OnboardingViewModel.BIRTH_YEAR_MAX).toList()
+    }
+    val months = remember { (1..12).toList() }
+    val days = remember { (1..31).toList() }
     LifeText(
         stringResource(R.string.profile_create_birthday_title),
         LifePlusType.title,
         color = PageInk,
         modifier = Modifier.semantics { heading() },
     )
-    LifeText(stringResource(R.string.profile_create_optional), LifePlusType.caption, color = PageMuted)
-    NudgeRow(
-        label = stringResource(R.string.profile_create_year),
-        value = state.birthYear?.toString() ?: "—",
-        onNudge = onYear,
-    )
-    NudgeRow(
-        label = stringResource(R.string.profile_create_month),
-        value = state.birthMonth?.let { Month.of(it).getDisplayName(TextStyle.FULL, locale) } ?: "—",
-        onNudge = onMonth,
-    )
-    NudgeRow(
-        label = stringResource(R.string.profile_create_day),
-        value = state.birthDay?.toString() ?: "—",
-        onNudge = onDay,
-    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(PageField)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NumberWheelPicker(
+            values = years,
+            selected = state.birthYear ?: 2000,
+            onSelected = onYear,
+            labelOf = { it.toString() },
+            caption = stringResource(R.string.profile_create_year),
+            modifier = Modifier.weight(1f),
+        )
+        NumberWheelPicker(
+            values = months,
+            selected = state.birthMonth ?: 1,
+            onSelected = onMonth,
+            labelOf = { Month.of(it).getDisplayName(TextStyle.SHORT, locale) },
+            caption = stringResource(R.string.profile_create_month),
+            modifier = Modifier.weight(1f),
+        )
+        NumberWheelPicker(
+            values = days,
+            selected = state.birthDay ?: 1,
+            onSelected = onDay,
+            labelOf = { it.toString() },
+            caption = stringResource(R.string.profile_create_day),
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 @Composable
@@ -341,51 +384,65 @@ private fun GenderStep(selected: String?, onSelect: (String) -> Unit) {
         color = PageInk,
         modifier = Modifier.semantics { heading() },
     )
-    LifeText(stringResource(R.string.profile_create_optional), LifePlusType.caption, color = PageMuted)
     listOf(
-        "female" to R.string.profile_gender_female,
-        "male" to R.string.profile_gender_male,
-        "other" to R.string.profile_gender_other,
-    ).forEach { (key, label) ->
-        ChoiceRow(
-            label = stringResource(label),
-            selected = selected == key,
-            onClick = { onSelect(key) },
-        )
+        Triple("female", R.string.profile_gender_female, R.drawable.gender_female),
+        Triple("male", R.string.profile_gender_male, R.drawable.gender_male),
+        Triple("other", R.string.profile_gender_other, R.drawable.gender_other),
+    ).forEach { (key, labelRes, imageRes) ->
+        val chosen = selected == key
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (chosen) PageSun.copy(alpha = 0.28f) else PageField)
+                .then(
+                    if (chosen) Modifier.border(2.dp, PageSun, RoundedCornerShape(18.dp))
+                    else Modifier,
+                )
+                .clickable { onSelect(key) }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Image(
+                painter = painterResource(imageRes),
+                contentDescription = stringResource(labelRes),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White),
+            )
+            LifeText(stringResource(labelRes), LifePlusType.label, color = PageInk)
+        }
     }
 }
 
 @Composable
 private fun MeasureStep(
     title: String,
-    value: String,
     unit: String,
-    onValue: (String) -> Unit,
+    values: List<Int>,
+    selected: Int,
+    onSelected: (Int) -> Unit,
 ) {
     LifeText(title, LifePlusType.title, color = PageInk, modifier = Modifier.semantics { heading() })
-    LifeText(stringResource(R.string.profile_create_optional), LifePlusType.caption, color = PageMuted)
-    FieldBox {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(PageField)
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(
-                value = value,
-                onValueChange = onValue,
-                textStyle = LifePlusType.title.copy(color = PageInk),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done,
-                ),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    Box {
-                        if (value.isEmpty()) {
-                            LifeText("0", LifePlusType.title, color = PageMuted)
-                        }
-                        inner()
-                    }
-                },
+            NumberWheelPicker(
+                values = values,
+                selected = selected,
+                onSelected = onSelected,
+                modifier = Modifier.width(120.dp),
             )
-            LifeText(unit, LifePlusType.section, color = PageMuted)
+            LifeText(unit, LifePlusType.section, color = PageMuted, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -398,90 +455,112 @@ private fun BloodStep(selected: String?, onSelect: (String) -> Unit) {
         color = PageInk,
         modifier = Modifier.semantics { heading() },
     )
-    LifeText(stringResource(R.string.profile_create_optional), LifePlusType.caption, color = PageMuted)
-    val types = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        types.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                row.forEach { type ->
-                    ChoiceRow(
-                        label = type,
-                        selected = selected == type,
-                        onClick = { onSelect(type) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+    val types = listOf("A", "B", "AB", "O")
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        types.forEach { type ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (selected == type) PageSun else PageField)
+                    .clickable { onSelect(type) }
+                    .padding(vertical = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LifeText(type, LifePlusType.label, color = PageInk)
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NudgeRow(label: String, value: String, onNudge: (Int) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(PageField)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LifeText(label, LifePlusType.caption, color = PageMuted, modifier = Modifier.weight(1f).padding(start = 8.dp))
-        StepperButton("−") { onNudge(-1) }
-        LifeText(
-            value,
-            LifePlusType.label,
-            color = PageInk,
-            modifier = Modifier.padding(horizontal = 12.dp).widthIn(min = 88.dp),
-        )
-        StepperButton("+") { onNudge(1) }
-    }
-}
-
-@Composable
-private fun ChoiceRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun NumberWheelPicker(
+    values: List<Int>,
+    selected: Int,
+    onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    labelOf: (Int) -> String = { it.toString() },
+    caption: String? = null,
 ) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) PageSun else PageField)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        LifeText(label, LifePlusType.label, color = PageInk)
-    }
-}
+    val itemHeightPx = with(LocalDensity.current) { PickerItemHeight.toPx() }
+    val visibleCount = 5
+    val listHeight = PickerItemHeight * visibleCount
+    val selectedIndex = values.indexOf(selected).coerceAtLeast(0)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    val fling = rememberSnapFlingBehavior(lazyListState = listState)
 
-@Composable
-private fun FieldBox(content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(PageField)
-            .padding(horizontal = 16.dp, vertical = 18.dp),
-    ) {
-        content()
+    LaunchedEffect(selected, values) {
+        val index = values.indexOf(selected).coerceAtLeast(0)
+        if (listState.firstVisibleItemIndex != index || listState.firstVisibleItemScrollOffset != 0) {
+            listState.scrollToItem(index)
+        }
     }
-}
+    LaunchedEffect(listState, values) {
+        snapshotFlow { listState.isScrollInProgress }
+            .distinctUntilChanged()
+            .filter { !it }
+            .collect {
+                val center = listState.firstVisibleItemIndex +
+                    if (listState.firstVisibleItemScrollOffset > itemHeightPx / 2f) 1 else 0
+                val index = center.coerceIn(0, values.lastIndex)
+                val value = values[index]
+                if (value != selected) onSelected(value)
+            }
+    }
 
-@Composable
-private fun StepperButton(label: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        LifeText(label, LifePlusType.section, color = PageInk)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        caption?.let {
+            LifeText(it, LifePlusType.caption, color = PageMuted, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        Box(
+            Modifier
+                .height(listHeight)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(PickerItemHeight)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.7f)),
+            )
+            LazyColumn(
+                state = listState,
+                flingBehavior = fling,
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    vertical = PickerItemHeight * ((visibleCount - 1) / 2),
+                ),
+            ) {
+                itemsIndexed(values, key = { _, value -> value }) { index, value ->
+                    val distance = abs(
+                        (listState.firstVisibleItemIndex - index) +
+                            listState.firstVisibleItemScrollOffset / itemHeightPx,
+                    )
+                    val alpha = (1f - distance * 0.28f).coerceIn(0.28f, 1f)
+                    val scale = (1f - distance * 0.08f).coerceIn(0.86f, 1f)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(PickerItemHeight)
+                            .graphicsLayer {
+                                this.alpha = alpha
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LifeText(labelOf(value), LifePlusType.label, color = PageInk)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -2,25 +2,44 @@ package com.health.lifeplus.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import kotlin.math.cos
@@ -35,6 +54,11 @@ data class ChartPoint(
     val valueLabel: String? = null,
 )
 
+private val ChartSlotWidth = 48.dp
+private val ChartHeight = 210.dp
+private val YAxisWidth = 36.dp
+private const val VisibleSlotsBeforeScroll = 7
+
 @Composable
 fun AnimatedBarChart(
     points: List<ChartPoint>,
@@ -42,84 +66,15 @@ fun AnimatedBarChart(
     modifier: Modifier = Modifier,
     goal: Float? = null,
     goalLabel: String? = null,
-    onSelect: (Int?) -> Unit = {},
 ) {
-    val motion = rememberMotionEnabled()
-    val ink = LocalLifePlusColors.current.ink
-    val muted = LocalLifePlusColors.current.muted
-    val track = LocalLifePlusColors.current.track
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(points, goal) {
-        progress.snapTo(0f)
-        if (motion) progress.animateTo(1f, tween(700, easing = EaseOutCubic))
-        else progress.snapTo(1f)
-    }
-    val dataMax = points.mapNotNull { it.value }.maxOrNull() ?: 0f
-    val top = niceCeiling(max(dataMax, goal ?: 0f).coerceAtLeast(1f))
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .pointerInput(points) {
-                detectTapGestures { offset ->
-                    val plot = chartPlot(size.width.toFloat(), size.height.toFloat())
-                    if (points.isEmpty()) return@detectTapGestures
-                    val slot = plot.width / points.size
-                    val index = ((offset.x - plot.left) / slot).toInt()
-                    onSelect(index.takeIf { it in points.indices })
-                }
-            },
-    ) {
-        val plot = chartPlot(size.width, size.height)
-        drawAxes(plot, ink.copy(alpha = 0.35f), muted, top, points, track)
-        goal?.let { g ->
-            val y = plot.top + plot.height * (1f - (g / top).coerceIn(0f, 1f))
-            drawLine(
-                color = Color(0xFF4CAF70),
-                start = Offset(plot.left, y),
-                end = Offset(plot.right, y),
-                strokeWidth = 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
-            )
-            drawContext.canvas.nativeCanvas.drawText(
-                goalLabel ?: "Goal",
-                plot.right - 2.dp.toPx(),
-                y - 4.dp.toPx(),
-                android.graphics.Paint().apply {
-                    this.color = android.graphics.Color.parseColor("#4CAF70")
-                    textSize = 10.dp.toPx()
-                    textAlign = android.graphics.Paint.Align.RIGHT
-                    isAntiAlias = true
-                },
-            )
-        }
-        val slot = plot.width / max(points.size, 1)
-        val barWidth = slot * 0.48f
-        points.forEachIndexed { index, point ->
-            val value = point.value ?: return@forEachIndexed
-            val h = plot.height * (value / top).coerceIn(0f, 1f) * progress.value
-            val left = plot.left + slot * index + (slot - barWidth) / 2f
-            val topY = plot.bottom - h
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(left, topY),
-                size = Size(barWidth, h),
-                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
-            )
-            val label = point.valueLabel ?: value.roundToInt().toString()
-            drawContext.canvas.nativeCanvas.drawText(
-                label,
-                left + barWidth / 2f,
-                plot.bottom + 14.dp.toPx(),
-                android.graphics.Paint().apply {
-                    this.color = muted.toArgbCompat()
-                    textSize = 9.dp.toPx()
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    isAntiAlias = true
-                },
-            )
-        }
-    }
+    ScrollableSeriesChart(
+        points = points,
+        color = color,
+        goal = goal,
+        goalLabel = goalLabel,
+        modifier = modifier,
+        mode = SeriesMode.BAR,
+    )
 }
 
 @Composable
@@ -130,6 +85,28 @@ fun AnimatedLineChart(
     goal: Float? = null,
     goalLabel: String? = null,
 ) {
+    ScrollableSeriesChart(
+        points = points,
+        color = color,
+        goal = goal,
+        goalLabel = goalLabel,
+        modifier = modifier,
+        mode = SeriesMode.LINE,
+    )
+}
+
+private enum class SeriesMode { BAR, LINE }
+
+@Composable
+private fun ScrollableSeriesChart(
+    points: List<ChartPoint>,
+    color: Color,
+    goal: Float?,
+    goalLabel: String?,
+    mode: SeriesMode,
+    modifier: Modifier = Modifier,
+) {
+    var selected by remember(points) { mutableStateOf<Int?>(null) }
     val motion = rememberMotionEnabled()
     val ink = LocalLifePlusColors.current.ink
     val muted = LocalLifePlusColors.current.muted
@@ -137,77 +114,243 @@ fun AnimatedLineChart(
     val progress = remember { Animatable(0f) }
     LaunchedEffect(points, goal) {
         progress.snapTo(0f)
-        if (motion) progress.animateTo(1f, tween(800, easing = EaseOutCubic))
+        if (motion) progress.animateTo(1f, tween(700, easing = EaseOutCubic))
         else progress.snapTo(1f)
     }
+    val infinite = rememberInfiniteTransition(label = "chartShine")
+    val shineRaw by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1_600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shine",
+    )
+    val shine = if (motion) shineRaw else 0f
     val dataMax = points.mapNotNull { it.value }.maxOrNull() ?: 0f
     val top = niceCeiling(max(dataMax, goal ?: 0f).coerceAtLeast(1f))
-    Canvas(modifier.fillMaxWidth().height(200.dp)) {
-        val plot = chartPlot(size.width, size.height)
-        drawAxes(plot, ink.copy(alpha = 0.35f), muted, top, points, track)
-        goal?.let { g ->
-            val y = plot.top + plot.height * (1f - (g / top).coerceIn(0f, 1f))
-            drawLine(
-                color = Color(0xFF4CAF70),
-                start = Offset(plot.left, y),
-                end = Offset(plot.right, y),
-                strokeWidth = 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
-            )
-            drawContext.canvas.nativeCanvas.drawText(
-                goalLabel ?: "Goal",
-                plot.right - 2.dp.toPx(),
-                y - 4.dp.toPx(),
-                android.graphics.Paint().apply {
-                    this.color = android.graphics.Color.parseColor("#4CAF70")
-                    textSize = 10.dp.toPx()
-                    textAlign = android.graphics.Paint.Align.RIGHT
-                    isAntiAlias = true
-                },
-            )
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(ChartHeight),
+    ) {
+        val plotViewportWidth = (maxWidth - YAxisWidth).coerceAtLeast(0.dp)
+        val contentWidth = with(density) {
+            val needed = ChartSlotWidth.toPx() * max(points.size, 1)
+            max(plotViewportWidth.toPx(), needed).toDp()
         }
-        val usable = points.mapIndexedNotNull { i, p -> p.value?.let { i to it } }
-        if (usable.isEmpty()) return@Canvas
-        val stepX = plot.width / max(points.size - 1, 1)
-        fun pointAt(index: Int, value: Float): Offset {
-            val x = plot.left + stepX * index
-            val y = plot.top + plot.height * (1f - (value / top).coerceIn(0f, 1f) * progress.value)
-            return Offset(x, y)
-        }
-        val fill = Path()
-        val line = Path()
-        usable.forEachIndexed { i, (index, value) ->
-            val p = pointAt(index, value)
-            if (i == 0) {
-                line.moveTo(p.x, p.y)
-                fill.moveTo(p.x, plot.bottom)
-                fill.lineTo(p.x, p.y)
-            } else {
-                line.lineTo(p.x, p.y)
-                fill.lineTo(p.x, p.y)
+        val needsScroll = points.size > VisibleSlotsBeforeScroll
+        val scroll = rememberScrollState()
+
+        Canvas(Modifier.fillMaxSize()) {
+            val yAxis = YAxisWidth.toPx()
+            val plot = viewportPlot(size.width, size.height, yAxis)
+            drawFixedFrame(plot, ink.copy(alpha = 0.35f), muted, top, track)
+            goal?.let { g ->
+                val y = plot.top + plot.height * (1f - (g / top).coerceIn(0f, 1f))
+                drawLine(
+                    color = Color(0xFF4CAF70),
+                    start = Offset(plot.left, y),
+                    end = Offset(plot.right, y),
+                    strokeWidth = 2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
+                )
+                // Goal label sits on the goal line (center of visible plot).
+                drawContext.canvas.nativeCanvas.drawText(
+                    goalLabel ?: "Goal",
+                    plot.left + plot.width * 0.5f,
+                    y - 5.dp.toPx(),
+                    android.graphics.Paint().apply {
+                        this.color = android.graphics.Color.parseColor("#4CAF70")
+                        textSize = 11.dp.toPx()
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        isFakeBoldText = true
+                        isAntiAlias = true
+                    },
+                )
             }
         }
-        usable.lastOrNull()?.let { (index, _) ->
-            fill.lineTo(plot.left + stepX * index, plot.bottom)
-            fill.close()
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(start = YAxisWidth)
+                .then(if (needsScroll) Modifier.horizontalScroll(scroll) else Modifier),
+        ) {
+            Canvas(
+                Modifier
+                    .width(contentWidth)
+                    .fillMaxHeight()
+                    .pointerInput(points, selected, contentWidth, mode) {
+                        detectTapGestures { offset ->
+                            if (points.isEmpty()) return@detectTapGestures
+                            val plot = seriesPlot(size.width.toFloat(), size.height.toFloat())
+                            val index = when (mode) {
+                                SeriesMode.BAR -> {
+                                    val slot = plot.width / points.size
+                                    ((offset.x - plot.left) / slot).toInt()
+                                }
+                                SeriesMode.LINE -> {
+                                    val step = plot.width / max(points.size - 1, 1).toFloat()
+                                    ((offset.x - plot.left) / step).roundToInt()
+                                }
+                            }.coerceIn(0, points.lastIndex)
+                            val hit = index.takeIf { points[it].value != null }
+                            selected = if (hit == selected) null else hit
+                        }
+                    },
+            ) {
+                val plot = seriesPlot(size.width, size.height)
+                when (mode) {
+                    SeriesMode.BAR -> drawBars(
+                        points = points,
+                        color = color,
+                        top = top,
+                        progress = progress.value,
+                        shine = shine,
+                        selectedIndex = selected,
+                        plot = plot,
+                    )
+                    SeriesMode.LINE -> drawLineSeries(
+                        points = points,
+                        color = color,
+                        top = top,
+                        progress = progress.value,
+                        shine = shine,
+                        selectedIndex = selected,
+                        plot = plot,
+                    )
+                }
+                drawXLabels(plot, points, muted)
+            }
         }
-        drawPath(fill, color = color.copy(alpha = 0.12f))
-        drawPath(line, color = color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-        usable.forEach { (index, value) ->
-            val p = pointAt(index, value)
-            drawCircle(Color.White, 4.dp.toPx(), p)
-            drawCircle(color, 3.dp.toPx(), p)
-            val label = points[index].valueLabel ?: value.roundToInt().toString()
-            drawContext.canvas.nativeCanvas.drawText(
-                label,
-                p.x,
-                plot.bottom + 14.dp.toPx(),
-                android.graphics.Paint().apply {
-                    this.color = muted.toArgbCompat()
-                    textSize = 9.dp.toPx()
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    isAntiAlias = true
-                },
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBars(
+    points: List<ChartPoint>,
+    color: Color,
+    top: Float,
+    progress: Float,
+    shine: Float,
+    selectedIndex: Int?,
+    plot: PlotRect,
+) {
+    val slot = plot.width / max(points.size, 1)
+    val barWidth = slot * 0.52f
+    points.forEachIndexed { index, point ->
+        val value = point.value ?: return@forEachIndexed
+        val h = plot.height * (value / top).coerceIn(0f, 1f) * progress
+        if (h <= 0.5f) return@forEachIndexed
+        val left = plot.left + slot * index + (slot - barWidth) / 2f
+        val topY = plot.bottom - h
+        val selected = index == selectedIndex
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(left, topY),
+            size = Size(barWidth, h),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+        )
+        // Bottom-to-top shining light band.
+        clipRect(left, topY, left + barWidth, plot.bottom) {
+            val bandCenter = plot.bottom - h * shine
+            val bandHalf = h * 0.22f
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.55f),
+                        Color.Transparent,
+                    ),
+                    startY = bandCenter + bandHalf,
+                    endY = bandCenter - bandHalf,
+                ),
+                topLeft = Offset(left, topY),
+                size = Size(barWidth, h),
+            )
+        }
+        if (selected) {
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(left, topY),
+                size = Size(barWidth, h),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                style = Stroke(width = 2.dp.toPx()),
+            )
+            drawValueBubble(
+                text = point.valueLabel ?: formatAxis(value),
+                x = left + barWidth / 2f,
+                y = topY - 6.dp.toPx(),
+                color = color,
+            )
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLineSeries(
+    points: List<ChartPoint>,
+    color: Color,
+    top: Float,
+    progress: Float,
+    shine: Float,
+    selectedIndex: Int?,
+    plot: PlotRect,
+) {
+    val usable = points.mapIndexedNotNull { i, p -> p.value?.let { i to it } }
+    if (usable.isEmpty()) return
+    val stepX = plot.width / max(points.size - 1, 1)
+    fun pointAt(index: Int, value: Float): Offset {
+        val x = plot.left + stepX * index
+        val y = plot.top + plot.height * (1f - (value / top).coerceIn(0f, 1f) * progress)
+        return Offset(x, y)
+    }
+    val line = Path()
+    usable.forEachIndexed { i, (index, value) ->
+        val p = pointAt(index, value)
+        if (i == 0) line.moveTo(p.x, p.y) else line.lineTo(p.x, p.y)
+    }
+    drawPath(line, color = color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+    // Bottom-to-top light wash behind the line.
+    val washTop = plot.bottom - plot.height * shine
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                color.copy(alpha = 0.18f),
+                Color.Transparent,
+            ),
+            startY = washTop + plot.height * 0.18f,
+            endY = washTop - plot.height * 0.18f,
+        ),
+        topLeft = Offset(plot.left, plot.top),
+        size = Size(plot.width, plot.height),
+    )
+    // Bright traveling highlight along the line.
+    if (usable.size >= 2) {
+        val t = shine.coerceIn(0f, 1f) * (usable.lastIndex)
+        val i0 = t.toInt().coerceIn(0, usable.lastIndex - 1)
+        val i1 = (i0 + 1).coerceAtMost(usable.lastIndex)
+        val frac = t - i0
+        val a = pointAt(usable[i0].first, usable[i0].second)
+        val b = pointAt(usable[i1].first, usable[i1].second)
+        val glow = Offset(a.x + (b.x - a.x) * frac, a.y + (b.y - a.y) * frac)
+        drawCircle(Color.White.copy(alpha = 0.9f), 7.dp.toPx(), glow)
+        drawCircle(color, 4.dp.toPx(), glow)
+    }
+    usable.forEach { (index, value) ->
+        val p = pointAt(index, value)
+        val selected = index == selectedIndex
+        drawCircle(Color.White, if (selected) 6.dp.toPx() else 4.dp.toPx(), p)
+        drawCircle(color, if (selected) 4.5.dp.toPx() else 3.dp.toPx(), p)
+        if (selected) {
+            drawValueBubble(
+                text = points[index].valueLabel ?: formatAxis(value),
+                x = p.x,
+                y = p.y - 8.dp.toPx(),
+                color = color,
             )
         }
     }
@@ -246,7 +389,7 @@ fun AnimatedDonutChart(
             start += sweep
         }
         drawCircle(
-            color = Color.White.copy(alpha = 0.92f),
+            color = Color.White,
             radius = diameter * 0.28f,
             center = Offset(left + diameter / 2f, top + diameter / 2f),
         )
@@ -332,25 +475,59 @@ fun AnimatedRadarChart(
     }
 }
 
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawValueBubble(
+    text: String,
+    x: Float,
+    y: Float,
+    color: Color,
+) {
+    val paint = android.graphics.Paint().apply {
+        textSize = 11.dp.toPx()
+        textAlign = android.graphics.Paint.Align.CENTER
+        isFakeBoldText = true
+        isAntiAlias = true
+    }
+    val width = paint.measureText(text) + 16.dp.toPx()
+    val height = 22.dp.toPx()
+    val left = (x - width / 2f).coerceIn(0f, size.width - width)
+    val top = (y - height).coerceAtLeast(2.dp.toPx())
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(left, top),
+        size = Size(width, height),
+        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
+    )
+    paint.color = android.graphics.Color.WHITE
+    drawContext.canvas.nativeCanvas.drawText(
+        text,
+        left + width / 2f,
+        top + height * 0.72f,
+        paint,
+    )
+}
+
 private data class PlotRect(val left: Float, val top: Float, val width: Float, val height: Float) {
     val right get() = left + width
     val bottom get() = top + height
 }
 
-private fun chartPlot(width: Float, height: Float): PlotRect {
-    val left = width * 0.10f
-    val top = height * 0.08f
-    val rightPad = width * 0.04f
-    val bottomPad = height * 0.28f
-    return PlotRect(left, top, width - left - rightPad, height - top - bottomPad)
+private fun viewportPlot(width: Float, height: Float, yAxis: Float): PlotRect {
+    val top = height * 0.12f
+    val bottomPad = height * 0.22f
+    return PlotRect(yAxis, top, width - yAxis - 4f, height - top - bottomPad)
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAxes(
+private fun seriesPlot(width: Float, height: Float): PlotRect {
+    val top = height * 0.12f
+    val bottomPad = height * 0.22f
+    return PlotRect(0f, top, width, height - top - bottomPad)
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFixedFrame(
     plot: PlotRect,
     axis: Color,
     muted: Color,
     topValue: Float,
-    points: List<ChartPoint>,
     grid: Color,
 ) {
     val ticks = 4
@@ -358,9 +535,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAxes(
         val t = i / ticks.toFloat()
         val y = plot.bottom - plot.height * t
         drawLine(grid, Offset(plot.left, y), Offset(plot.right, y), 1.dp.toPx())
-        val label = formatAxis(topValue * t)
         drawContext.canvas.nativeCanvas.drawText(
-            label,
+            formatAxis(topValue * t),
             plot.left - 6.dp.toPx(),
             y + 3.dp.toPx(),
             android.graphics.Paint().apply {
@@ -373,6 +549,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAxes(
     }
     drawLine(axis, Offset(plot.left, plot.top), Offset(plot.left, plot.bottom), 1.5.dp.toPx())
     drawLine(axis, Offset(plot.left, plot.bottom), Offset(plot.right, plot.bottom), 1.5.dp.toPx())
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawXLabels(
+    plot: PlotRect,
+    points: List<ChartPoint>,
+    muted: Color,
+) {
     if (points.isEmpty()) return
     val slot = plot.width / points.size
     points.forEachIndexed { index, point ->
@@ -380,7 +563,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAxes(
         drawContext.canvas.nativeCanvas.drawText(
             point.label,
             x,
-            plot.bottom + 26.dp.toPx(),
+            plot.bottom + 16.dp.toPx(),
             android.graphics.Paint().apply {
                 this.color = muted.toArgbCompat()
                 textSize = 9.dp.toPx()

@@ -4,14 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.DeviceClock
+import com.health.lifeplus.data.PhoneActivitySyncRepository
 import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.domain.PeriodBundle
 import com.health.lifeplus.domain.StatsChartType
 import com.health.lifeplus.domain.StatsPeriod
-import com.health.lifeplus.domain.periodBounds
-import com.health.lifeplus.domain.shiftAnchor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,15 +20,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class PhoneAccessState(
+    val calls: Boolean = false,
+    val messages: Boolean = false,
+    val screen: Boolean = false,
+) {
+    fun deniedFor(builtInKey: String?): Boolean = when (builtInKey) {
+        "calls", "call_minutes" -> !calls
+        "messages" -> !messages
+        "screen" -> !screen
+        else -> false
+    }
+}
 
 data class StatsUiState(
     val loading: Boolean = true,
-    val period: StatsPeriod = StatsPeriod.WEEK,
+    val frequency: StatsPeriod = StatsPeriod.DAY,
     val chartType: StatsChartType = StatsChartType.BAR,
-    val from: LocalDate = LocalDate.now(),
+    val from: LocalDate = LocalDate.now().minusDays(6),
     val to: LocalDate = LocalDate.now(),
-    val customFrom: LocalDate = LocalDate.now().minusDays(6),
-    val customTo: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.now(),
     val bundle: PeriodBundle? = null,
 )
 
@@ -37,23 +50,23 @@ data class StatsUiState(
 class StatsViewModel @Inject constructor(
     private val repository: DashboardRepository,
     private val profilesRepository: ProfilesRepository,
+    private val phoneActivitySyncRepository: PhoneActivitySyncRepository,
     private val clock: DeviceClock,
 ) : ViewModel() {
-    private val period = MutableStateFlow(StatsPeriod.WEEK)
+    private val frequency = MutableStateFlow(StatsPeriod.DAY)
     private val chartType = MutableStateFlow(StatsChartType.BAR)
-    private val anchor = MutableStateFlow(clock.today())
-    private val customFrom = MutableStateFlow(clock.today().minusDays(6))
-    private val customTo = MutableStateFlow(clock.today())
+    private val from = MutableStateFlow(clock.today().minusDays(6))
+    private val to = MutableStateFlow(clock.today())
 
-    private val rangeFlow = combine(period, anchor, customFrom, customTo) { p, a, from, to ->
-        val bounds = periodBounds(a, p, from, to)
-        RangeSpec(p, bounds.first, bounds.second, from, to)
+    private val rangeFlow = combine(from, to, frequency) { start, end, freq ->
+        val ordered = if (start.isAfter(end)) end to start else start to end
+        RangeSpec(freq, ordered.first, ordered.second)
     }
 
     private val bundleFlow = combine(profilesRepository.activeProfileId, rangeFlow) { id, range ->
         id to range
     }.flatMapLatest { (id, range) ->
-        repository.observePeriodStats(id, range.period, range.from, range.to)
+        repository.observePeriodStats(id, StatsPeriod.CUSTOM, range.from, range.to)
     }
 
     val uiState: StateFlow<StatsUiState> = combine(
@@ -63,65 +76,77 @@ class StatsViewModel @Inject constructor(
     ) { range, chart, bundle ->
         StatsUiState(
             loading = false,
-            period = range.period,
+            frequency = range.frequency,
             chartType = chart,
             from = range.from,
             to = range.to,
-            customFrom = range.customFrom,
-            customTo = range.customTo,
+            today = clock.today(),
             bundle = bundle,
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         StatsUiState(
-            from = clock.today().minusDays((clock.today().dayOfWeek.value - 1).toLong()),
-            to = clock.today().minusDays((clock.today().dayOfWeek.value - 1).toLong()).plusDays(6),
-            customFrom = clock.today().minusDays(6),
-            customTo = clock.today(),
+            from = clock.today().minusDays(6),
+            to = clock.today(),
+            today = clock.today(),
         ),
     )
 
-    fun setPeriod(value: StatsPeriod) {
-        period.value = value
+    init {
+        refreshPhoneData()
+    }
+
+    fun setFrequency(value: StatsPeriod) {
+        if (value == StatsPeriod.CUSTOM) return
+        frequency.value = value
     }
 
     fun setChartType(value: StatsChartType) {
         chartType.value = value
     }
 
-    fun shiftPeriod(direction: Int) {
-        when (period.value) {
-            StatsPeriod.CUSTOM -> {
-                customFrom.value = customFrom.value.plusDays(direction.toLong() * daysInCustom())
-                customTo.value = customTo.value.plusDays(direction.toLong() * daysInCustom())
+    fun setRange(start: LocalDate, end: LocalDate) {
+        val today = clock.today()
+        val a = start.coerceAtMost(today)
+        val b = end.coerceAtMost(today)
+        if (a.isAfter(b)) {
+            from.value = b
+            to.value = a
+        } else {
+            from.value = a
+            to.value = b
+        }
+        refreshPhoneData()
+    }
+
+    fun shiftRange(direction: Int) {
+        val span = ChronoUnit.DAYS.between(from.value, to.value).coerceAtLeast(0)
+        val delta = (span + 1) * direction.toLong()
+        val nextFrom = from.value.plusDays(delta)
+        val nextTo = to.value.plusDays(delta)
+        val today = clock.today()
+        if (nextFrom.isAfter(today)) return
+        from.value = nextFrom
+        to.value = nextTo.coerceAtMost(today)
+        if (to.value.isBefore(from.value)) {
+            from.value = to.value.minusDays(span)
+        }
+        refreshPhoneData()
+    }
+
+    fun refreshPhoneData() {
+        viewModelScope.launch {
+            runCatching {
+                profilesRepository.ensureCatalogItems()
+                phoneActivitySyncRepository.syncRange(from.value, to.value)
             }
-            else -> anchor.value = shiftAnchor(anchor.value, period.value, direction)
         }
     }
 
-    fun nudgeCustomFrom(direction: Int) {
-        val next = customFrom.value.plusDays(direction.toLong())
-        customFrom.value = if (next.isAfter(customTo.value)) customTo.value else next
-        period.value = StatsPeriod.CUSTOM
-    }
-
-    fun nudgeCustomTo(direction: Int) {
-        val next = customTo.value.plusDays(direction.toLong())
-        customTo.value = if (next.isBefore(customFrom.value)) customFrom.value else next
-        period.value = StatsPeriod.CUSTOM
-    }
-
-    private fun daysInCustom(): Long {
-        val span = java.time.temporal.ChronoUnit.DAYS.between(customFrom.value, customTo.value) + 1
-        return span.coerceAtLeast(1)
-    }
-
     private data class RangeSpec(
-        val period: StatsPeriod,
+        val frequency: StatsPeriod,
         val from: LocalDate,
         val to: LocalDate,
-        val customFrom: LocalDate,
-        val customTo: LocalDate,
     )
 }

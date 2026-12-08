@@ -1,6 +1,7 @@
 package com.health.lifeplus.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -44,7 +45,7 @@ private data class Particle(
 
 /**
  * Goal progress bar driven by [fillProgress] 0→1 (usually from [rememberProgressDrive]).
- * Exact completion: one-shot shine + particle burst.
+ * [fraction] changes (e.g. +/-) animate smoothly. Exact completion: shine + burst.
  * Over: gentle pulse. Not over: looping light-flow.
  */
 @Composable
@@ -59,7 +60,23 @@ fun AnimatedProgressBar(
     val colors = LocalLifePlusColors.current
     val motion = rememberMotionEnabled()
     val targetFill = fraction.coerceIn(0f, 1f)
-    val fill = (targetFill * fillProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+    val fractionAnim = remember(replayKey) { Animatable(targetFill) }
+    LaunchedEffect(targetFill, replayKey, motion) {
+        if (!motion) {
+            fractionAnim.snapTo(targetFill)
+            return@LaunchedEffect
+        }
+        // Intro fill already scales 0→1; keep fraction in sync without fighting it.
+        if (fillProgress < 0.995f) {
+            fractionAnim.snapTo(targetFill)
+            return@LaunchedEffect
+        }
+        fractionAnim.animateTo(
+            targetValue = targetFill,
+            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        )
+    }
+    val fill = (fractionAnim.value * fillProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
     val finished = fillProgress >= 0.995f && targetFill > 0.001f
     var celebrateDone by rememberSaveable(replayKey) { mutableStateOf(false) }
     val shineAnim = remember(replayKey) { Animatable(0f) }
