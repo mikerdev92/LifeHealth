@@ -115,6 +115,8 @@ class ProfilesRepository @Inject constructor(
             )
             newId
         }
+        // New profiles start with their own default settings (not a copy of the previous profile).
+        preferences.ensureDefaultSettingsForProfile(profileId)
         preferences.setActiveProfileId(profileId)
         prunePlaceholderProfiles(keepId = profileId)
         return profileId
@@ -131,7 +133,10 @@ class ProfilesRepository @Inject constructor(
         val hasReal = all.any { !it.isPlaceholder() || it.id == keepId }
         if (!hasReal) return
         val active = preferences.preferences.first().activeProfileId
-        placeholders.forEach { database.profiles().delete(it.id) }
+        placeholders.forEach {
+            database.profiles().delete(it.id)
+            preferences.clearSettingsForProfile(it.id)
+        }
         if (active != null && placeholders.any { it.id == active }) {
             val next = keepId
                 ?: database.profiles().observeAll().first().firstOrNull { !it.isPlaceholder() }?.id
@@ -161,12 +166,14 @@ class ProfilesRepository @Inject constructor(
 
     suspend fun deleteProfile(profileId: Long) {
         database.profiles().delete(profileId)
+        preferences.clearSettingsForProfile(profileId)
         val remaining = database.profiles().first()
         val nextId = if (remaining != null) {
             remaining.id
         } else {
             database.withTransaction { seedDefaultProfileLocked() }
         }
+        preferences.ensureDefaultSettingsForProfile(nextId)
         preferences.setActiveProfileId(nextId)
     }
 

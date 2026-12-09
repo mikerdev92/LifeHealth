@@ -30,8 +30,11 @@ object WidgetTicker {
                 }.getOrDefault(false)
                 if (placed) {
                     WidgetAnimStore.bump()
+                    // Force a full Glance rebuild so background bitmaps repaint with the clock.
                     runCatching { refreshLifePlusWidgetsNow(appContext) }
                     WidgetClock.schedule(appContext)
+                } else {
+                    WidgetClock.cancel(appContext)
                 }
                 delay(1_000L)
             }

@@ -37,8 +37,8 @@ class HabitsViewModel @Inject constructor(
         .flatMapLatest { id ->
             combine(
                 repository.observeCatalog(id),
-                preferences.observeCustomHabitGroups(),
-                preferences.observeHabitCategoryOrder(),
+                preferences.observeCustomHabitGroups(id),
+                preferences.observeHabitCategoryOrder(id),
             ) { habits, customGroups, categoryOrder ->
                 HabitsUiState(
                     loading = false,

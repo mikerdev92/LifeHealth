@@ -118,7 +118,7 @@ class TodayViewModel @Inject constructor(
             sessionsRepository.observeActive(profileId),
             sessionsRepository.observeNeedsConfirmation(profileId),
             chrome,
-            preferences.observeHabitCategoryOrder(),
+            preferences.observeHabitCategoryOrder(profileId),
         ) { snapshot, sessions, pending, overlay, categoryOrder ->
             val activeIds = sessions.map { it.itemId }.toSet()
             toUi(snapshot, overlay, activeIds, pending, categoryOrder)

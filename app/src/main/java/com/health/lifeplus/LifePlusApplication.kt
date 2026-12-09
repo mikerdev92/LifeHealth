@@ -1,16 +1,24 @@
 package com.health.lifeplus
 
 import android.app.Application
+import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.widget.WidgetClock
 import com.health.lifeplus.widget.WidgetLiveRefresh
 import com.health.lifeplus.widget.WidgetTicker
 import com.health.lifeplus.work.WorkScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class LifePlusApplication : Application() {
     @Inject lateinit var widgetLiveRefresh: WidgetLiveRefresh
+    @Inject lateinit var preferencesRepository: PreferencesRepository
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -18,5 +26,8 @@ class LifePlusApplication : Application() {
         widgetLiveRefresh.start()
         WidgetClock.schedule(this)
         WidgetTicker.start(this)
+        appScope.launch {
+            preferencesRepository.migrateLegacyGlobalSettingsIfNeeded()
+        }
     }
 }

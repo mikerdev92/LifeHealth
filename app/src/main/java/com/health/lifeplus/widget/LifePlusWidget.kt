@@ -12,6 +12,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -45,7 +46,6 @@ import com.health.lifeplus.R
 import com.health.lifeplus.data.preferences.AppEnvironment
 import com.health.lifeplus.domain.HabitIcons
 import com.health.lifeplus.ui.components.brandIconRes
-import com.health.lifeplus.ui.theme.environmentBackgroundRes
 import dagger.hilt.android.EntryPointAccessors
 import kotlin.math.PI
 import kotlin.math.sin
@@ -78,6 +78,9 @@ class LifePlusWidget : GlanceAppWidget() {
 
     @Composable
     private fun WidgetContent(state: WidgetRenderState) {
+        val context = LocalContext.current
+        val glanceSize = LocalSize.current
+        val density = context.resources.displayMetrics.density
         val colors = widgetPaletteColors(state.environment, state.style)
         val alpha = state.opacityPercent.coerceIn(40, 100) / 100f
         val bg = colors.background.copy(alpha = colors.background.alpha * alpha)
@@ -89,13 +92,21 @@ class LifePlusWidget : GlanceAppWidget() {
             WidgetLayoutSize.MEDIUM -> 5
             WidgetLayoutSize.LARGE -> 8
         }
+        // Fresh bitmap every tick — drawable ImageProviders are often cached by launchers.
+        val backgroundBitmap = WidgetBackgroundBitmap.render(
+            context = context,
+            environment = state.environment,
+            tickEpochMs = state.tickEpochMs,
+            targetWidthPx = (glanceSize.width.value * density).toInt().coerceAtLeast(1),
+            targetHeightPx = (glanceSize.height.value * density).toInt().coerceAtLeast(1),
+        )
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .cornerRadius(22.dp),
         ) {
             Image(
-                provider = ImageProvider(environmentBackgroundRes(state.environment)),
+                provider = ImageProvider(backgroundBitmap),
                 contentDescription = null,
                 modifier = GlanceModifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,

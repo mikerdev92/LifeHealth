@@ -2,6 +2,7 @@ package com.health.lifeplus.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -10,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.health.lifeplus.domain.TrackingCategoryOrder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,17 +26,22 @@ class PreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private object Keys {
+        // Device-wide
         val OnboardingComplete = booleanPreferencesKey("onboarding_complete")
         val ActiveProfileId = longPreferencesKey("active_profile_id")
-        val Palette = stringPreferencesKey("palette")
-        val ThemeMode = stringPreferencesKey("theme_mode")
-        val MetricUnits = booleanPreferencesKey("metric_units")
         val PinHash = stringPreferencesKey("pin_hash")
         val PatternHash = stringPreferencesKey("pattern_hash")
         val LockCredentialKind = stringPreferencesKey("lock_credential_kind")
-        val WidgetUnlockDurationMin = intPreferencesKey("widget_unlock_duration_min")
         val FlagSecure = booleanPreferencesKey("flag_secure")
         val WidgetUnlockUntil = longPreferencesKey("widget_unlock_until")
+        val LastUnlocked = longPreferencesKey("last_unlocked_epoch")
+        val LegacySeeded = booleanPreferencesKey("profile_settings_legacy_seeded")
+
+        // Legacy global keys (read only for one-time seed into the first profile)
+        val Palette = stringPreferencesKey("palette")
+        val ThemeMode = stringPreferencesKey("theme_mode")
+        val MetricUnits = booleanPreferencesKey("metric_units")
+        val WidgetUnlockDurationMin = intPreferencesKey("widget_unlock_duration_min")
         val AutoLockTimeout = intPreferencesKey("auto_lock_timeout_min")
         val QuietHoursEnabled = booleanPreferencesKey("quiet_hours_enabled")
         val QuietHoursStart = intPreferencesKey("quiet_hours_start_min")
@@ -44,7 +51,6 @@ class PreferencesRepository @Inject constructor(
         val StepSyncEnabled = booleanPreferencesKey("step_sync_enabled")
         val UsageStatsSyncEnabled = booleanPreferencesKey("usage_stats_sync_enabled")
         val CelebratedGoals = stringSetPreferencesKey("celebrated_goals")
-        val LastUnlocked = longPreferencesKey("last_unlocked_epoch")
         val CustomHabitGroups = stringSetPreferencesKey("custom_habit_groups")
         val HabitCategoryOrder = stringPreferencesKey("habit_category_order")
         val Environment = stringPreferencesKey("app_environment")
@@ -53,77 +59,35 @@ class PreferencesRepository @Inject constructor(
         val NotificationsEnabled = booleanPreferencesKey("notifications_enabled")
     }
 
-    fun observeCustomHabitGroups(): Flow<Set<String>> =
-        context.dataStore.data.map { it[Keys.CustomHabitGroups].orEmpty() }
+    private fun profileSettingsKey(profileId: Long) =
+        stringPreferencesKey("profile_settings_$profileId")
 
-    fun observeHabitCategoryOrder(): Flow<List<String>> =
-        context.dataStore.data.map { prefs ->
-            parseCategoryOrder(prefs[Keys.HabitCategoryOrder])
-        }
-
-    suspend fun setHabitCategoryOrder(order: List<String>) {
-        val cleaned = order.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
-        context.dataStore.edit { prefs ->
-            prefs[Keys.HabitCategoryOrder] = cleaned.joinToString(",")
+    private fun readProfileSettings(prefs: Preferences, profileId: Long): ProfileSettings {
+        val raw = prefs[profileSettingsKey(profileId)]
+        return if (!raw.isNullOrBlank()) {
+            ProfileSettings.fromJson(raw)
+        } else {
+            ProfileSettings()
         }
     }
 
-    suspend fun addCustomHabitGroup(name: String) {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
-        val key = trimmed.lowercase()
-        context.dataStore.edit { prefs ->
-            prefs[Keys.CustomHabitGroups] = prefs[Keys.CustomHabitGroups].orEmpty() + trimmed
-            val order = parseCategoryOrder(prefs[Keys.HabitCategoryOrder]).toMutableList()
-            if (key !in order) order += key
-            prefs[Keys.HabitCategoryOrder] = order.joinToString(",")
-        }
-    }
-
-    suspend fun removeCustomHabitGroup(name: String) {
-        val key = name.trim().lowercase()
-        if (key.isEmpty()) return
-        context.dataStore.edit { prefs ->
-            val next = prefs[Keys.CustomHabitGroups].orEmpty()
-                .filterNot { it.trim().lowercase() == key }
-                .toSet()
-            prefs[Keys.CustomHabitGroups] = next
-            val order = parseCategoryOrder(prefs[Keys.HabitCategoryOrder]).filterNot { it == key }
-            prefs[Keys.HabitCategoryOrder] = order.joinToString(",")
-        }
-    }
-
-    private fun parseCategoryOrder(raw: String?): List<String> {
-        val stored = raw
-            ?.split(',')
-            ?.map { it.trim().lowercase() }
-            ?.filter { it.isNotEmpty() }
-            .orEmpty()
-        return stored.ifEmpty { com.health.lifeplus.domain.TrackingCategoryOrder }
-    }
-
-    val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
-        UserPreferences(
-            onboardingComplete = prefs[Keys.OnboardingComplete] ?: false,
-            activeProfileId = prefs[Keys.ActiveProfileId],
-            palette = LifePalette.fromStored(prefs[Keys.Palette]),
-            themeMode = ThemeMode.fromStored(prefs[Keys.ThemeMode]),
-            environment = prefs[Keys.Environment]?.let { AppEnvironment.fromStored(it) }
-                ?: if (ThemeMode.fromStored(prefs[Keys.ThemeMode]) == ThemeMode.DARK) {
-                    AppEnvironment.DARK
-                } else {
-                    AppEnvironment.LIGHT
-                },
+    private fun legacyAsProfileSettings(prefs: Preferences): ProfileSettings {
+        val themeMode = ThemeMode.fromStored(prefs[Keys.ThemeMode])
+        val environment = prefs[Keys.Environment]?.let { AppEnvironment.fromStored(it) }
+            ?: if (themeMode == ThemeMode.DARK) AppEnvironment.DARK else AppEnvironment.LIGHT
+        return ProfileSettings(
+            environment = environment,
+            palette = if (prefs[Keys.Palette] != null) {
+                LifePalette.fromStored(prefs[Keys.Palette])
+            } else {
+                environment.palette
+            },
+            themeMode = if (prefs[Keys.ThemeMode] != null) themeMode else environment.themeMode,
             callAccessEnabled = prefs[Keys.CallAccessEnabled] ?: true,
             messageAccessEnabled = prefs[Keys.MessageAccessEnabled] ?: true,
             notificationsEnabled = prefs[Keys.NotificationsEnabled] ?: true,
             metricUnits = prefs[Keys.MetricUnits] ?: true,
-            pinHash = prefs[Keys.PinHash],
-            patternHash = prefs[Keys.PatternHash],
-            lockCredentialKind = LockCredentialKind.fromStored(prefs[Keys.LockCredentialKind]),
             widgetUnlockDurationMinutes = prefs[Keys.WidgetUnlockDurationMin] ?: 2,
-            flagSecure = prefs[Keys.FlagSecure] ?: false,
-            widgetUnlockUntilEpochMillis = prefs[Keys.WidgetUnlockUntil] ?: 0L,
             autoLockTimeoutMinutes = prefs[Keys.AutoLockTimeout] ?: 0,
             quietHoursEnabled = prefs[Keys.QuietHoursEnabled] ?: false,
             quietHoursStartMinute = prefs[Keys.QuietHoursStart] ?: 22 * 60,
@@ -132,8 +96,153 @@ class PreferencesRepository @Inject constructor(
             reminderSnoozeMinutes = prefs[Keys.ReminderSnoozeMin] ?: 10,
             stepSyncEnabled = prefs[Keys.StepSyncEnabled] ?: false,
             usageStatsSyncEnabled = prefs[Keys.UsageStatsSyncEnabled] ?: false,
+            customHabitGroups = prefs[Keys.CustomHabitGroups].orEmpty(),
+            habitCategoryOrder = prefs[Keys.HabitCategoryOrder],
+            celebratedGoals = prefs[Keys.CelebratedGoals].orEmpty(),
+        )
+    }
+
+    private fun parseCategoryOrder(raw: String?): List<String> {
+        val stored = raw
+            ?.split(',')
+            ?.map { it.trim().lowercase() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        return stored.ifEmpty { TrackingCategoryOrder }
+    }
+
+    private fun mergeUserPreferences(prefs: Preferences): UserPreferences {
+        val activeId = prefs[Keys.ActiveProfileId]
+        val profile = if (activeId != null && activeId > 0L) {
+            readProfileSettings(prefs, activeId)
+        } else {
+            ProfileSettings()
+        }
+        return UserPreferences(
+            onboardingComplete = prefs[Keys.OnboardingComplete] ?: false,
+            activeProfileId = activeId,
+            palette = profile.palette,
+            themeMode = profile.themeMode,
+            environment = profile.environment,
+            callAccessEnabled = profile.callAccessEnabled,
+            messageAccessEnabled = profile.messageAccessEnabled,
+            notificationsEnabled = profile.notificationsEnabled,
+            metricUnits = profile.metricUnits,
+            pinHash = prefs[Keys.PinHash],
+            patternHash = prefs[Keys.PatternHash],
+            lockCredentialKind = LockCredentialKind.fromStored(prefs[Keys.LockCredentialKind]),
+            widgetUnlockDurationMinutes = profile.widgetUnlockDurationMinutes,
+            flagSecure = prefs[Keys.FlagSecure] ?: false,
+            widgetUnlockUntilEpochMillis = prefs[Keys.WidgetUnlockUntil] ?: 0L,
+            autoLockTimeoutMinutes = profile.autoLockTimeoutMinutes,
+            quietHoursEnabled = profile.quietHoursEnabled,
+            quietHoursStartMinute = profile.quietHoursStartMinute,
+            quietHoursEndMinute = profile.quietHoursEndMinute,
+            skipReminderWhenGoalMet = profile.skipReminderWhenGoalMet,
+            reminderSnoozeMinutes = profile.reminderSnoozeMinutes,
+            stepSyncEnabled = profile.stepSyncEnabled,
+            usageStatsSyncEnabled = profile.usageStatsSyncEnabled,
             lastUnlockedEpochMillis = prefs[Keys.LastUnlocked] ?: 0L,
         )
+    }
+
+    val preferences: Flow<UserPreferences> = context.dataStore.data.map { mergeUserPreferences(it) }
+
+    fun observeCustomHabitGroups(profileId: Long): Flow<Set<String>> =
+        context.dataStore.data.map { readProfileSettings(it, profileId).customHabitGroups }
+
+    fun observeHabitCategoryOrder(profileId: Long): Flow<List<String>> =
+        context.dataStore.data.map { prefs ->
+            parseCategoryOrder(readProfileSettings(prefs, profileId).habitCategoryOrder)
+        }
+
+    fun observeCustomHabitGroups(): Flow<Set<String>> =
+        context.dataStore.data.map { prefs ->
+            val id = prefs[Keys.ActiveProfileId] ?: return@map emptySet()
+            readProfileSettings(prefs, id).customHabitGroups
+        }
+
+    fun observeHabitCategoryOrder(): Flow<List<String>> =
+        context.dataStore.data.map { prefs ->
+            val id = prefs[Keys.ActiveProfileId] ?: return@map TrackingCategoryOrder
+            parseCategoryOrder(readProfileSettings(prefs, id).habitCategoryOrder)
+        }
+
+    private fun seedIfMissing(prefs: MutablePreferences, profileId: Long, defaults: ProfileSettings) {
+        val key = profileSettingsKey(profileId)
+        if (prefs[key].isNullOrBlank()) {
+            prefs[key] = defaults.toJson().toString()
+        }
+    }
+
+    private suspend fun editActiveProfile(transform: (ProfileSettings) -> ProfileSettings) {
+        context.dataStore.edit { prefs ->
+            val id = prefs[Keys.ActiveProfileId] ?: return@edit
+            if (id <= 0L) return@edit
+            seedIfMissing(prefs, id, ProfileSettings())
+            val current = readProfileSettings(prefs, id)
+            prefs[profileSettingsKey(id)] = transform(current).toJson().toString()
+        }
+    }
+
+    /** Independent defaults for a new profile — does not copy the active profile. */
+    suspend fun ensureDefaultSettingsForProfile(profileId: Long) {
+        if (profileId <= 0L) return
+        context.dataStore.edit { prefs ->
+            seedIfMissing(prefs, profileId, ProfileSettings())
+        }
+    }
+
+    /**
+     * One-time: copy old global prefs into the current active profile so existing users
+     * keep their appearance/settings after the per-profile split.
+     */
+    suspend fun migrateLegacyGlobalSettingsIfNeeded() {
+        context.dataStore.edit { prefs ->
+            if (prefs[Keys.LegacySeeded] == true) return@edit
+            val id = prefs[Keys.ActiveProfileId] ?: return@edit
+            if (id <= 0L) return@edit
+            val key = profileSettingsKey(id)
+            if (prefs[key].isNullOrBlank()) {
+                prefs[key] = legacyAsProfileSettings(prefs).toJson().toString()
+            }
+            prefs[Keys.LegacySeeded] = true
+        }
+    }
+
+    suspend fun setHabitCategoryOrder(order: List<String>) {
+        val cleaned = order.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+        editActiveProfile { it.copy(habitCategoryOrder = cleaned.joinToString(",")) }
+    }
+
+    suspend fun addCustomHabitGroup(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val key = trimmed.lowercase()
+        editActiveProfile { current ->
+            val groups = current.customHabitGroups + trimmed
+            val order = parseCategoryOrder(current.habitCategoryOrder).toMutableList()
+            if (key !in order) order += key
+            current.copy(
+                customHabitGroups = groups,
+                habitCategoryOrder = order.joinToString(","),
+            )
+        }
+    }
+
+    suspend fun removeCustomHabitGroup(name: String) {
+        val key = name.trim().lowercase()
+        if (key.isEmpty()) return
+        editActiveProfile { current ->
+            current.copy(
+                customHabitGroups = current.customHabitGroups
+                    .filterNot { it.trim().lowercase() == key }
+                    .toSet(),
+                habitCategoryOrder = parseCategoryOrder(current.habitCategoryOrder)
+                    .filterNot { it == key }
+                    .joinToString(","),
+            )
+        }
     }
 
     suspend fun setOnboardingComplete(complete: Boolean) {
@@ -141,39 +250,44 @@ class PreferencesRepository @Inject constructor(
     }
 
     suspend fun setActiveProfileId(id: Long) {
-        context.dataStore.edit { it[Keys.ActiveProfileId] = id }
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ActiveProfileId] = id
+            seedIfMissing(prefs, id, ProfileSettings())
+        }
     }
 
     suspend fun setPalette(palette: LifePalette) {
-        context.dataStore.edit { it[Keys.Palette] = palette.name }
+        editActiveProfile { it.copy(palette = palette) }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
-        context.dataStore.edit { it[Keys.ThemeMode] = mode.name }
+        editActiveProfile { it.copy(themeMode = mode) }
     }
 
     suspend fun setEnvironment(environment: AppEnvironment) {
-        context.dataStore.edit {
-            it[Keys.Environment] = environment.name
-            it[Keys.Palette] = environment.palette.name
-            it[Keys.ThemeMode] = environment.themeMode.name
+        editActiveProfile {
+            it.copy(
+                environment = environment,
+                palette = environment.palette,
+                themeMode = environment.themeMode,
+            )
         }
     }
 
     suspend fun setCallAccessEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.CallAccessEnabled] = enabled }
+        editActiveProfile { it.copy(callAccessEnabled = enabled) }
     }
 
     suspend fun setMessageAccessEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.MessageAccessEnabled] = enabled }
+        editActiveProfile { it.copy(messageAccessEnabled = enabled) }
     }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.NotificationsEnabled] = enabled }
+        editActiveProfile { it.copy(notificationsEnabled = enabled) }
     }
 
     suspend fun setMetricUnits(metric: Boolean) {
-        context.dataStore.edit { it[Keys.MetricUnits] = metric }
+        editActiveProfile { it.copy(metricUnits = metric) }
     }
 
     suspend fun setPinHash(hash: String?) {
@@ -193,7 +307,7 @@ class PreferencesRepository @Inject constructor(
     }
 
     suspend fun setWidgetUnlockDurationMinutes(minutes: Int) {
-        context.dataStore.edit { it[Keys.WidgetUnlockDurationMin] = minutes.coerceIn(1, 60) }
+        editActiveProfile { it.copy(widgetUnlockDurationMinutes = minutes.coerceIn(1, 60)) }
     }
 
     suspend fun setFlagSecure(enabled: Boolean) {
@@ -216,36 +330,39 @@ class PreferencesRepository @Inject constructor(
     }
 
     suspend fun setAutoLockTimeoutMinutes(minutes: Int) {
-        context.dataStore.edit { it[Keys.AutoLockTimeout] = minutes.coerceAtLeast(0) }
+        editActiveProfile { it.copy(autoLockTimeoutMinutes = minutes.coerceAtLeast(0)) }
     }
 
     suspend fun setQuietHours(enabled: Boolean, startMinute: Int, endMinute: Int) {
-        context.dataStore.edit {
-            it[Keys.QuietHoursEnabled] = enabled
-            it[Keys.QuietHoursStart] = startMinute
-            it[Keys.QuietHoursEnd] = endMinute
+        editActiveProfile {
+            it.copy(
+                quietHoursEnabled = enabled,
+                quietHoursStartMinute = startMinute,
+                quietHoursEndMinute = endMinute,
+            )
         }
     }
 
     suspend fun setSkipReminderWhenGoalMet(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.SkipReminderGoalMet] = enabled }
+        editActiveProfile { it.copy(skipReminderWhenGoalMet = enabled) }
     }
 
     suspend fun setReminderSnoozeMinutes(minutes: Int) {
-        context.dataStore.edit { it[Keys.ReminderSnoozeMin] = minutes.coerceAtLeast(1) }
+        editActiveProfile { it.copy(reminderSnoozeMinutes = minutes.coerceAtLeast(1)) }
     }
 
     suspend fun setStepSyncEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.StepSyncEnabled] = enabled }
+        editActiveProfile { it.copy(stepSyncEnabled = enabled) }
     }
 
     suspend fun setUsageStatsSyncEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.UsageStatsSyncEnabled] = enabled }
+        editActiveProfile { it.copy(usageStatsSyncEnabled = enabled) }
     }
 
-    /** Item ids already celebrated for [dayKey] (yyyy-MM-dd). */
     suspend fun celebratedGoalIdsFor(dayKey: String): Set<Long> {
-        val entries = context.dataStore.data.first()[Keys.CelebratedGoals].orEmpty()
+        val prefs = context.dataStore.data.first()
+        val id = prefs[Keys.ActiveProfileId] ?: return emptySet()
+        val entries = readProfileSettings(prefs, id).celebratedGoals
         return entries.mapNotNull { entry ->
             val parts = entry.split(':', limit = 2)
             if (parts.size == 2 && parts[0] == dayKey) parts[1].toLongOrNull() else null
@@ -254,10 +371,15 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun markGoalsCelebrated(dayKey: String, ids: List<Long>) {
         if (ids.isEmpty()) return
-        context.dataStore.edit { prefs ->
-            val next = prefs[Keys.CelebratedGoals].orEmpty().toMutableSet()
-            ids.forEach { id -> next += "$dayKey:$id" }
-            prefs[Keys.CelebratedGoals] = next
+        editActiveProfile { current ->
+            val next = current.celebratedGoals.toMutableSet()
+            ids.forEach { itemId -> next += "$dayKey:$itemId" }
+            current.copy(celebratedGoals = next)
         }
+    }
+
+    suspend fun clearSettingsForProfile(profileId: Long) {
+        if (profileId <= 0L) return
+        context.dataStore.edit { it.remove(profileSettingsKey(profileId)) }
     }
 }

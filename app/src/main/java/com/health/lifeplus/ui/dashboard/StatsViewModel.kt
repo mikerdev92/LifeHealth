@@ -77,7 +77,7 @@ class StatsViewModel @Inject constructor(
         rangeFlow,
         chartType,
         bundleFlow,
-        preferences.observeHabitCategoryOrder(),
+        profilesRepository.activeProfileId.flatMapLatest { preferences.observeHabitCategoryOrder(it) },
     ) { range, chart, bundle, categoryOrder ->
         StatsUiState(
             loading = false,
