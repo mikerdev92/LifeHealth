@@ -60,7 +60,11 @@
         </receiver>
         <receiver
             android:name=".widget.WidgetActionReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.health.lifeplus.widget.STEP" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".widget.LifePlusWidgetReceiver"
             android:exported="true"

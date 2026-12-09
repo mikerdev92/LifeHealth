@@ -2,16 +2,23 @@ package com.health.lifeplus.ui.lock
 
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,9 +28,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.isDarkUi
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.health.lifeplus.R
@@ -133,36 +145,28 @@ fun LockScreen(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 } else if (pinEnabled) {
-                    LifeText("•".repeat(digits.length.coerceAtMost(6)), LifePlusType.display)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 16.dp),
-                    ) {
-                        (1..9).forEach { n ->
-                            PinKey(n.toString()) {
-                                if (digits.length < 6) digits += n
-                                if (digits.length == 6 && onPinEntered(digits)) {
-                                    onUnlocked()
-                                } else if (digits.length == 6) {
-                                    error = true
-                                    digits = ""
-                                }
+                    PinDots(filled = digits.length)
+                    PinPad(
+                        onDigit = { digit ->
+                            if (digits.length < 6) {
+                                digits += digit
+                                error = false
                             }
-                        }
-                        PinKey(stringResource(R.string.lock_clear)) {
+                        },
+                        onClear = {
                             digits = ""
                             error = false
-                        }
-                        PinKey("0") {
-                            if (digits.length < 6) digits += "0"
+                        },
+                        onConfirm = {
                             if (digits.length == 6 && onPinEntered(digits)) {
                                 onUnlocked()
-                            } else if (digits.length == 6) {
+                            } else {
                                 error = true
                                 digits = ""
                             }
-                        }
-                    }
+                        },
+                        confirmReady = digits.length == 6,
+                    )
                 }
                 if (biometricAvailable && activity != null && (pinEnabled || patternEnabled)) {
                     LifeText(
@@ -212,15 +216,130 @@ private fun CompactLockModeChip(label: String, selected: Boolean, onClick: () ->
 }
 
 @Composable
-private fun PinKey(label: String, onClick: () -> Unit) {
+private fun PinDots(filled: Int) {
+    val colors = LocalLifePlusColors.current
+    Row(
+        Modifier.padding(top = 4.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        repeat(6) { index ->
+            val on = index < filled
+            Box(
+                Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(if (on) colors.sun else Color.Transparent)
+                    .border(1.5.dp, colors.sun, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PinPad(
+    onDigit: (String) -> Unit,
+    onClear: () -> Unit,
+    onConfirm: () -> Unit,
+    confirmReady: Boolean,
+) {
+    val rows = listOf(
+        listOf("1", "2", "3"),
+        listOf("4", "5", "6"),
+        listOf("7", "8", "9"),
+    )
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        rows.forEach { row ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { digit ->
+                    PinKey(
+                        label = digit,
+                        kind = PinKeyKind.Number,
+                        onClick = { onDigit(digit) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PinKey(
+                label = stringResource(R.string.lock_clear),
+                kind = PinKeyKind.Clear,
+                onClick = onClear,
+                modifier = Modifier.weight(1f),
+            )
+            PinKey(
+                label = "0",
+                kind = PinKeyKind.Number,
+                onClick = { onDigit("0") },
+                modifier = Modifier.weight(1f),
+            )
+            PinKey(
+                label = stringResource(R.string.confirm),
+                kind = PinKeyKind.Confirm,
+                emphasized = confirmReady,
+                onClick = onConfirm,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+private enum class PinKeyKind { Number, Clear, Confirm }
+
+@Composable
+private fun PinKey(
+    label: String,
+    kind: PinKeyKind,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+) {
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
+    val shape = RoundedCornerShape(16.dp)
+    val surface = when {
+        kind == PinKeyKind.Confirm && emphasized -> Modifier.background(
+            Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030))),
+        )
+        kind == PinKeyKind.Confirm -> Modifier.background(if (dark) Color(0xFF3A2E22) else Color(0xFFFFE0B2))
+        kind == PinKeyKind.Clear -> Modifier.background(if (dark) Color(0xFF2A2440) else Color.White)
+        dark -> Modifier.background(Color(0xFF2A2440))
+        else -> Modifier.background(Color.White)
+    }
+    val border = when (kind) {
+        PinKeyKind.Confirm -> colors.sun
+        PinKeyKind.Clear -> colors.sun.copy(alpha = 0.85f)
+        PinKeyKind.Number -> colors.sun.copy(alpha = 0.7f)
+    }
+    val textColor = when {
+        kind == PinKeyKind.Confirm && emphasized -> colors.onSun
+        kind == PinKeyKind.Confirm -> colors.ink
+        dark -> colors.ink
+        else -> Color(0xFF3D3428)
+    }
     Box(
-        Modifier
-            .padding(4.dp)
-            .glassSurface(16.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier
+            .height(52.dp)
+            .clip(shape)
+            .then(surface)
+            .border(1.5.dp, border, shape)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        LifeText(label, LifePlusType.section)
+        LifeText(
+            label,
+            if (kind == PinKeyKind.Number) LifePlusType.section else LifePlusType.label,
+            color = textColor,
+            maxLines = 1,
+        )
     }
 }

@@ -18,6 +18,9 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles WHERE id = :id")
     suspend fun get(id: Long): ProfileEntity?
 
+    @Query("SELECT id FROM profiles")
+    suspend fun allIds(): List<Long>
+
     @Insert
     suspend fun insert(profile: ProfileEntity): Long
 
@@ -44,6 +47,11 @@ interface TrackingItemDao {
 
     @Query("SELECT * FROM tracking_items WHERE id = :id")
     suspend fun get(id: Long): TrackingItemEntity?
+
+    @Query(
+        "SELECT * FROM tracking_items WHERE profileId = :profileId ORDER BY sortOrder ASC, id ASC",
+    )
+    suspend fun allForProfile(profileId: Long): List<TrackingItemEntity>
 
     @Query(
         "SELECT * FROM tracking_items WHERE profileId = :profileId AND builtInKey = :key LIMIT 1",
@@ -110,6 +118,9 @@ interface RecordDao {
     @Query("DELETE FROM records WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM records WHERE profileId = :profileId")
+    suspend fun deleteForProfile(profileId: Long)
+
     @Query("UPDATE records SET value = :value WHERE id = :id")
     suspend fun updateValue(id: Long, value: Double)
 }
@@ -130,6 +141,9 @@ interface HabitNoteDao {
 
     @Query("DELETE FROM habit_notes WHERE profileId = :profileId AND localDate = :localDate")
     suspend fun deleteDay(profileId: Long, localDate: String)
+
+    @Query("DELETE FROM habit_notes WHERE profileId = :profileId")
+    suspend fun deleteForProfile(profileId: Long)
 
     @Query("SELECT * FROM habit_notes WHERE profileId = :profileId ORDER BY localDate ASC")
     suspend fun allForProfile(profileId: Long): List<HabitNoteEntity>
@@ -165,6 +179,9 @@ interface SessionDao {
 
     @Query("SELECT * FROM sessions WHERE profileId = :profileId AND itemId = :itemId ORDER BY startEpochMillis ASC")
     suspend fun allForItem(profileId: Long, itemId: Long): List<SessionEntity>
+
+    @Query("DELETE FROM sessions WHERE profileId = :profileId")
+    suspend fun deleteForProfile(profileId: Long)
 }
 
 @Dao
@@ -186,6 +203,9 @@ interface ReminderDao {
 
     @Query("DELETE FROM reminders WHERE id = :id AND profileId = :profileId")
     suspend fun delete(profileId: Long, id: Long)
+
+    @Query("DELETE FROM reminders WHERE profileId = :profileId")
+    suspend fun deleteForProfile(profileId: Long)
 
     @Query("SELECT * FROM reminders")
     suspend fun all(): List<ReminderEntity>

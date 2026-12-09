@@ -1,8 +1,11 @@
 package com.health.lifeplus.ui
 
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -18,32 +21,38 @@ import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.data.preferences.UserPreferences
 import com.health.lifeplus.security.PinManager
 import com.health.lifeplus.security.verifyPattern
+import com.health.lifeplus.widget.refreshLifePlusWidgets
+import com.health.lifeplus.work.WorkScheduler
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class AppViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val preferencesRepository: PreferencesRepository,
     private val profilesRepository: ProfilesRepository,
     private val pinManager: PinManager,
 ) : ViewModel() {
-    val prefs: StateFlow<UserPreferences> =
-        preferencesRepository.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences())
+    private val _prefs = MutableStateFlow(UserPreferences())
+    val prefs: StateFlow<UserPreferences> = _prefs.asStateFlow()
 
     private val _lockRequired = MutableStateFlow(false)
     val lockRequired: StateFlow<Boolean> = _lockRequired.asStateFlow()
+    private val _prefsReady = MutableStateFlow(false)
+    val prefsReady: StateFlow<Boolean> = _prefsReady.asStateFlow()
+    private var backgroundedAtMillis: Long = 0L
 
     init {
+        viewModelScope.launch { profilesRepository.pruneRetiredBuiltIns() }
         viewModelScope.launch {
-            profilesRepository.pruneRetiredBuiltIns()
-            preferencesRepository.preferences.collectLatest { user ->
+            preferencesRepository.preferences.collect { user ->
+                _prefs.value = user
+                _prefsReady.value = true
                 if (user.onboardingComplete) {
                     profilesRepository.ensureActiveProfile()
                 }
@@ -61,15 +70,25 @@ class AppViewModel @Inject constructor(
             val latest = preferencesRepository.preferences.first()
             preferencesRepository.touchUnlocked(now)
             val widgetMs = latest.widgetUnlockDurationMinutes.coerceAtLeast(1) * 60_000L
-            preferencesRepository.extendWidgetUnlock(widgetMs, now)
+            preferencesRepository.setWidgetUnlockUntil(now + widgetMs)
+            refreshLifePlusWidgets(appContext)
+            WorkScheduler.scheduleWidgetRelock(appContext, widgetMs)
             _lockRequired.value = false
         }
     }
 
     fun onAppBackground() {
+        backgroundedAtMillis = System.currentTimeMillis()
+    }
+
+    fun onAppForeground() {
         viewModelScope.launch {
             val latest = preferencesRepository.preferences.first()
-            if (latest.hasAppLock() && latest.shouldAutoLock()) {
+            if (!latest.hasAppLock() || latest.autoLockTimeoutMinutes <= 0) return@launch
+            val leftAt = backgroundedAtMillis
+            if (leftAt <= 0L) return@launch
+            val elapsed = System.currentTimeMillis() - leftAt
+            if (elapsed >= latest.autoLockTimeoutMinutes * 60_000L) {
                 _lockRequired.value = true
             }
         }
@@ -82,10 +101,17 @@ fun LifePlusApp(
 ) {
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val lockRequired by viewModel.lockRequired.collectAsStateWithLifecycle()
+    val prefsReady by viewModel.prefsReady.collectAsStateWithLifecycle()
     var splashDone by rememberSaveable { mutableStateOf(false) }
-    var shellUnlocked by rememberSaveable { mutableStateOf(!prefs.hasAppLock()) }
-    val needsLock = prefs.hasAppLock() && (lockRequired || !shellUnlocked)
-    if (!splashDone) {
+    var shellUnlocked by remember { mutableStateOf(false) }
+    var lockArmed by remember { mutableStateOf(prefs.hasAppLock()) }
+    LaunchedEffect(prefs.pinHash, prefs.patternHash) {
+        val locked = prefs.hasAppLock()
+        if (locked && !lockArmed) shellUnlocked = false
+        lockArmed = locked
+    }
+    val needsLock = prefsReady && prefs.hasAppLock() && (lockRequired || !shellUnlocked)
+    if (!splashDone || !prefsReady) {
         SplashScreen(onFinished = { splashDone = true })
         return
     }

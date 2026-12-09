@@ -4,37 +4,46 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.ProfilesRepository
+import com.health.lifeplus.data.preferences.LifePalette
+import com.health.lifeplus.widget.WIDGET_DESIGNER_TEMPLATE_ID
 import com.health.lifeplus.widget.WidgetConfig
 import com.health.lifeplus.widget.WidgetLayoutSize
 import com.health.lifeplus.widget.WidgetRepository
 import com.health.lifeplus.widget.WidgetSurfaceStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 
 data class DesignerItem(
     val id: Long,
     val title: String,
     val selected: Boolean,
+    val orderIndex: Int,
 )
 
 data class WidgetDesignerState(
     val layoutSize: WidgetLayoutSize = WidgetLayoutSize.MEDIUM,
     val style: WidgetSurfaceStyle = WidgetSurfaceStyle.GLASS,
-    val palette: String = "SUNSET",
+    val palette: LifePalette = LifePalette.SUNSET,
+    val opacityPercent: Int = 88,
+    val showProgress: Boolean = true,
+    val showDate: Boolean = true,
+    val showActions: Boolean = true,
+    val followActiveProfile: Boolean = true,
     val items: List<DesignerItem> = emptyList(),
     val saving: Boolean = false,
+    val savedMessage: String? = null,
 )
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WidgetDesignerViewModel @Inject constructor(
     private val widgetRepository: WidgetRepository,
@@ -43,42 +52,92 @@ class WidgetDesignerViewModel @Inject constructor(
 ) : ViewModel() {
     private val draft = MutableStateFlow(WidgetConfig())
     private val saving = MutableStateFlow(false)
+    private val savedMessage = MutableStateFlow<String?>(null)
 
     val state: StateFlow<WidgetDesignerState> = combine(
         profilesRepository.activeProfileId.flatMapLatest { profileId ->
-            dashboardRepository.observeCatalog(profileId).map { profileId to it }
+            dashboardRepository.observeCatalog(profileId)
         },
         draft,
         saving,
-    ) { (profileId, catalog), config, isSaving ->
-        val selected = config.itemIds.toSet()
+        savedMessage,
+    ) { catalog, config, isSaving, message ->
+        val selectedIds = config.itemIds
+        val selectedSet = selectedIds.toSet()
+        val byId = catalog.filter { it.enabled }.associateBy { it.id }
+        val orderedSelected = selectedIds.mapIndexedNotNull { index, id ->
+            byId[id]?.let { DesignerItem(it.id, it.title, selected = true, orderIndex = index) }
+        }
+        val rest = catalog.filter { it.enabled && it.id !in selectedSet }.map {
+            DesignerItem(it.id, it.title, selected = false, orderIndex = Int.MAX_VALUE)
+        }
         WidgetDesignerState(
             layoutSize = config.layoutSize,
             style = config.style,
-            palette = config.palette,
-            items = catalog.filter { it.enabled }.map {
-                DesignerItem(id = it.id, title = it.title, selected = it.id in selected)
-            },
+            palette = LifePalette.fromStored(config.palette),
+            opacityPercent = config.opacityPercent,
+            showProgress = config.showProgress,
+            showDate = config.showDate,
+            showActions = config.showActions,
+            followActiveProfile = config.profileMode != "fixed",
+            items = orderedSelected + rest,
             saving = isSaving,
+            savedMessage = message,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WidgetDesignerState())
 
     init {
         viewModelScope.launch {
-            draft.value = widgetRepository.loadConfig(com.health.lifeplus.widget.WIDGET_DESIGNER_TEMPLATE_ID)
+            draft.value = widgetRepository.loadConfig(WIDGET_DESIGNER_TEMPLATE_ID)
         }
     }
 
     fun setLayout(size: WidgetLayoutSize) {
         draft.update { it.copy(layoutSize = size) }
+        clearSaved()
     }
 
     fun setStyle(style: WidgetSurfaceStyle) {
         draft.update { it.copy(style = style) }
+        clearSaved()
     }
 
-    fun setPalette(palette: String) {
-        draft.update { it.copy(palette = palette) }
+    fun setPalette(palette: LifePalette) {
+        draft.update { it.copy(palette = palette.name) }
+        clearSaved()
+    }
+
+    fun setOpacity(percent: Int) {
+        draft.update { it.copy(opacityPercent = percent.coerceIn(40, 100)) }
+        clearSaved()
+    }
+
+    fun setShowProgress(enabled: Boolean) {
+        draft.update { it.copy(showProgress = enabled) }
+        clearSaved()
+    }
+
+    fun setShowDate(enabled: Boolean) {
+        draft.update { it.copy(showDate = enabled) }
+        clearSaved()
+    }
+
+    fun setShowActions(enabled: Boolean) {
+        draft.update { it.copy(showActions = enabled) }
+        clearSaved()
+    }
+
+    fun setFollowActiveProfile(follow: Boolean) {
+        viewModelScope.launch {
+            val profileId = if (follow) null else widgetRepository.activeProfileId()
+            draft.update {
+                it.copy(
+                    profileMode = if (follow) "active" else "fixed",
+                    profileId = profileId,
+                )
+            }
+            clearSaved()
+        }
     }
 
     fun toggleItem(id: Long) {
@@ -87,6 +146,7 @@ class WidgetDesignerViewModel @Inject constructor(
             if (!ids.remove(id)) ids.add(id)
             config.copy(itemIds = ids)
         }
+        clearSaved()
     }
 
     fun moveItemUp(id: Long) {
@@ -99,6 +159,20 @@ class WidgetDesignerViewModel @Inject constructor(
             }
             config.copy(itemIds = ids)
         }
+        clearSaved()
+    }
+
+    fun moveItemDown(id: Long) {
+        draft.update { config ->
+            val ids = config.itemIds.toMutableList()
+            val i = ids.indexOf(id)
+            if (i >= 0 && i < ids.lastIndex) {
+                ids.removeAt(i)
+                ids.add(i + 1, id)
+            }
+            config.copy(itemIds = ids)
+        }
+        clearSaved()
     }
 
     fun save() {
@@ -106,6 +180,11 @@ class WidgetDesignerViewModel @Inject constructor(
             saving.value = true
             widgetRepository.saveDesignerConfig(draft.value)
             saving.value = false
+            savedMessage.value = "saved"
         }
+    }
+
+    fun clearSaved() {
+        savedMessage.value = null
     }
 }

@@ -36,8 +36,10 @@ class MainActivity : ComponentActivity() {
             val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(UserPreferences())
             DisposableEffect(lifecycle) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_STOP) {
-                        appViewModel.onAppBackground()
+                    when (event) {
+                        Lifecycle.Event.ON_STOP -> appViewModel.onAppBackground()
+                        Lifecycle.Event.ON_START -> appViewModel.onAppForeground()
+                        else -> Unit
                     }
                 }
                 lifecycle.addObserver(observer)

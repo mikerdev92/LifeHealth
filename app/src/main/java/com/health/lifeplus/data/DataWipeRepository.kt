@@ -2,30 +2,34 @@ package com.health.lifeplus.data
 
 import androidx.room.withTransaction
 import com.health.lifeplus.data.local.LifePlusDatabase
-import com.health.lifeplus.data.preferences.PreferencesRepository
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.first
 
 @Singleton
 class DataWipeRepository @Inject constructor(
     private val database: LifePlusDatabase,
-    private val preferences: PreferencesRepository,
     private val profilesRepository: ProfilesRepository,
 ) {
-    suspend fun deleteActiveProfile() {
+    suspend fun clearActiveProfileData() {
         val profileId = profilesRepository.ensureActiveProfile()
-        database.profiles().delete(profileId)
-        profilesRepository.ensureActiveProfile()
+        clearProfileData(profileId)
     }
 
-    suspend fun deleteAllData() {
+    suspend fun clearAllProfilesData() {
+        val ids = database.profiles().allIds()
         database.withTransaction {
-            database.profiles().observeAll().first().forEach { database.profiles().delete(it.id) }
+            ids.forEach { clearProfileDataLocked(it) }
         }
-        preferences.setOnboardingComplete(false)
-        preferences.setPinHash(null)
-        preferences.setPatternHash(null)
-        preferences.setActiveProfileId(profilesRepository.ensureActiveProfile())
+    }
+
+    private suspend fun clearProfileData(profileId: Long) {
+        database.withTransaction { clearProfileDataLocked(profileId) }
+    }
+
+    private suspend fun clearProfileDataLocked(profileId: Long) {
+        database.records().deleteForProfile(profileId)
+        database.sessions().deleteForProfile(profileId)
+        database.notes().deleteForProfile(profileId)
+        database.reminders().deleteForProfile(profileId)
     }
 }

@@ -25,5 +25,10 @@ class RemindersRepository @Inject constructor(
 
     suspend fun get(id: Long): ReminderEntity? = database.reminders().get(id)
 
+    suspend fun all(): List<ReminderEntity> = database.reminders().all()
+
+    suspend fun allForProfile(profileId: Long): List<ReminderEntity> =
+        database.reminders().all().filter { it.profileId == profileId }
+
     suspend fun allEnabled(): List<ReminderEntity> = database.reminders().all().filter { it.enabled }
 }

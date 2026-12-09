@@ -24,13 +24,14 @@ class WidgetActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 val profileId = widgetRepository.activeProfileId()
-                if (!widgetRepository.applyStep(profileId, itemId, direction)) return@runCatching
+                widgetRepository.applyStep(profileId, itemId, direction)
             }
             pending.finish()
         }
     }
 
     companion object {
+        const val ACTION_STEP = "com.health.lifeplus.widget.STEP"
         const val EXTRA_ITEM_ID = "item_id"
         const val EXTRA_DIRECTION = "direction"
     }
