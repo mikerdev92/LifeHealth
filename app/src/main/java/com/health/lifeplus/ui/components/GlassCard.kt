@@ -27,13 +27,23 @@ fun Modifier.glassSurface(
 ): Modifier {
     val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(corner)
-    val glassFill = fill ?: Brush.verticalGradient(
-        0.00f to Color(0xF2FFFFFF),
-        0.38f to Color(0xD9FFFFFF),
-        0.78f to Color(0xC2FFF1E0),
-        1.00f to Color(0xB8FFE4C8),
-    )
-    val rim = colors.sun.copy(alpha = 0.42f)
+    val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
+    val glassFill = fill ?: if (dark) {
+        Brush.verticalGradient(
+            0.00f to colors.glass.copy(alpha = 0.94f),
+            0.42f to colors.skyTop.copy(alpha = 0.82f),
+            1.00f to colors.skyBottom.copy(alpha = 0.90f),
+        )
+    } else {
+        Brush.verticalGradient(
+            0.00f to Color(0xF2FFFFFF),
+            0.38f to Color(0xD9FFFFFF),
+            0.78f to Color(0xC2FFF1E0),
+            1.00f to Color(0xB8FFE4C8),
+        )
+    }
+    val highlight = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.55f)
+    val rim = colors.sun.copy(alpha = if (dark) 0.28f else 0.42f)
     val rimSoft = colors.sunGlow
     return this
         .clip(shape)
@@ -42,13 +52,12 @@ fun Modifier.glassSurface(
             drawContent()
             val radius = CornerRadius(corner.toPx(), corner.toPx())
             val inset = 1.2.dp.toPx()
-            // Soft luminous rim kept inside the clip so it never covers neighbors.
             drawRoundRect(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.55f),
+                        highlight,
                         rimSoft,
-                        rim.copy(alpha = 0.18f),
+                        rim.copy(alpha = if (dark) 0.10f else 0.18f),
                     ),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height),
@@ -56,27 +65,25 @@ fun Modifier.glassSurface(
                 cornerRadius = radius,
                 style = Stroke(width = 2.4.dp.toPx()),
             )
-            // Top glass highlight.
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    0.00f to Color.White.copy(alpha = 0.38f),
-                    0.42f to Color.White.copy(alpha = 0.08f),
+                    0.00f to Color.White.copy(alpha = if (dark) 0.10f else 0.38f),
+                    0.42f to Color.White.copy(alpha = if (dark) 0.03f else 0.08f),
                     1.00f to Color.Transparent,
                 ),
                 topLeft = Offset(inset, inset),
                 size = Size(size.width - inset * 2f, size.height * 0.46f),
                 cornerRadius = CornerRadius(corner.toPx() * 0.85f, corner.toPx() * 0.85f),
             )
-            // Inner crisp edge.
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.45f),
+                color = Color.White.copy(alpha = if (dark) 0.12f else 0.45f),
                 topLeft = Offset(inset, inset),
                 size = Size(size.width - inset * 2f, size.height - inset * 2f),
                 cornerRadius = CornerRadius(corner.toPx() - inset, corner.toPx() - inset),
                 style = Stroke(width = 1.dp.toPx()),
             )
         }
-        .border(width = 1.dp, color = colors.glassBorder.copy(alpha = 0.75f), shape = shape)
+        .border(width = 1.dp, color = colors.glassBorder.copy(alpha = if (dark) 0.55f else 0.75f), shape = shape)
 }
 
 @Composable

@@ -46,6 +46,10 @@ class PreferencesRepository @Inject constructor(
         val CelebratedGoals = stringSetPreferencesKey("celebrated_goals")
         val LastUnlocked = longPreferencesKey("last_unlocked_epoch")
         val CustomHabitGroups = stringSetPreferencesKey("custom_habit_groups")
+        val Environment = stringPreferencesKey("app_environment")
+        val CallAccessEnabled = booleanPreferencesKey("call_access_enabled")
+        val MessageAccessEnabled = booleanPreferencesKey("message_access_enabled")
+        val NotificationsEnabled = booleanPreferencesKey("notifications_enabled")
     }
 
     fun observeCustomHabitGroups(): Flow<Set<String>> =
@@ -76,6 +80,15 @@ class PreferencesRepository @Inject constructor(
             activeProfileId = prefs[Keys.ActiveProfileId],
             palette = LifePalette.fromStored(prefs[Keys.Palette]),
             themeMode = ThemeMode.fromStored(prefs[Keys.ThemeMode]),
+            environment = prefs[Keys.Environment]?.let { AppEnvironment.fromStored(it) }
+                ?: if (ThemeMode.fromStored(prefs[Keys.ThemeMode]) == ThemeMode.DARK) {
+                    AppEnvironment.DARK
+                } else {
+                    AppEnvironment.LIGHT
+                },
+            callAccessEnabled = prefs[Keys.CallAccessEnabled] ?: true,
+            messageAccessEnabled = prefs[Keys.MessageAccessEnabled] ?: true,
+            notificationsEnabled = prefs[Keys.NotificationsEnabled] ?: true,
             metricUnits = prefs[Keys.MetricUnits] ?: true,
             pinHash = prefs[Keys.PinHash],
             patternHash = prefs[Keys.PatternHash],
@@ -109,6 +122,26 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.ThemeMode] = mode.name }
+    }
+
+    suspend fun setEnvironment(environment: AppEnvironment) {
+        context.dataStore.edit {
+            it[Keys.Environment] = environment.name
+            it[Keys.Palette] = environment.palette.name
+            it[Keys.ThemeMode] = environment.themeMode.name
+        }
+    }
+
+    suspend fun setCallAccessEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CallAccessEnabled] = enabled }
+    }
+
+    suspend fun setMessageAccessEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.MessageAccessEnabled] = enabled }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.NotificationsEnabled] = enabled }
     }
 
     suspend fun setMetricUnits(metric: Boolean) {

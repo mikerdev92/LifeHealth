@@ -40,6 +40,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     scheduler.schedule(reminder)
                     return@launch
                 }
+                if (!prefs.notificationsEnabled) {
+                    scheduler.schedule(reminder)
+                    return@launch
+                }
                 if (ReminderDelivery.inQuietHours(prefs) && !intent.getBooleanExtra(EXTRA_SNOOZE, false)) {
                     scheduler.scheduleSnooze(reminder, prefs.reminderSnoozeMinutes)
                     return@launch

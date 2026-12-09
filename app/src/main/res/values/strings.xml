@@ -162,7 +162,14 @@
     <string name="me_profile">Profile</string>
     <string name="me_profile_body">Name, units, and personal details will live here.</string>
     <string name="me_appearance">Appearance</string>
-    <string name="me_appearance_body">Five palettes with light, dark, and system modes are next.</string>
+    <string name="me_appearance_body">Choose an environment and manage device access.</string>
+    <string name="appearance_example_ui">Example UI</string>
+    <string name="appearance_environment">Environment</string>
+    <string name="appearance_access">Access Settings</string>
+    <string name="access_call">Call</string>
+    <string name="access_message">Message</string>
+    <string name="access_steps">Step Counter</string>
+    <string name="access_notifications">Notifications</string>
     <string name="me_reminders">Reminders</string>
     <string name="me_reminders_body">Local schedules for water, sleep, and custom items.</string>
     <string name="me_widgets">Widgets</string>

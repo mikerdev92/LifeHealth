@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +57,7 @@ import com.health.lifeplus.ui.onboarding.ProfileFormSun
 import com.health.lifeplus.ui.onboarding.ProfileFormTrack
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.isDarkUi
 
 @Composable
 fun EditItemScreen(
@@ -120,18 +122,21 @@ fun EditItemScreen(
                         onCheckedChange = viewModel::setEnabled,
                     )
                 }
+                val dark = colors.isDarkUi()
+                val fieldColor = if (dark) Color(0xFF2A2440) else ProfileFormField
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(ProfileFormField)
+                        .background(fieldColor)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
                     BasicTextField(
                         value = state.title,
                         onValueChange = viewModel::setTitle,
                         singleLine = true,
-                        textStyle = LifePlusType.body.copy(color = colors.ink),
+                        textStyle = LifePlusType.body.copy(color = if (dark) colors.ink else ProfileFormInk),
+                        cursorBrush = SolidColor(if (dark) colors.ink else ProfileFormInk),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -177,7 +182,8 @@ fun EditItemScreen(
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (selected) ProfileFormSun.copy(alpha = 0.28f)
+                                    if (selected) colors.sun.copy(alpha = 0.28f)
+                                    else if (colors.isDarkUi()) Color(0xFF2A2440)
                                     else Color.White.copy(alpha = 0.45f),
                                 )
                                 .then(
@@ -258,12 +264,17 @@ private fun HabitNumberField(
     onSelected: (Int) -> Unit,
 ) {
     val colors = LocalLifePlusColors.current
-    LifeText(label, LifePlusType.section, color = ProfileFormInk)
+    val dark = colors.isDarkUi()
+    val ink = if (dark) colors.ink else ProfileFormInk
+    val muted = if (dark) colors.muted else ProfileFormMuted
+    val field = if (dark) Color(0xFF2A2440) else ProfileFormField
+    val inset = if (dark) Color(0xFF3A3454) else Color.White.copy(alpha = 0.7f)
+    LifeText(label, LifePlusType.section, color = ink)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(ProfileFormField)
+            .background(field)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -272,7 +283,7 @@ private fun HabitNumberField(
             Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.7f))
+                .background(inset)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             BasicTextField(
@@ -280,12 +291,13 @@ private fun HabitNumberField(
                 onValueChange = onText,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = LifePlusType.body.copy(color = colors.ink),
+                textStyle = LifePlusType.body.copy(color = ink),
+                cursorBrush = SolidColor(ink),
                 modifier = Modifier.fillMaxWidth(),
                 decorationBox = { inner ->
                     Box {
                         if (text.isEmpty()) {
-                            LifeText("0", LifePlusType.body, color = ProfileFormMuted)
+                            LifeText("0", LifePlusType.body, color = muted)
                         }
                         inner()
                     }
@@ -299,6 +311,9 @@ private fun HabitNumberField(
             modifier = Modifier.width(88.dp),
             visibleCount = 3,
             itemHeight = 32.dp,
+            valueColor = ink,
+            bandColor = inset,
+            captionColor = muted,
         )
     }
 }
@@ -309,10 +324,11 @@ private fun HabitEnabledSwitch(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val colors = LocalLifePlusColors.current
     val trackColor = when {
-        !enabled -> ProfileFormTrack
-        checked -> ProfileFormSun
-        else -> ProfileFormTrack
+        !enabled -> if (colors.isDarkUi()) Color(0xFF3A3454) else ProfileFormTrack
+        checked -> colors.sun
+        else -> if (colors.isDarkUi()) Color(0xFF3A3454) else ProfileFormTrack
     }
     Box(
         Modifier

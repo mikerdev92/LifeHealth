@@ -229,3 +229,5 @@ fun resolveLifePlusColors(palette: com.health.lifeplus.data.preferences.LifePale
     }
 
 val LocalLifePlusColors = staticCompositionLocalOf { SunsetDark }
+
+fun LifePlusColors.isDarkUi(): Boolean = ink.red + ink.green + ink.blue > 2.1f

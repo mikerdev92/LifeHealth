@@ -26,11 +26,48 @@ enum class ThemeMode {
     }
 }
 
+enum class AppEnvironment {
+    GIRL,
+    BOY,
+    LIGHT,
+    DARK,
+    SPRING,
+    SUMMER,
+    AUTUMN,
+    WINTER,
+    ;
+
+    val usesDarkTheme: Boolean get() = this == DARK
+
+    val palette: LifePalette
+        get() = when (this) {
+            GIRL -> LifePalette.TWILIGHT
+            BOY -> LifePalette.OCEAN
+            LIGHT -> LifePalette.SUNSET
+            DARK -> LifePalette.TWILIGHT
+            SPRING -> LifePalette.FOREST
+            SUMMER -> LifePalette.SUNSET
+            AUTUMN -> LifePalette.SUNSET
+            WINTER -> LifePalette.OCEAN
+        }
+
+    val themeMode: ThemeMode get() = if (usesDarkTheme) ThemeMode.DARK else ThemeMode.LIGHT
+
+    companion object {
+        fun fromStored(value: String?): AppEnvironment =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: LIGHT
+    }
+}
+
 data class UserPreferences(
     val onboardingComplete: Boolean = false,
     val activeProfileId: Long? = null,
     val palette: LifePalette = LifePalette.SUNSET,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val environment: AppEnvironment = AppEnvironment.LIGHT,
+    val callAccessEnabled: Boolean = true,
+    val messageAccessEnabled: Boolean = true,
+    val notificationsEnabled: Boolean = true,
     val metricUnits: Boolean = true,
     val pinHash: String? = null,
     val patternHash: String? = null,

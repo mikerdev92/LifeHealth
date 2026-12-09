@@ -62,6 +62,7 @@ import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.components.riseIn
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -226,12 +227,13 @@ private fun StatsCategoryChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(20.dp)
     Box(
         Modifier
             .heightIn(min = 36.dp)
             .clip(shape)
-            .background(if (selected) Color(0xFF3A261C) else Color.Transparent)
+            .background(if (selected) colors.sun else Color.Transparent)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -240,7 +242,7 @@ private fun StatsCategoryChip(
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) Color.White else Color(0xFF8A7568),
+            color = if (selected) colors.onSun else colors.muted,
         )
     }
 }
@@ -302,7 +304,10 @@ private fun StatsControls(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.72f))
+                .background(
+                    if (LocalLifePlusColors.current.isDarkUi()) Color(0xFF2A2440)
+                    else Color.White.copy(alpha = 0.72f),
+                )
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -363,12 +368,13 @@ private fun PeriodChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(20.dp)
     Box(
         modifier
             .heightIn(min = 36.dp)
             .clip(shape)
-            .background(if (selected) Color(0xFF3A261C) else Color.Transparent)
+            .background(if (selected) colors.sun else Color.Transparent)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -377,7 +383,7 @@ private fun PeriodChip(
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) Color.White else Color(0xFF8A7568),
+            color = if (selected) colors.onSun else colors.muted,
         )
     }
 }
@@ -392,7 +398,7 @@ private fun NavChevron(label: String, description: String, onClick: () -> Unit) 
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        LifeText(label, LifePlusType.section, color = Color(0xFF3A261C))
+        LifeText(label, LifePlusType.section, color = LocalLifePlusColors.current.ink)
     }
 }
 
@@ -426,7 +432,7 @@ private fun HabitStatsCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
+            .background(if (LocalLifePlusColors.current.isDarkUi()) Color(0xFF241E36) else Color.White)
             .padding(14.dp)
             .riseIn(entranceIndex.coerceAtMost(6)),
         verticalArrangement = Arrangement.spacedBy(10.dp),

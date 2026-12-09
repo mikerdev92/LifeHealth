@@ -10,6 +10,8 @@ import android.provider.Telephony
 import androidx.core.content.ContextCompat
 import com.health.lifeplus.data.local.LifePlusDatabase
 import com.health.lifeplus.data.local.RecordEntity
+import com.health.lifeplus.data.preferences.PreferencesRepository
+import kotlinx.coroutines.flow.first
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -23,6 +25,7 @@ class PhoneActivitySyncRepository @Inject constructor(
     private val profilesRepository: ProfilesRepository,
     private val usageStatsSyncRepository: UsageStatsSyncRepository,
     private val clock: DeviceClock,
+    private val preferences: PreferencesRepository,
 ) {
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -55,7 +58,7 @@ class PhoneActivitySyncRepository @Inject constructor(
     suspend fun syncTodayIfPossible(): Boolean = syncRange(clock.today(), clock.today())
 
     private suspend fun syncCallsForDay(profileId: Long, day: LocalDate): Boolean {
-        if (!hasCallPermission()) return false
+        if (!hasCallPermission() || !preferences.preferences.first().callAccessEnabled) return false
         val callsItem = database.items().byBuiltInKey(profileId, "calls") ?: return false
         val minutesItem = database.items().byBuiltInKey(profileId, "call_minutes") ?: return false
         val (startMs, endMs) = dayBoundsMs(day)
@@ -88,7 +91,7 @@ class PhoneActivitySyncRepository @Inject constructor(
     }
 
     private suspend fun syncMessagesForDay(profileId: Long, day: LocalDate): Boolean {
-        if (!hasSmsPermission()) return false
+        if (!hasSmsPermission() || !preferences.preferences.first().messageAccessEnabled) return false
         val item = database.items().byBuiltInKey(profileId, "messages") ?: return false
         val (startMs, endMs) = dayBoundsMs(day)
         var count = 0

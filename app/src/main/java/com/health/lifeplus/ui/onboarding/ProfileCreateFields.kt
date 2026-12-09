@@ -26,10 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.health.lifeplus.R
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.theme.LifePlusType
+import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
@@ -56,26 +59,49 @@ val ProfileFormSun = Color(0xFFF2B35A)
 val ProfileFormField = Color(0xFFF4F1EE)
 val ProfileFormTrack = Color(0xFFE7E1DB)
 private val PickerItemHeight = 44.dp
+private val DarkFormField = Color(0xFF2A2440)
+private val DarkFormBand = Color(0xFF3A3454)
+
+/** When true, profile fields follow the dark theme. Onboarding leaves this false. */
+val LocalProfileFormOnDark = staticCompositionLocalOf { false }
+
+@Composable
+private fun formInk(): Color =
+    if (LocalProfileFormOnDark.current) LocalLifePlusColors.current.ink else ProfileFormInk
+
+@Composable
+private fun formMuted(): Color =
+    if (LocalProfileFormOnDark.current) LocalLifePlusColors.current.muted else ProfileFormMuted
+
+@Composable
+private fun formField(): Color =
+    if (LocalProfileFormOnDark.current) DarkFormField else ProfileFormField
+
+@Composable
+private fun formBand(): Color =
+    if (LocalProfileFormOnDark.current) DarkFormBand else Color.White.copy(alpha = 0.7f)
 
 @Composable
 fun ProfileNameStep(name: String, onName: (String) -> Unit) {
+    val ink = formInk()
     LifeText(
         stringResource(R.string.profile_create_name_title),
         LifePlusType.title,
-        color = ProfileFormInk,
+        color = ink,
         modifier = Modifier.semantics { heading() },
     )
     Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(ProfileFormField)
+            .background(formField())
             .padding(horizontal = 16.dp, vertical = 18.dp),
     ) {
         BasicTextField(
             value = name,
             onValueChange = onName,
-            textStyle = LifePlusType.title.copy(color = ProfileFormInk),
+            textStyle = LifePlusType.title.copy(color = ink),
+            cursorBrush = SolidColor(ink),
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
@@ -85,7 +111,7 @@ fun ProfileNameStep(name: String, onName: (String) -> Unit) {
             decorationBox = { inner ->
                 Box {
                     if (name.isEmpty()) {
-                        LifeText(stringResource(R.string.profile_edit_name), LifePlusType.title, color = ProfileFormMuted)
+                        LifeText(stringResource(R.string.profile_edit_name), LifePlusType.title, color = formMuted())
                     }
                     inner()
                 }
@@ -109,17 +135,20 @@ fun ProfileBirthdayStep(
     }
     val months = remember { (1..12).toList() }
     val days = remember { (1..31).toList() }
+    val ink = formInk()
+    val muted = formMuted()
+    val band = formBand()
     LifeText(
         stringResource(R.string.profile_create_birthday_title),
         LifePlusType.title,
-        color = ProfileFormInk,
+        color = ink,
         modifier = Modifier.semantics { heading() },
     )
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(ProfileFormField)
+            .background(formField())
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -131,6 +160,9 @@ fun ProfileBirthdayStep(
             labelOf = { it.toString() },
             caption = stringResource(R.string.profile_create_year),
             modifier = Modifier.weight(1f),
+            valueColor = ink,
+            bandColor = band,
+            captionColor = muted,
         )
         NumberWheelPicker(
             values = months,
@@ -139,6 +171,9 @@ fun ProfileBirthdayStep(
             labelOf = { Month.of(it).getDisplayName(TextStyle.SHORT, locale) },
             caption = stringResource(R.string.profile_create_month),
             modifier = Modifier.weight(1f),
+            valueColor = ink,
+            bandColor = band,
+            captionColor = muted,
         )
         NumberWheelPicker(
             values = days,
@@ -147,16 +182,20 @@ fun ProfileBirthdayStep(
             labelOf = { it.toString() },
             caption = stringResource(R.string.profile_create_day),
             modifier = Modifier.weight(1f),
+            valueColor = ink,
+            bandColor = band,
+            captionColor = muted,
         )
     }
 }
 
 @Composable
 fun ProfileGenderStep(selected: String?, onSelect: (String) -> Unit) {
+    val ink = formInk()
     LifeText(
         stringResource(R.string.profile_create_gender_title),
         LifePlusType.title,
-        color = ProfileFormInk,
+        color = ink,
         modifier = Modifier.semantics { heading() },
     )
     listOf(
@@ -169,7 +208,7 @@ fun ProfileGenderStep(selected: String?, onSelect: (String) -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(if (chosen) ProfileFormSun.copy(alpha = 0.28f) else ProfileFormField)
+                .background(if (chosen) ProfileFormSun.copy(alpha = 0.28f) else formField())
                 .then(
                     if (chosen) Modifier.border(2.dp, ProfileFormSun, RoundedCornerShape(18.dp))
                     else Modifier,
@@ -188,7 +227,7 @@ fun ProfileGenderStep(selected: String?, onSelect: (String) -> Unit) {
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.White),
             )
-            LifeText(stringResource(labelRes), LifePlusType.label, color = ProfileFormInk)
+            LifeText(stringResource(labelRes), LifePlusType.label, color = ink)
         }
     }
 }
@@ -201,12 +240,14 @@ fun ProfileMeasureStep(
     selected: Int,
     onSelected: (Int) -> Unit,
 ) {
-    LifeText(title, LifePlusType.title, color = ProfileFormInk, modifier = Modifier.semantics { heading() })
+    val ink = formInk()
+    val muted = formMuted()
+    LifeText(title, LifePlusType.title, color = ink, modifier = Modifier.semantics { heading() })
     Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(ProfileFormField)
+            .background(formField())
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -216,8 +257,11 @@ fun ProfileMeasureStep(
                 selected = selected,
                 onSelected = onSelected,
                 modifier = Modifier.width(120.dp),
+                valueColor = ink,
+                bandColor = formBand(),
+                captionColor = muted,
             )
-            LifeText(unit, LifePlusType.section, color = ProfileFormMuted, modifier = Modifier.padding(start = 8.dp))
+            LifeText(unit, LifePlusType.section, color = muted, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -227,10 +271,11 @@ fun ProfileBloodStep(selected: String?, onSelect: (String) -> Unit) {
     LifeText(
         stringResource(R.string.profile_create_blood_title),
         LifePlusType.title,
-        color = ProfileFormInk,
+        color = formInk(),
         modifier = Modifier.semantics { heading() },
     )
     val types = listOf("A", "B", "AB", "O")
+    val ink = formInk()
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,12 +285,12 @@ fun ProfileBloodStep(selected: String?, onSelect: (String) -> Unit) {
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (selected == type) ProfileFormSun else ProfileFormField)
+                    .background(if (selected == type) ProfileFormSun else formField())
                     .clickable { onSelect(type) }
                     .padding(vertical = 18.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                LifeText(type, LifePlusType.label, color = ProfileFormInk)
+                LifeText(type, LifePlusType.label, color = if (selected == type) ProfileFormInk else ink)
             }
         }
     }
@@ -256,9 +301,10 @@ fun ProfileUnitsStep(metric: Boolean, onMetric: (Boolean) -> Unit) {
     LifeText(
         stringResource(R.string.profile_edit_units),
         LifePlusType.title,
-        color = ProfileFormInk,
+        color = formInk(),
         modifier = Modifier.semantics { heading() },
     )
+    val ink = formInk()
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -269,12 +315,16 @@ fun ProfileUnitsStep(metric: Boolean, onMetric: (Boolean) -> Unit) {
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (chosen) ProfileFormSun else ProfileFormField)
+                    .background(if (chosen) ProfileFormSun else formField())
                     .clickable { onMetric(value) }
                     .padding(vertical = 18.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                LifeText(stringResource(labelRes), LifePlusType.label, color = ProfileFormInk)
+                LifeText(
+                    stringResource(labelRes),
+                    LifePlusType.label,
+                    color = if (chosen) ProfileFormInk else ink,
+                )
             }
         }
     }
@@ -291,6 +341,9 @@ fun NumberWheelPicker(
     caption: String? = null,
     visibleCount: Int = 5,
     itemHeight: androidx.compose.ui.unit.Dp = PickerItemHeight,
+    valueColor: Color = ProfileFormInk,
+    bandColor: Color = Color.White.copy(alpha = 0.7f),
+    captionColor: Color = ProfileFormMuted,
 ) {
     val rows = visibleCount.coerceAtLeast(3).let { if (it % 2 == 0) it + 1 else it }
     val itemHeightPx = with(LocalDensity.current) { itemHeight.toPx() }
@@ -320,7 +373,7 @@ fun NumberWheelPicker(
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         caption?.let {
-            LifeText(it, LifePlusType.caption, color = ProfileFormMuted, modifier = Modifier.padding(bottom = 4.dp))
+            LifeText(it, LifePlusType.caption, color = captionColor, modifier = Modifier.padding(bottom = 4.dp))
         }
         Box(
             Modifier
@@ -333,7 +386,7 @@ fun NumberWheelPicker(
                     .fillMaxWidth()
                     .height(itemHeight)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.7f)),
+                    .background(bandColor),
             )
             LazyColumn(
                 state = listState,
@@ -362,7 +415,7 @@ fun NumberWheelPicker(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        LifeText(labelOf(value), LifePlusType.label, color = ProfileFormInk)
+                        LifeText(labelOf(value), LifePlusType.label, color = valueColor)
                     }
                 }
             }

@@ -11,15 +11,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import com.health.lifeplus.R
+import com.health.lifeplus.ui.theme.LocalAppEnvironment
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.environmentBackgroundRes
 
 @Composable
 fun SunsetSky(modifier: Modifier = Modifier) {
     val colors = LocalLifePlusColors.current
+    val environment = LocalAppEnvironment.current
     Box(modifier) {
         Image(
-            painter = painterResource(R.drawable.bg_header_leaves),
+            painter = painterResource(environmentBackgroundRes(environment)),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
@@ -31,9 +33,9 @@ fun SunsetSky(modifier: Modifier = Modifier) {
                 .background(
                     Brush.verticalGradient(
                         0.00f to Color.Transparent,
-                        0.18f to colors.skyTop.copy(alpha = 0.18f),
-                        0.38f to colors.skyMid.copy(alpha = 0.72f),
-                        0.58f to colors.skyBottom,
+                        0.22f to colors.skyTop.copy(alpha = 0.12f),
+                        0.55f to colors.skyMid.copy(alpha = 0.55f),
+                        0.82f to colors.skyBottom.copy(alpha = 0.92f),
                         1.00f to colors.skyBottom,
                     ),
                 ),

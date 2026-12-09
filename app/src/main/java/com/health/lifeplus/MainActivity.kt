@@ -48,7 +48,11 @@ class MainActivity : ComponentActivity() {
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            LifePlusTheme(palette = prefs.palette, themeMode = prefs.themeMode) {
+            LifePlusTheme(
+                palette = prefs.palette,
+                themeMode = prefs.themeMode,
+                environment = prefs.environment,
+            ) {
                 LifePlusApp(viewModel = appViewModel)
             }
         }

@@ -90,6 +90,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -826,16 +827,25 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
     )
     val shownTotal = feature.total * progress.toDouble()
     val shownBar = feature.barFraction * progress
+    val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
     Column(
         Modifier
             .fillMaxWidth()
             .glassSurface(
                 corner = 22.dp,
-                fill = Brush.verticalGradient(
-                    0.00f to Color(0xF2FFFFFF),
-                    0.55f to Color(0xD8F4FFE8),
-                    1.00f to Color(0xC2E4F8C8),
-                ),
+                fill = if (dark) {
+                    Brush.verticalGradient(
+                        0.00f to Color(0xE61C2818),
+                        0.55f to Color(0xD0141C12),
+                        1.00f to Color(0xCC10180E),
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        0.00f to Color(0xF2FFFFFF),
+                        0.55f to Color(0xD8F4FFE8),
+                        1.00f to Color(0xC2E4F8C8),
+                    )
+                },
             )
             .padding(16.dp),
     ) {
@@ -882,7 +892,8 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
                 fraction = shownBar,
                 color = tint,
                 animate = false,
-                centerAlpha = 0.7f,
+                centerColor = if (dark) Color(0xFF121810) else null,
+                centerAlpha = if (dark) 1f else 0.7f,
                 modifier = Modifier.size(76.dp),
             ) {
                 if (feature.percent != null) {
@@ -1200,9 +1211,11 @@ private fun NoteActionButton(
 ) {
     val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(14.dp)
+    val dark = colors.isDarkUi()
     val background = when {
         emphasized -> Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
         soft -> null
+        dark -> Brush.horizontalGradient(listOf(Color(0xFF2A2440), Color(0xFF322C4A)))
         else -> Brush.horizontalGradient(listOf(Color(0xFFFFF3E0), Color(0xFFFFE0B8)))
     }
     val base = Modifier
@@ -1227,6 +1240,7 @@ private fun NoteActionButton(
             color = when {
                 emphasized -> colors.onSun
                 soft -> colors.muted
+                dark -> colors.ink
                 else -> colors.sun
             },
         )
@@ -1258,12 +1272,13 @@ private fun CategoryChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(20.dp)
     Box(
         Modifier
             .heightIn(min = 36.dp)
             .clip(shape)
-            .background(if (selected) Color(0xFF3A261C) else Color.Transparent)
+            .background(if (selected) colors.sun else Color.Transparent)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -1272,7 +1287,7 @@ private fun CategoryChip(
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) Color.White else Color(0xFF8A7568),
+            color = if (selected) colors.onSun else colors.muted,
         )
     }
 }
@@ -1286,6 +1301,7 @@ internal fun CompactChip(
     compact: Boolean = false,
 ) {
     val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
     val shape = RoundedCornerShape(if (compact) 12.dp else 14.dp)
     val base = modifier
         .heightIn(min = if (compact) 28.dp else 40.dp)
@@ -1294,12 +1310,14 @@ internal fun CompactChip(
         base.background(
             Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030))),
         )
+    } else if (dark) {
+        base.background(Color(0xFF2A2440))
     } else {
         base.background(Color(0xFFFFF3E0))
     }
     Box(
         filledSurface
-            .border(1.dp, colors.sun.copy(alpha = if (filled) 0.35f else 0.55f), shape)
+            .border(1.dp, colors.sun.copy(alpha = if (filled) 0.35f else if (dark) 0.45f else 0.55f), shape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(
@@ -1311,7 +1329,11 @@ internal fun CompactChip(
         LifeText(
             label,
             if (compact) LifePlusType.caption else LifePlusType.label,
-            color = if (filled) colors.onSun else colors.sun,
+            color = when {
+                filled -> colors.onSun
+                dark -> colors.ink
+                else -> colors.sun
+            },
         )
     }
 }

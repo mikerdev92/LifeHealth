@@ -1,8 +1,6 @@
 package com.health.lifeplus.ui.me
 
-import android.Manifest
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -93,6 +91,11 @@ class MeSettingsViewModel @Inject constructor(
 
     fun setPalette(palette: LifePalette) = viewModelScope.launch { preferences.setPalette(palette) }
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
+    fun setEnvironment(environment: com.health.lifeplus.data.preferences.AppEnvironment) =
+        viewModelScope.launch { preferences.setEnvironment(environment) }
+    fun setCallAccessEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setCallAccessEnabled(enabled) }
+    fun setMessageAccessEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setMessageAccessEnabled(enabled) }
+    fun setNotificationsEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setNotificationsEnabled(enabled) }
     fun setFlagSecure(on: Boolean) = viewModelScope.launch { preferences.setFlagSecure(on) }
     fun switchProfile(id: Long, onDone: (() -> Unit)? = null) = viewModelScope.launch {
         profilesRepository.switchProfile(id)
@@ -253,65 +256,6 @@ class MeSettingsViewModel @Inject constructor(
     fun deleteAllData() = viewModelScope.launch { dataWipeRepository.deleteAllData() }
 }
 
-@Composable
-fun AppearanceScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltViewModel()) {
-    val context = LocalContext.current
-    val activityRecognitionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) viewModel.setStepSyncEnabled(true)
-    }
-    MeScaffold(
-        title = stringResource(R.string.me_appearance),
-        subtitle = stringResource(R.string.me_appearance_body),
-        onBack = onBack,
-    ) {
-        val prefs by viewModel.prefs.collectAsStateWithLifecycle()
-        PalettePicker(prefs.palette, viewModel::setPalette)
-        ThemeModePicker(prefs.themeMode, viewModel::setThemeMode)
-        LifeText(stringResource(R.string.sync_automatic), LifePlusType.section, modifier = Modifier.padding(top = 12.dp))
-        CompactChip(
-            label = stringResource(R.string.sync_steps),
-            filled = prefs.stepSyncEnabled,
-            onClick = {
-                if (prefs.stepSyncEnabled) {
-                    viewModel.setStepSyncEnabled(false)
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    activityRecognitionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                } else {
-                    viewModel.setStepSyncEnabled(true)
-                }
-            },
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        LifeText(
-            if (viewModel.stepSyncAvailable()) stringResource(R.string.sync_steps_available)
-            else stringResource(R.string.sync_steps_unavailable),
-            LifePlusType.caption,
-            muted = true,
-        )
-        CompactChip(
-            label = stringResource(R.string.sync_usage),
-            filled = prefs.usageStatsSyncEnabled,
-            onClick = { viewModel.setUsageSyncEnabled(!prefs.usageStatsSyncEnabled) },
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        LifeText(
-            if (viewModel.usageAccessGranted()) stringResource(R.string.sync_usage_available)
-            else stringResource(R.string.sync_usage_unavailable),
-            LifePlusType.caption,
-            muted = true,
-        )
-        if (!viewModel.usageAccessGranted()) {
-            CompactChip(
-                label = stringResource(R.string.sync_usage_open_settings),
-                filled = true,
-                onClick = { context.startActivity(viewModel.usageAccessSettingsIntent()) },
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-    }
-}
 
 @Composable
 fun SecurityScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltViewModel()) {
@@ -798,25 +742,6 @@ private fun MeScaffold(
     }
 }
 
-@Composable
-private fun PalettePicker(selected: LifePalette, onSelect: (LifePalette) -> Unit) {
-    val labels = mapOf(
-        LifePalette.SUNSET to R.string.palette_sunset,
-        LifePalette.TWILIGHT to R.string.palette_twilight,
-        LifePalette.FOREST to R.string.palette_forest,
-        LifePalette.OCEAN to R.string.palette_ocean,
-        LifePalette.AURORA to R.string.palette_aurora,
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LifePalette.entries.forEach { palette ->
-            CompactChip(
-                label = stringResource(labels[palette] ?: R.string.palette_sunset),
-                filled = palette == selected,
-                onClick = { onSelect(palette) },
-            )
-        }
-    }
-}
 
 @Composable
 fun WidgetDesignerMeScreen(onBack: () -> Unit) {
@@ -890,25 +815,6 @@ private fun WeekdayMaskEditor(mask: Int, onChange: (Int) -> Unit) {
             CompactChip(label = label, filled = on, onClick = {
                 onChange(if (on) mask and bit.inv() else mask or bit)
             })
-        }
-    }
-}
-
-@Composable
-private fun ThemeModePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeMode.entries.forEach { mode ->
-            CompactChip(
-                label = stringResource(
-                    when (mode) {
-                        ThemeMode.LIGHT -> R.string.theme_light
-                        ThemeMode.DARK -> R.string.theme_dark
-                        ThemeMode.SYSTEM -> R.string.theme_system
-                    },
-                ),
-                filled = mode == selected,
-                onClick = { onSelect(mode) },
-            )
         }
     }
 }

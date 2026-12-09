@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import com.health.lifeplus.ui.me.WidgetDesignerMeScreen
 import com.health.lifeplus.ui.onboarding.OnboardingViewModel
 import com.health.lifeplus.ui.onboarding.ProfileBloodStep
 import com.health.lifeplus.ui.onboarding.ProfileBirthdayStep
+import com.health.lifeplus.ui.onboarding.LocalProfileFormOnDark
 import com.health.lifeplus.ui.onboarding.ProfileFormField
 import com.health.lifeplus.ui.onboarding.ProfileFormSun
 import com.health.lifeplus.ui.onboarding.ProfileGenderStep
@@ -63,6 +65,7 @@ import com.health.lifeplus.ui.onboarding.ProfileNameStep
 import com.health.lifeplus.ui.onboarding.ProfileUnitsStep
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.isDarkUi
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.size
@@ -566,6 +569,8 @@ private fun ProfileFieldEditDialog(
         ProfileField.Units -> true
     }
 
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
@@ -584,8 +589,12 @@ private fun ProfileFieldEditDialog(
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(ProfileFormField.copy(alpha = 0.98f))
-                .border(1.dp, ProfileFormSun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .background(if (dark) Color(0xFF1C1830) else ProfileFormField.copy(alpha = 0.98f))
+                .border(
+                    1.dp,
+                    if (dark) colors.glassBorder else ProfileFormSun.copy(alpha = 0.4f),
+                    RoundedCornerShape(28.dp),
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -600,6 +609,7 @@ private fun ProfileFieldEditDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                CompositionLocalProvider(LocalProfileFormOnDark provides dark) {
                 when (field) {
                     ProfileField.Name -> ProfileNameStep(name) { name = it.take(40) }
                     ProfileField.Gender -> ProfileGenderStep(gender) { gender = it }
@@ -627,6 +637,7 @@ private fun ProfileFieldEditDialog(
                     )
                     ProfileField.Blood -> ProfileBloodStep(blood) { blood = it }
                     ProfileField.Units -> ProfileUnitsStep(metric) { metric = it }
+                }
                 }
             }
             val fieldLabel = when (field) {
@@ -1009,6 +1020,8 @@ private fun CreateProfileDialog(
         4 -> true
         else -> !blood.isNullOrBlank()
     }
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
@@ -1027,8 +1040,12 @@ private fun CreateProfileDialog(
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(ProfileFormField.copy(alpha = 0.98f))
-                .border(1.dp, ProfileFormSun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .background(if (dark) Color(0xFF1C1830) else ProfileFormField.copy(alpha = 0.98f))
+                .border(
+                    1.dp,
+                    if (dark) colors.glassBorder else ProfileFormSun.copy(alpha = 0.4f),
+                    RoundedCornerShape(28.dp),
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1043,6 +1060,7 @@ private fun CreateProfileDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                CompositionLocalProvider(LocalProfileFormOnDark provides dark) {
                 when (step) {
                     0 -> ProfileNameStep(name) { name = it.take(40) }
                     1 -> ProfileBirthdayStep(birthYear, birthMonth, birthDay, { birthYear = it }, { birthMonth = it }, { birthDay = it })
@@ -1062,6 +1080,7 @@ private fun CreateProfileDialog(
                         onSelected = { weightKg = it },
                     )
                     else -> ProfileBloodStep(blood) { blood = it }
+                }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
