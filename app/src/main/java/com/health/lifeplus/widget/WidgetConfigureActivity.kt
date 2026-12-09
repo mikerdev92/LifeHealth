@@ -47,6 +47,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) {
                         widgetRepository.provisionInstanceForWidget(appWidgetId)
                         refreshLifePlusWidgets(this@WidgetConfigureActivity)
+                        runCatching { WidgetPickerPreview.publish(this@WidgetConfigureActivity) }
                     }
                     setResult(
                         RESULT_OK,

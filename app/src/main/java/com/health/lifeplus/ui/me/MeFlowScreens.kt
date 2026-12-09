@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -66,7 +67,9 @@ import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.dashboard.CompactChip
 import com.health.lifeplus.ui.dashboard.DashboardBarClearance
 import com.health.lifeplus.ui.dashboard.SettingsPageHeader
+import com.health.lifeplus.ui.components.GlossyButtonSurface
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.glossyButtonInk
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
@@ -95,11 +98,13 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import com.health.lifeplus.work.WorkScheduler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class MeSettingsViewModel @Inject constructor(
@@ -176,6 +181,24 @@ class MeSettingsViewModel @Inject constructor(
     fun updateProfile(id: Long, transform: (ProfileEntity) -> ProfileEntity) = viewModelScope.launch {
         val current = profiles.value.firstOrNull { it.id == id } ?: return@launch
         profilesRepository.updateProfile(transform(current))
+    }
+
+    fun setProfileAvatarFromUri(profileId: Long, uri: android.net.Uri) = viewModelScope.launch {
+        val key = withContext(Dispatchers.IO) {
+            com.health.lifeplus.domain.ProfileAvatars.importFromUri(appContext, uri)
+        } ?: return@launch
+        updateProfile(profileId) { it.copy(avatarKey = key) }
+    }
+
+    fun setProfileAvatarFromPath(profileId: Long, path: String) = viewModelScope.launch {
+        val key = withContext(Dispatchers.IO) {
+            com.health.lifeplus.domain.ProfileAvatars.importFromFile(appContext, java.io.File(path))
+        } ?: return@launch
+        updateProfile(profileId) { it.copy(avatarKey = key) }
+    }
+
+    fun clearProfileAvatar(profileId: Long) = viewModelScope.launch {
+        updateProfile(profileId) { it.copy(avatarKey = null) }
     }
 
     fun enabledItems(profileId: Long) = itemsRepository.observeEnabled(profileId)
@@ -777,18 +800,25 @@ private fun SecurityUnlockedPage(
             )
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LifeText(stringResource(R.string.security_flag_secure), LifePlusType.section)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (LocalLifePlusColors.current.isDarkUi()) Color(0xFF2A2440) else Color(0xFFFFF3E0))
-                        .clickable { onFlagSecure(!prefs.flagSecure) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                GlossyButtonSurface(
+                    onClick = { onFlagSecure(!prefs.flagSecure) },
+                    modifier = Modifier.fillMaxWidth(),
+                    filled = prefs.flagSecure,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    contentDescription = stringResource(R.string.security_switch),
                 ) {
-                    LifeText(stringResource(R.string.security_switch), LifePlusType.label)
-                    PrivacySwitch(checked = prefs.flagSecure)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        LifeText(
+                            stringResource(R.string.security_switch),
+                            LifePlusType.label,
+                            color = glossyButtonInk(prefs.flagSecure),
+                        )
+                        PrivacySwitch(checked = prefs.flagSecure)
+                    }
                 }
             }
             LifeText(stringResource(R.string.security_auto_lock), LifePlusType.section)
@@ -1323,40 +1353,32 @@ private fun BackupActionButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LocalLifePlusColors.current
-    val dark = colors.isDarkUi()
-    val shape = RoundedCornerShape(16.dp)
     val tint = when {
-        !enabled -> colors.muted
-        filled -> colors.onSun
-        dark -> colors.ink
-        else -> colors.sun
+        !enabled -> LocalLifePlusColors.current.muted
+        else -> glossyButtonInk(filled)
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(shape)
-            .background(
-                when {
-                    filled -> colors.sun
-                    dark -> Color(0xFF2A2440)
-                    else -> Color(0xFFFFF3E0)
-                },
-            )
-            .border(1.dp, colors.sun.copy(alpha = 0.45f), shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        filled = filled,
+        enabled = enabled,
+        minHeight = 48.dp,
+        contentDescription = label,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-            colorFilter = ColorFilter.tint(tint),
-        )
-        LifeText(label, LifePlusType.label, color = tint)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                colorFilter = ColorFilter.tint(tint),
+            )
+            LifeText(label, LifePlusType.label, color = tint)
+        }
     }
 }
 
@@ -1621,36 +1643,27 @@ private fun ReminderSwitchRow(
     checked: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LocalLifePlusColors.current
-    val dark = colors.isDarkUi()
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                if (checked) {
-                    Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
-                } else if (dark) {
-                    Brush.verticalGradient(listOf(Color(0xFF2A2440), Color(0xFF2A2440)))
-                } else {
-                    Brush.verticalGradient(listOf(Color.White, Color(0xFFFFF3E0)))
-                },
-            )
-            .border(1.dp, colors.sun.copy(alpha = 0.5f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        filled = checked,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentDescription = label,
     ) {
-        BrandIcon(iconKey, Modifier.size(28.dp), contentDescription = label)
-        LifeText(
-            label,
-            LifePlusType.label,
-            color = if (checked) colors.onSun else colors.ink,
-            modifier = Modifier.weight(1f),
-        )
-        ReminderKnob(checked)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BrandIcon(iconKey, Modifier.size(28.dp), contentDescription = label)
+            LifeText(
+                label,
+                LifePlusType.label,
+                color = glossyButtonInk(checked),
+                modifier = Modifier.weight(1f),
+            )
+            ReminderKnob(checked)
+        }
     }
 }
 
@@ -1702,41 +1715,33 @@ private fun LinkedItemChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LocalLifePlusColors.current
-    val dark = colors.isDarkUi()
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier
-            .width(88.dp)
-            .clip(shape)
-            .background(
-                if (selected) {
-                    Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
-                } else if (dark) {
-                    Brush.verticalGradient(listOf(Color(0xFF2A2440), Color(0xFF2A2440)))
-                } else {
-                    Brush.verticalGradient(listOf(Color.White, Color(0xFFFFF6E8)))
-                },
-            )
-            .border(1.5.dp, colors.sun.copy(alpha = if (selected) 0.35f else 0.6f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = Modifier.width(88.dp),
+        filled = selected,
+        shape = RoundedCornerShape(18.dp),
+        minHeight = 108.dp,
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+        contentDescription = item.title,
     ) {
-        HabitOrb(
-            iconKey = item.iconKey,
-            tint = itemColor(item.colorKey),
-            diameter = 52.dp,
-            selected = selected,
-        )
-        LifeText(
-            item.title,
-            LifePlusType.caption.copy(textAlign = TextAlign.Center),
-            color = if (selected) colors.onSun else if (dark) colors.ink else Color(0xFF3D3428),
-            modifier = Modifier.fillMaxWidth(),
-            maxLines = 2,
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            HabitOrb(
+                iconKey = item.iconKey,
+                tint = itemColor(item.colorKey),
+                diameter = 52.dp,
+                selected = selected,
+            )
+            LifeText(
+                item.title,
+                LifePlusType.caption.copy(textAlign = TextAlign.Center),
+                color = glossyButtonInk(selected),
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 2,
+            )
+        }
     }
 }
 
@@ -1803,16 +1808,17 @@ private fun TimeDial(
 
 @Composable
 private fun DialButton(label: String, onClick: () -> Unit) {
-    val colors = LocalLifePlusColors.current
-    Box(
-        Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun)))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    GlossyButtonSurface(
+        onClick = onClick,
+        filled = true,
+        compact = true,
+        modifier = Modifier.size(36.dp),
+        shape = RoundedCornerShape(12.dp),
+        minHeight = 36.dp,
+        contentPadding = PaddingValues(0.dp),
+        contentDescription = label,
     ) {
-        LifeText(label, LifePlusType.section, color = colors.onSun)
+        LifeText(label, LifePlusType.section, color = glossyButtonInk(true))
     }
 }
 
@@ -1890,31 +1896,19 @@ private fun WeekdayChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalLifePlusColors.current
-    val dark = colors.isDarkUi()
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier
-            .heightIn(min = 40.dp)
-            .clip(shape)
-            .background(
-                if (selected) {
-                    Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
-                } else if (dark) {
-                    Brush.verticalGradient(listOf(Color(0xFF2A2440), Color(0xFF2A2440)))
-                } else {
-                    Brush.verticalGradient(listOf(Color.White, Color(0xFFFFF3E0)))
-                },
-            )
-            .border(1.dp, colors.sun.copy(alpha = if (selected) 0.35f else 0.55f), shape)
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = modifier,
+        filled = selected,
+        compact = true,
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+        contentDescription = label,
     ) {
         LifeText(
             label,
             LifePlusType.caption,
-            color = if (selected) colors.onSun else colors.ink,
+            color = glossyButtonInk(selected),
             maxLines = 1,
         )
     }

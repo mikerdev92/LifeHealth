@@ -37,6 +37,8 @@ import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.components.riseIn
 import com.health.lifeplus.ui.theme.LifePlusType
+import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.readableMuted
 
 @Composable
 fun SettingsPageHeader(
@@ -45,6 +47,7 @@ fun SettingsPageHeader(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LocalLifePlusColors.current
     Row(
         modifier
             .fillMaxWidth()
@@ -55,9 +58,19 @@ fun SettingsPageHeader(
     ) {
         ShiningSproutLogo(Modifier.size(58.dp))
         Column(Modifier.weight(1f)) {
-            LifeText(title, LifePlusType.section, modifier = Modifier.semantics { heading() })
+            LifeText(
+                title,
+                LifePlusType.section,
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() },
+            )
             if (!subtitle.isNullOrBlank()) {
-                LifeText(subtitle, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 2.dp))
+                LifeText(
+                    subtitle,
+                    LifePlusType.caption,
+                    color = colors.readableMuted(),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
         if (onBack != null) {

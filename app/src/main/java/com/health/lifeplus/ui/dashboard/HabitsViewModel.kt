@@ -22,6 +22,7 @@ data class HabitsUiState(
     val loading: Boolean = true,
     val habits: List<CatalogHabit> = emptyList(),
     val customGroups: Set<String> = emptySet(),
+    val categoryOrder: List<String> = TrackingCategoryOrder,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,8 +38,14 @@ class HabitsViewModel @Inject constructor(
             combine(
                 repository.observeCatalog(id),
                 preferences.observeCustomHabitGroups(),
-            ) { habits, customGroups ->
-                HabitsUiState(loading = false, habits = habits, customGroups = customGroups)
+                preferences.observeHabitCategoryOrder(),
+            ) { habits, customGroups, categoryOrder ->
+                HabitsUiState(
+                    loading = false,
+                    habits = habits,
+                    customGroups = customGroups,
+                    categoryOrder = categoryOrder,
+                )
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitsUiState())
@@ -58,7 +65,6 @@ class HabitsViewModel @Inject constructor(
             val profileId = profilesRepository.ensureActiveProfile()
             habits.forEach { itemsRepository.delete(profileId, it.id) }
             preferences.removeCustomHabitGroup(category)
-            // Also remove if stored under lowercase key variants
             preferences.removeCustomHabitGroup(key)
             onDone()
         }
@@ -74,12 +80,39 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
+    fun moveGroupUp(category: String) = moveGroup(category, towardEarlier = true)
+
+    fun moveGroupDown(category: String) = moveGroup(category, towardEarlier = false)
+
+    fun moveHabitUp(itemId: Long) = moveHabit(itemId, towardEarlier = true)
+
+    fun moveHabitDown(itemId: Long) = moveHabit(itemId, towardEarlier = false)
+
+    private fun moveGroup(category: String, towardEarlier: Boolean) {
+        viewModelScope.launch {
+            val cats = categoriesFor(uiState.value).toMutableList()
+            val idx = cats.indexOfFirst { it.equals(category, ignoreCase = true) }
+            val target = if (towardEarlier) idx - 1 else idx + 1
+            if (idx < 0 || target !in cats.indices) return@launch
+            val tmp = cats[idx]
+            cats[idx] = cats[target]
+            cats[target] = tmp
+            preferences.setHabitCategoryOrder(cats)
+        }
+    }
+
+    private fun moveHabit(itemId: Long, towardEarlier: Boolean) {
+        viewModelScope.launch {
+            val profileId = profilesRepository.ensureActiveProfile()
+            itemsRepository.moveWithinCategory(profileId, itemId, towardEarlier)
+        }
+    }
+
     fun canDeleteGroup(category: String, state: HabitsUiState = uiState.value): Boolean {
         val key = category.trim().lowercase()
         val habits = state.habits.filter { it.category.lowercase() == key }
         if (habits.any { it.builtInKey != null }) return false
         val isCustom = state.customGroups.any { it.trim().lowercase() == key }
-        // Allow deleting empty custom groups, or groups that only contain custom habits.
         return isCustom || (habits.isNotEmpty() && habits.all { it.builtInKey == null })
     }
 
@@ -88,6 +121,10 @@ class HabitsViewModel @Inject constructor(
         val used = state.habits.map { it.category.lowercase() }.toSet()
         val custom = state.customGroups.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         val ordered = LinkedHashSet<String>()
+        state.categoryOrder.forEach { key ->
+            val normalized = key.trim().lowercase()
+            if (normalized in used || normalized in custom) ordered += normalized
+        }
         TrackingCategoryOrder.forEach { key ->
             if (key in used || key in custom) ordered += key
         }

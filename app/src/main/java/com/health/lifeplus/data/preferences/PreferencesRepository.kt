@@ -46,6 +46,7 @@ class PreferencesRepository @Inject constructor(
         val CelebratedGoals = stringSetPreferencesKey("celebrated_goals")
         val LastUnlocked = longPreferencesKey("last_unlocked_epoch")
         val CustomHabitGroups = stringSetPreferencesKey("custom_habit_groups")
+        val HabitCategoryOrder = stringPreferencesKey("habit_category_order")
         val Environment = stringPreferencesKey("app_environment")
         val CallAccessEnabled = booleanPreferencesKey("call_access_enabled")
         val MessageAccessEnabled = booleanPreferencesKey("message_access_enabled")
@@ -55,11 +56,27 @@ class PreferencesRepository @Inject constructor(
     fun observeCustomHabitGroups(): Flow<Set<String>> =
         context.dataStore.data.map { it[Keys.CustomHabitGroups].orEmpty() }
 
+    fun observeHabitCategoryOrder(): Flow<List<String>> =
+        context.dataStore.data.map { prefs ->
+            parseCategoryOrder(prefs[Keys.HabitCategoryOrder])
+        }
+
+    suspend fun setHabitCategoryOrder(order: List<String>) {
+        val cleaned = order.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HabitCategoryOrder] = cleaned.joinToString(",")
+        }
+    }
+
     suspend fun addCustomHabitGroup(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
+        val key = trimmed.lowercase()
         context.dataStore.edit { prefs ->
             prefs[Keys.CustomHabitGroups] = prefs[Keys.CustomHabitGroups].orEmpty() + trimmed
+            val order = parseCategoryOrder(prefs[Keys.HabitCategoryOrder]).toMutableList()
+            if (key !in order) order += key
+            prefs[Keys.HabitCategoryOrder] = order.joinToString(",")
         }
     }
 
@@ -71,7 +88,18 @@ class PreferencesRepository @Inject constructor(
                 .filterNot { it.trim().lowercase() == key }
                 .toSet()
             prefs[Keys.CustomHabitGroups] = next
+            val order = parseCategoryOrder(prefs[Keys.HabitCategoryOrder]).filterNot { it == key }
+            prefs[Keys.HabitCategoryOrder] = order.joinToString(",")
         }
+    }
+
+    private fun parseCategoryOrder(raw: String?): List<String> {
+        val stored = raw
+            ?.split(',')
+            ?.map { it.trim().lowercase() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        return stored.ifEmpty { com.health.lifeplus.domain.TrackingCategoryOrder }
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->

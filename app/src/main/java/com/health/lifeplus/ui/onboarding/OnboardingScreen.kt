@@ -71,7 +71,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
 import com.health.lifeplus.ui.components.BrandIcon
+import com.health.lifeplus.ui.components.GlossyButtonSurface
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.glossyButtonInk
 import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.theme.LifePlusType
 import java.time.Month
@@ -291,28 +293,28 @@ private fun StepProgress(step: Int) {
 
 @Composable
 private fun TextButton(label: String, onClick: () -> Unit, enabled: Boolean) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
+    GlossyButtonSurface(
+        onClick = onClick,
+        enabled = enabled,
+        filled = false,
+        compact = true,
+        contentDescription = label,
     ) {
-        LifeText(label, LifePlusType.label, color = if (enabled) PageMuted else PageTrack)
+        LifeText(label, LifePlusType.label, color = if (enabled) glossyButtonInk(false) else PageTrack)
     }
 }
 
 @Composable
 private fun PrimaryButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (enabled) PageSun else PageTrack)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+        filled = true,
+        enabled = enabled,
+        minHeight = 54.dp,
+        contentDescription = label,
     ) {
-        LifeText(label, LifePlusType.label, color = PageInk)
+        LifeText(label, LifePlusType.label, color = glossyButtonInk(true))
     }
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,9 +61,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.health.lifeplus.R
+import com.health.lifeplus.domain.GoalPaceStatus
 import com.health.lifeplus.domain.PresentedEntry
 import com.health.lifeplus.domain.PresentedFeature
 import com.health.lifeplus.domain.PresentedItem
+import com.health.lifeplus.domain.TotalGoalsOverview
+import com.health.lifeplus.domain.analyzeTotalGoals
 import com.health.lifeplus.domain.categoryDisplayTitle
 import com.health.lifeplus.domain.formatLiveLine
 import com.health.lifeplus.domain.formatMinutes
@@ -75,7 +79,9 @@ import com.health.lifeplus.ui.components.GlowProgressRing
 import com.health.lifeplus.ui.components.Glyph
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.GlossyButtonSurface
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.glossyButtonInk
 import com.health.lifeplus.ui.components.progressMode
 import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.components.rememberSyncedProgress
@@ -92,12 +98,14 @@ import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
+import com.health.lifeplus.ui.theme.labelAccent
+import com.health.lifeplus.ui.theme.readableMuted
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal val DashboardBarClearance = 124.dp
+internal val DashboardBarClearance = 132.dp
 
 @Composable
 fun TodayScreen(
@@ -121,6 +129,12 @@ fun TodayScreen(
         ) {
             DashboardHeader(onOpenMe)
             DateStrip(state, onEvent)
+            if (!state.loading) {
+                TotalGoalsCard(
+                    items = state.items,
+                    selectedDate = state.selectedDate,
+                )
+            }
             SessionConfirmBanner(state, onEvent)
             state.sessionMessage?.let {
                 LifeText(
@@ -200,16 +214,27 @@ fun PageBackIcon(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LocalLifePlusColors.current
     val label = stringResource(R.string.back)
+    val dark = colors.isDarkUi()
     Box(
         modifier
             .size(40.dp)
             .clip(CircleShape)
+            .background(
+                if (dark) Color.White.copy(alpha = 0.14f)
+                else Color.Black.copy(alpha = 0.10f),
+            )
+            .border(
+                width = 1.dp,
+                color = if (dark) Color.White.copy(alpha = 0.28f) else colors.ink.copy(alpha = 0.18f),
+                shape = CircleShape,
+            )
             .clickable(onClick = onBack)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        LifeText("‹", LifePlusType.title)
+        LifeText("‹", LifePlusType.title, color = colors.ink)
     }
 }
 
@@ -338,14 +363,123 @@ private fun LoadingCard() {
 }
 
 @Composable
+private fun TotalGoalsCard(
+    items: List<PresentedItem>,
+    selectedDate: LocalDate,
+) {
+    val overview = remember(items) { analyzeTotalGoals(items) }
+    val statusColor = goalPaceColor(overview.status)
+    val tip = totalGoalsTip(overview)
+    val statusLabel = when (overview.status) {
+        GoalPaceStatus.Critical -> stringResource(R.string.total_goals_status_critical)
+        GoalPaceStatus.Behind -> stringResource(R.string.total_goals_status_behind)
+        GoalPaceStatus.OnTrack -> stringResource(R.string.total_goals_status_on_track)
+        GoalPaceStatus.Complete -> stringResource(R.string.total_goals_status_complete)
+        GoalPaceStatus.Empty -> stringResource(R.string.no_data)
+    }
+    val a11y = stringResource(R.string.total_goals_a11y, overview.percent, tip)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(22.dp)
+            .semantics { contentDescription = a11y }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        GlowProgressRing(
+            fraction = if (overview.status == GoalPaceStatus.Empty) 0f else overview.percent / 100f,
+            color = statusColor,
+            centerAlpha = 0.5f,
+            modifier = Modifier.size(88.dp),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (overview.status == GoalPaceStatus.Empty) {
+                    LifeText("—", LifePlusType.section, color = statusColor)
+                } else {
+                    CountUpText(
+                        target = overview.percent.toDouble(),
+                        ready = true,
+                        replayKey = "total-goals|$selectedDate|${overview.percent}",
+                        style = LifePlusType.section,
+                        color = statusColor,
+                        format = { "${it.roundToInt()}%" },
+                    )
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            LifeText(
+                stringResource(R.string.total_goals_title),
+                LifePlusType.section,
+                color = LocalLifePlusColors.current.ink,
+            )
+            LifeText(
+                statusLabel,
+                LifePlusType.label,
+                color = statusColor,
+            )
+            if (overview.totalCount > 0) {
+                LifeText(
+                    stringResource(
+                        R.string.total_goals_met,
+                        overview.metCount,
+                        overview.totalCount,
+                    ),
+                    LifePlusType.caption,
+                    color = LocalLifePlusColors.current.readableMuted(),
+                )
+            }
+            LifeText(
+                tip,
+                LifePlusType.caption,
+                color = statusColor,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun goalPaceColor(status: GoalPaceStatus): Color {
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
+    return when (status) {
+        GoalPaceStatus.Critical -> if (dark) Color(0xFFFF8A80) else Color(0xFFC62828)
+        GoalPaceStatus.Behind -> if (dark) Color(0xFFFFB74D) else Color(0xFFE65100)
+        GoalPaceStatus.OnTrack -> if (dark) Color(0xFF80CBC4) else Color(0xFF00796B)
+        GoalPaceStatus.Complete -> if (dark) Color(0xFFA5D6A7) else Color(0xFF2E7D32)
+        GoalPaceStatus.Empty -> colors.readableMuted()
+    }
+}
+
+@Composable
+private fun totalGoalsTip(overview: TotalGoalsOverview): String = when {
+    overview.status == GoalPaceStatus.Empty ->
+        stringResource(R.string.total_goals_empty)
+    overview.status == GoalPaceStatus.Complete || overview.focusTitle == null ->
+        stringResource(R.string.total_goals_complete)
+    overview.focusKind == TotalGoalsOverview.FocusKind.CutBack ->
+        stringResource(R.string.total_goals_cut_back, overview.focusTitle)
+    else -> stringResource(
+        R.string.total_goals_do_more,
+        overview.focusTitle.orEmpty(),
+        overview.focusPercent ?: 0,
+    )
+}
+
+@Composable
 private fun ItemCard(
     state: TodayUiState,
     onEvent: (TodayEvent) -> Unit,
     phoneAccess: PhoneAccessState,
 ) {
     val defaultItems = remember(state.items) { state.items.filter { it.hasGoal } }
-    val groups = remember(defaultItems) {
-        groupByTrackingCategory(defaultItems) { it.category }
+    val groups = remember(defaultItems, state.categoryOrder) {
+        groupByTrackingCategory(defaultItems, { it.category }, state.categoryOrder)
     }
     var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
     LaunchedEffect(groups) {
@@ -387,7 +521,7 @@ private fun ItemCard(
                 LifeText(
                     categoryDisplayTitle(key),
                     LifePlusType.label,
-                    color = LocalLifePlusColors.current.sun,
+                    color = LocalLifePlusColors.current.labelAccent(),
                     modifier = Modifier
                         .padding(top = 4.dp)
                         .semantics { heading() },
@@ -1209,40 +1343,16 @@ private fun NoteActionButton(
     soft: Boolean = false,
     emphasized: Boolean = false,
 ) {
-    val colors = LocalLifePlusColors.current
-    val shape = RoundedCornerShape(14.dp)
-    val dark = colors.isDarkUi()
-    val background = when {
-        emphasized -> Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
-        soft -> null
-        dark -> Brush.horizontalGradient(listOf(Color(0xFF2A2440), Color(0xFF322C4A)))
-        else -> Brush.horizontalGradient(listOf(Color(0xFFFFF3E0), Color(0xFFFFE0B8)))
-    }
-    val base = Modifier
-        .heightIn(min = 36.dp)
-        .clip(shape)
-        .then(
-            if (background != null) Modifier.background(background)
-            else Modifier.background(Color.Transparent),
-        )
-        .border(
-            width = 1.dp,
-            color = colors.sun.copy(alpha = if (emphasized) 0.25f else 0.55f),
-            shape = shape,
-        )
-        .clickable(onClick = onClick)
-        .semantics { contentDescription = label }
-        .padding(horizontal = 14.dp, vertical = 7.dp)
-    Box(base, contentAlignment = Alignment.Center) {
+    GlossyButtonSurface(
+        onClick = onClick,
+        filled = emphasized,
+        compact = true,
+        contentDescription = label,
+    ) {
         LifeText(
             label,
             LifePlusType.label,
-            color = when {
-                emphasized -> colors.onSun
-                soft -> colors.muted
-                dark -> colors.ink
-                else -> colors.sun
-            },
+            color = if (soft && !emphasized) LocalLifePlusColors.current.muted else glossyButtonInk(emphasized),
         )
     }
 }
@@ -1254,16 +1364,15 @@ private fun TimerTextButton(
 ) {
     val label = stringResource(if (active) R.string.session_stop_short else R.string.session_start_short)
     val description = stringResource(if (active) R.string.session_stop else R.string.session_start)
-    LifeText(
-        label,
-        LifePlusType.caption,
-        color = LocalLifePlusColors.current.sun,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = description }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
+    GlossyButtonSurface(
+        onClick = onClick,
+        filled = active,
+        compact = true,
+        contentDescription = description,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+    ) {
+        LifeText(label, LifePlusType.caption, color = glossyButtonInk(active))
+    }
 }
 
 @Composable
@@ -1272,22 +1381,16 @@ private fun CategoryChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LocalLifePlusColors.current
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .heightIn(min = 36.dp)
-            .clip(shape)
-            .background(if (selected) colors.sun else Color.Transparent)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = label }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+    GlossyButtonSurface(
+        onClick = onClick,
+        filled = selected,
+        compact = true,
+        contentDescription = label,
     ) {
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) colors.onSun else colors.muted,
+            color = if (selected) glossyButtonInk(true) else LocalLifePlusColors.current.readableMuted(),
         )
     }
 }
@@ -1300,40 +1403,18 @@ internal fun CompactChip(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val colors = LocalLifePlusColors.current
-    val dark = colors.isDarkUi()
-    val shape = RoundedCornerShape(if (compact) 12.dp else 14.dp)
-    val base = modifier
-        .heightIn(min = if (compact) 28.dp else 40.dp)
-        .clip(shape)
-    val filledSurface = if (filled) {
-        base.background(
-            Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030))),
-        )
-    } else if (dark) {
-        base.background(Color(0xFF2A2440))
-    } else {
-        base.background(Color(0xFFFFF3E0))
-    }
-    Box(
-        filledSurface
-            .border(1.dp, colors.sun.copy(alpha = if (filled) 0.35f else if (dark) 0.45f else 0.55f), shape)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = label }
-            .padding(
-                horizontal = if (compact) 10.dp else 14.dp,
-                vertical = if (compact) 4.dp else 8.dp,
-            ),
-        contentAlignment = Alignment.Center,
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = modifier,
+        filled = filled,
+        compact = compact,
+        contentDescription = label,
     ) {
         LifeText(
             label,
             if (compact) LifePlusType.caption else LifePlusType.label,
-            color = when {
-                filled -> colors.onSun
-                dark -> colors.ink
-                else -> colors.sun
-            },
+            color = glossyButtonInk(filled),
+            maxLines = 1,
         )
     }
 }

@@ -31,9 +31,15 @@ fun categoryDisplayTitle(category: String): String = when (category.lowercase())
 fun <T> groupByTrackingCategory(
     items: List<T>,
     categoryOf: (T) -> String,
+    categoryOrder: List<String> = TrackingCategoryOrder,
 ): List<Pair<String, List<T>>> {
     val grouped = items.groupBy { categoryOf(it).lowercase() }
     val ordered = LinkedHashMap<String, List<T>>()
+    categoryOrder.forEach { raw ->
+        val key = raw.trim().lowercase()
+        if (key.isEmpty()) return@forEach
+        grouped[key]?.takeIf { it.isNotEmpty() }?.let { ordered[key] = it }
+    }
     TrackingCategoryOrder.forEach { key ->
         grouped[key]?.takeIf { it.isNotEmpty() }?.let { ordered[key] = it }
     }

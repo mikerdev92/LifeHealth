@@ -15,6 +15,8 @@ data class ProfileEntity(
     val weightKg: Double? = null,
     val bloodGroup: String? = null,
     val metric: Boolean = true,
+    /** Custom photo key (`file:…`) or null for the default avatar. */
+    val avatarKey: String? = null,
 )
 
 @Entity(

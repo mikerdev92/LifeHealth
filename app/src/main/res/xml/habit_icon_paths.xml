@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="habit_icon_capture"
+        path="habit_icon_capture/" />
+    <cache-path
+        name="profile_avatar_capture"
+        path="profile_avatar_capture/" />
+</paths>

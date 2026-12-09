@@ -64,6 +64,8 @@ import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
+import com.health.lifeplus.ui.theme.labelAccent
+import com.health.lifeplus.ui.theme.readableMuted
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -122,6 +124,7 @@ fun StatsScreen(
                     today = state.today,
                     locale = locale,
                     phoneAccess = phoneAccess.access,
+                    categoryOrder = state.categoryOrder,
                     onChartType = viewModel::setChartType,
                 )
             }
@@ -137,13 +140,14 @@ private fun StatsChartList(
     today: LocalDate,
     locale: Locale,
     phoneAccess: PhoneAccessState,
+    categoryOrder: List<String>,
     onChartType: (StatsChartType) -> Unit,
 ) {
     val activeItems = remember(items) {
         items.filter { it.item.goal != null && it.item.goalType != GoalType.NONE }
     }
-    val groups = remember(activeItems) {
-        groupByTrackingCategory(activeItems) { it.item.category }
+    val groups = remember(activeItems, categoryOrder) {
+        groupByTrackingCategory(activeItems, { it.item.category }, categoryOrder)
     }
     var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
     LaunchedEffect(groups) {
@@ -242,7 +246,7 @@ private fun StatsCategoryChip(
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) colors.onSun else colors.muted,
+            color = if (selected) colors.onSun else colors.readableMuted(),
         )
     }
 }
@@ -383,7 +387,7 @@ private fun PeriodChip(
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) colors.onSun else colors.muted,
+            color = if (selected) colors.onSun else colors.readableMuted(),
         )
     }
 }
@@ -444,7 +448,7 @@ private fun HabitStatsCard(
             LifeText(
                 categoryDisplayTitle(stats.item.category),
                 LifePlusType.label,
-                color = colors.sun,
+                color = colors.labelAccent(),
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },

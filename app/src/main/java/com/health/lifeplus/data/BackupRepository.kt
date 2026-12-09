@@ -224,6 +224,7 @@ private fun ProfileEntity.toJson() = JSONObject().apply {
     put("weightKg", weightKg)
     put("bloodGroup", bloodGroup)
     put("metric", metric)
+    put("avatarKey", avatarKey)
 }
 
 private fun JSONObject.toProfile() = ProfileEntity(
@@ -235,6 +236,7 @@ private fun JSONObject.toProfile() = ProfileEntity(
     weightKg = if (has("weightKg") && !isNull("weightKg")) getDouble("weightKg") else null,
     bloodGroup = optString("bloodGroup").ifEmpty { null },
     metric = optBoolean("metric", true),
+    avatarKey = optString("avatarKey").ifEmpty { null },
 )
 
 private fun TrackingItemEntity.toJson() = JSONObject().apply {

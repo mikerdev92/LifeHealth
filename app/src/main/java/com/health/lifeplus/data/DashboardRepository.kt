@@ -289,6 +289,7 @@ class DashboardRepository @Inject constructor(
         category = category,
         enabled = enabled,
         goal = goal,
+        unitLabel = unitLabel,
     )
 
     private fun TrackingItemEntity.toDash() = DashItem(

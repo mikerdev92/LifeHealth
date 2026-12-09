@@ -9,4 +9,5 @@ data class CatalogHabit(
     val category: String,
     val enabled: Boolean,
     val goal: Double? = null,
+    val unitLabel: String = "",
 )

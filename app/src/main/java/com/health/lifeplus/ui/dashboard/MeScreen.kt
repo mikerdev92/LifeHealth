@@ -62,13 +62,29 @@ import com.health.lifeplus.ui.onboarding.ProfileFormSun
 import com.health.lifeplus.ui.onboarding.ProfileGenderStep
 import com.health.lifeplus.ui.onboarding.ProfileMeasureStep
 import com.health.lifeplus.ui.onboarding.ProfileNameStep
-import com.health.lifeplus.ui.onboarding.ProfileUnitsStep
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.health.lifeplus.domain.ProfileAvatars
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 private enum class SettingsDestination {
     Hub,
@@ -89,7 +105,6 @@ private enum class ProfileField {
     Height,
     Weight,
     Blood,
-    Units,
 }
 
 @Composable
@@ -238,6 +253,9 @@ private fun MeProfileRoot(
                     profile = active,
                     missing = missing,
                     onEditField = onEditField,
+                    onAvatarUri = { viewModel.setProfileAvatarFromUri(active.id, it) },
+                    onAvatarPath = { viewModel.setProfileAvatarFromPath(active.id, it) },
+                    onAvatarClear = { viewModel.clearProfileAvatar(active.id) },
                 )
             }
             CompactChip(
@@ -257,6 +275,9 @@ private fun ActiveProfileCard(
     profile: ProfileEntity,
     missing: String,
     onEditField: (ProfileField) -> Unit,
+    onAvatarUri: (android.net.Uri) -> Unit,
+    onAvatarPath: (String) -> Unit,
+    onAvatarClear: () -> Unit,
 ) {
     Column(
         Modifier
@@ -267,7 +288,13 @@ private fun ActiveProfileCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            HabitOrb(iconKey = "person", tint = LocalLifePlusColors.current.sun, diameter = 52.dp)
+            ProfileAvatarEditor(
+                avatarKey = profile.avatarKey,
+                diameter = 56.dp,
+                onPickUri = onAvatarUri,
+                onPickPath = onAvatarPath,
+                onClear = onAvatarClear,
+            )
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 ProfileInfoRow(
                     label = stringResource(R.string.profile_edit_name),
@@ -303,11 +330,170 @@ private fun ActiveProfileCard(
             profile.bloodGroup ?: missing,
             onClick = { onEditField(ProfileField.Blood) },
         )
-        ProfileInfoRow(
-            stringResource(R.string.profile_edit_units),
-            if (profile.metric) stringResource(R.string.units_metric) else stringResource(R.string.units_imperial),
-            onClick = { onEditField(ProfileField.Units) },
+    }
+}
+
+@Composable
+private fun ProfileAvatarImage(
+    avatarKey: String?,
+    diameter: Dp,
+) {
+    val context = LocalContext.current
+    val painter = remember(avatarKey) {
+        ProfileAvatars.decode(context, avatarKey)?.asImageBitmap()?.let { BitmapPainter(it) }
+    }
+    if (painter != null) {
+        Image(
+            painter = painter,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(diameter)
+                .clip(CircleShape),
         )
+    } else {
+        HabitOrb(
+            iconKey = "person",
+            tint = LocalLifePlusColors.current.sun,
+            diameter = diameter,
+        )
+    }
+}
+
+@Composable
+private fun ProfileAvatarEditor(
+    avatarKey: String?,
+    diameter: Dp,
+    onPickUri: (android.net.Uri) -> Unit,
+    onPickPath: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    val context = LocalContext.current
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var capturePath by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val pickGallery = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) onPickUri(uri)
+        showPicker = false
+    }
+    val takePicture = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture(),
+    ) { ok ->
+        val path = capturePath
+        capturePath = null
+        if (ok && !path.isNullOrBlank()) onPickPath(path)
+        showPicker = false
+    }
+    val requestCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.profile_avatar_camera_denied),
+                Toast.LENGTH_SHORT,
+            ).show()
+            return@rememberLauncherForActivityResult
+        }
+        val file = ProfileAvatars.createCaptureFile(context)
+        capturePath = file.absolutePath
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.habit_icon_files",
+            file,
+        )
+        takePicture.launch(uri)
+    }
+
+    fun launchCamera() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            val file = ProfileAvatars.createCaptureFile(context)
+            capturePath = file.absolutePath
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.habit_icon_files",
+                file,
+            )
+            takePicture.launch(uri)
+        } else {
+            requestCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    Box(
+        Modifier
+            .size(diameter)
+            .clip(CircleShape)
+            .clickable { showPicker = true },
+        contentAlignment = Alignment.Center,
+    ) {
+        ProfileAvatarImage(avatarKey = avatarKey, diameter = diameter)
+    }
+
+    if (showPicker) {
+        val colors = LocalLifePlusColors.current
+        Dialog(
+            onDismissRequest = { showPicker = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = 360.dp)
+                    .fillMaxWidth(0.9f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(colors.glass.copy(alpha = 0.98f))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ProfileAvatarImage(avatarKey = avatarKey, diameter = 72.dp)
+                LifeText(stringResource(R.string.profile_avatar_change), LifePlusType.section)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CompactChip(
+                        label = stringResource(R.string.profile_avatar_upload),
+                        filled = false,
+                        onClick = { pickGallery.launch("image/*") },
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                    )
+                    CompactChip(
+                        label = stringResource(R.string.profile_avatar_camera),
+                        filled = false,
+                        onClick = { launchCamera() },
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                    )
+                }
+                if (ProfileAvatars.isCustom(avatarKey)) {
+                    CompactChip(
+                        label = stringResource(R.string.profile_avatar_remove),
+                        filled = false,
+                        onClick = {
+                            onClear()
+                            showPicker = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        compact = true,
+                    )
+                }
+                CompactChip(
+                    label = stringResource(R.string.cancel),
+                    filled = true,
+                    onClick = { showPicker = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
+                )
+            }
+        }
     }
 }
 
@@ -502,7 +688,7 @@ private fun ProfileSwitcherDialog(
                             .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        HabitOrb("person", colors.sun, diameter = 36.dp)
+                        ProfileAvatarImage(avatarKey = profile.avatarKey, diameter = 36.dp)
                         LifeText(
                             profile.name,
                             LifePlusType.section,
@@ -557,7 +743,6 @@ private fun ProfileFieldEditDialog(
         mutableStateOf(profile.weightKg?.toInt() ?: 60)
     }
     var blood by rememberSaveable(profile.id, field) { mutableStateOf(profile.bloodGroup) }
-    var metric by rememberSaveable(profile.id, field) { mutableStateOf(profile.metric) }
 
     val canSave = when (field) {
         ProfileField.Name -> name.isNotBlank()
@@ -566,7 +751,6 @@ private fun ProfileFieldEditDialog(
         ProfileField.Height -> true
         ProfileField.Weight -> true
         ProfileField.Blood -> !blood.isNullOrBlank()
-        ProfileField.Units -> true
     }
 
     val colors = LocalLifePlusColors.current
@@ -636,7 +820,6 @@ private fun ProfileFieldEditDialog(
                         onSelected = { weightKg = it },
                     )
                     ProfileField.Blood -> ProfileBloodStep(blood) { blood = it }
-                    ProfileField.Units -> ProfileUnitsStep(metric) { metric = it }
                 }
                 }
             }
@@ -647,7 +830,6 @@ private fun ProfileFieldEditDialog(
                 ProfileField.Height -> stringResource(R.string.profile_edit_height)
                 ProfileField.Weight -> stringResource(R.string.profile_edit_weight)
                 ProfileField.Blood -> stringResource(R.string.profile_edit_blood)
-                ProfileField.Units -> stringResource(R.string.profile_edit_units)
             }
             val savedMessage = stringResource(R.string.me_profile_updated, fieldLabel)
             Row(
@@ -683,7 +865,6 @@ private fun ProfileFieldEditDialog(
                                 ProfileField.Height -> current.copy(heightCm = heightCm.toDouble())
                                 ProfileField.Weight -> current.copy(weightKg = weightKg.toDouble())
                                 ProfileField.Blood -> current.copy(bloodGroup = blood)
-                                ProfileField.Units -> current.copy(metric = metric)
                             }
                         }
                         onSaved(savedMessage)
@@ -808,7 +989,7 @@ private fun ManageProfilesPage(
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HabitOrb("person", colors.sun, diameter = 36.dp)
+                    ProfileAvatarImage(avatarKey = profile.avatarKey, diameter = 36.dp)
                     Column(Modifier.padding(start = 10.dp).weight(1f)) {
                         LifeText(profile.name, LifePlusType.section)
                         if (selected) {
@@ -891,6 +1072,9 @@ private fun ManageProfilesPage(
                     missing = missing,
                     onDismiss = { editId = null },
                     onEditField = { editField = it.name },
+                    onAvatarUri = { viewModel.setProfileAvatarFromUri(target.id, it) },
+                    onAvatarPath = { viewModel.setProfileAvatarFromPath(target.id, it) },
+                    onAvatarClear = { viewModel.clearProfileAvatar(target.id) },
                 )
             }
         }
@@ -903,6 +1087,9 @@ private fun ManageProfileEditSheet(
     missing: String,
     onDismiss: () -> Unit,
     onEditField: (ProfileField) -> Unit,
+    onAvatarUri: (android.net.Uri) -> Unit,
+    onAvatarPath: (String) -> Unit,
+    onAvatarClear: () -> Unit,
 ) {
     val colors = LocalLifePlusColors.current
     BackHandler(onBack = onDismiss)
@@ -933,8 +1120,19 @@ private fun ManageProfileEditSheet(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LifeText(stringResource(R.string.profile_edit_title), LifePlusType.section)
-            LifeText(profile.name, LifePlusType.caption, muted = true)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProfileAvatarEditor(
+                    avatarKey = profile.avatarKey,
+                    diameter = 52.dp,
+                    onPickUri = onAvatarUri,
+                    onPickPath = onAvatarPath,
+                    onClear = onAvatarClear,
+                )
+                Column(Modifier.padding(start = 12.dp)) {
+                    LifeText(stringResource(R.string.profile_edit_title), LifePlusType.section)
+                    LifeText(profile.name, LifePlusType.caption, muted = true)
+                }
+            }
             Column(
                 Modifier
                     .heightIn(max = 360.dp)
@@ -970,15 +1168,6 @@ private fun ManageProfileEditSheet(
                     stringResource(R.string.profile_edit_blood),
                     profile.bloodGroup ?: missing,
                     onClick = { onEditField(ProfileField.Blood) },
-                )
-                ProfileInfoRow(
-                    stringResource(R.string.profile_edit_units),
-                    if (profile.metric) {
-                        stringResource(R.string.units_metric)
-                    } else {
-                        stringResource(R.string.units_imperial)
-                    },
-                    onClick = { onEditField(ProfileField.Units) },
                 )
             }
             CompactChip(

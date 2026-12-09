@@ -29,6 +29,33 @@ class ItemsRepository @Inject constructor(
         database.items().delete(profileId, itemId)
     }
 
+    /** Swaps sort order with the previous/next habit in the same category. */
+    suspend fun moveWithinCategory(profileId: Long, itemId: Long, towardEarlier: Boolean) {
+        val items = database.items().allForProfile(profileId).filter { !it.archived }
+        val item = items.firstOrNull { it.id == itemId } ?: return
+        val siblings = items
+            .filter { it.category.equals(item.category, ignoreCase = true) }
+            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        val idx = siblings.indexOfFirst { it.id == itemId }
+        val otherIdx = if (towardEarlier) idx - 1 else idx + 1
+        if (idx < 0 || otherIdx !in siblings.indices) return
+        val a = siblings[idx]
+        val b = siblings[otherIdx]
+        if (a.sortOrder == b.sortOrder) {
+            val reordered = siblings.toMutableList()
+            java.util.Collections.swap(reordered, idx, otherIdx)
+            val base = siblings.minOf { it.sortOrder }
+            reordered.forEachIndexed { i, habit ->
+                if (habit.sortOrder != base + i) {
+                    database.items().update(habit.copy(sortOrder = base + i))
+                }
+            }
+        } else {
+            database.items().update(a.copy(sortOrder = b.sortOrder))
+            database.items().update(b.copy(sortOrder = a.sortOrder))
+        }
+    }
+
     /** Creates a custom habit. Disabled until a goal is set. */
     suspend fun createCustomHabit(
         profileId: Long,

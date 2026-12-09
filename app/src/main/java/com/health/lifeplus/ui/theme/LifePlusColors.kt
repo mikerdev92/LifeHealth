@@ -231,3 +231,27 @@ fun resolveLifePlusColors(palette: com.health.lifeplus.data.preferences.LifePale
 val LocalLifePlusColors = staticCompositionLocalOf { SunsetDark }
 
 fun LifePlusColors.isDarkUi(): Boolean = ink.red + ink.green + ink.blue > 2.1f
+
+/**
+ * Group/section label color that stays readable on glass/cards in every appearance.
+ * Light modes use near-[ink] (pale [sun] washes out on cream backgrounds).
+ */
+fun LifePlusColors.labelAccent(): Color =
+    if (isDarkUi()) {
+        sun
+    } else {
+        ink
+    }
+
+/** Secondary text with enough contrast over translucent glass. */
+fun LifePlusColors.readableMuted(): Color =
+    if (isDarkUi()) {
+        muted
+    } else {
+        Color(
+            red = (muted.red * 0.55f + ink.red * 0.45f).coerceIn(0f, 1f),
+            green = (muted.green * 0.55f + ink.green * 0.45f).coerceIn(0f, 1f),
+            blue = (muted.blue * 0.55f + ink.blue * 0.45f).coerceIn(0f, 1f),
+            alpha = 1f,
+        )
+    }

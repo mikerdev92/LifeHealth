@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.item
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
@@ -7,16 +9,20 @@ import com.health.lifeplus.data.ItemsRepository
 import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.local.TrackingItemEntity
 import com.health.lifeplus.domain.HabitIconOptions
+import com.health.lifeplus.domain.HabitIcons
 import com.health.lifeplus.domain.hasCustomGoalMarker
 import com.health.lifeplus.domain.withCustomGoalMarker
 import com.health.lifeplus.domain.withoutCustomGoalMarker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class EditItemUiState(
     val loading: Boolean = true,
@@ -37,6 +43,7 @@ class EditItemViewModel @Inject constructor(
     private val itemsRepository: ItemsRepository,
     private val profilesRepository: ProfilesRepository,
     private val dashboardRepository: DashboardRepository,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
     private var itemId: Long = 0L
     private var entity: TrackingItemEntity? = null
@@ -111,6 +118,25 @@ class EditItemViewModel @Inject constructor(
         }
     }
     fun setIconKey(v: String) = _state.update { it.copy(iconKey = v) }
+
+    fun importIcon(uri: Uri) {
+        viewModelScope.launch {
+            val key = withContext(Dispatchers.IO) {
+                HabitIcons.importFromUri(appContext, uri)
+            } ?: return@launch
+            _state.update { it.copy(iconKey = key) }
+        }
+    }
+
+    fun importIconFile(path: String) {
+        viewModelScope.launch {
+            val key = withContext(Dispatchers.IO) {
+                HabitIcons.importFromFile(appContext, java.io.File(path))
+            } ?: return@launch
+            _state.update { it.copy(iconKey = key) }
+        }
+    }
+
     fun setEnabled(v: Boolean) {
         _state.update { current ->
             val canEnable = current.builtInKey != null || current.goal.toDoubleOrNull() != null

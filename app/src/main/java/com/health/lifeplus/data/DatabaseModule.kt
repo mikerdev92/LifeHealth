@@ -17,7 +17,10 @@ object DatabaseModule {
     @Singleton
     fun database(@ApplicationContext context: Context): LifePlusDatabase {
         return Room.databaseBuilder(context, LifePlusDatabase::class.java, "lifeplus.db")
-            .addMigrations(com.health.lifeplus.data.local.MIGRATION_1_2)
+            .addMigrations(
+                com.health.lifeplus.data.local.MIGRATION_1_2,
+                com.health.lifeplus.data.local.MIGRATION_2_3,
+            )
             .build()
     }
 }

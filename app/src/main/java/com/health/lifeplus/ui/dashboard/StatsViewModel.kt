@@ -6,9 +6,11 @@ import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.DeviceClock
 import com.health.lifeplus.data.PhoneActivitySyncRepository
 import com.health.lifeplus.data.ProfilesRepository
+import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.domain.PeriodBundle
 import com.health.lifeplus.domain.StatsChartType
 import com.health.lifeplus.domain.StatsPeriod
+import com.health.lifeplus.domain.TrackingCategoryOrder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -43,6 +45,7 @@ data class StatsUiState(
     val to: LocalDate = LocalDate.now(),
     val today: LocalDate = LocalDate.now(),
     val bundle: PeriodBundle? = null,
+    val categoryOrder: List<String> = TrackingCategoryOrder,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,6 +54,7 @@ class StatsViewModel @Inject constructor(
     private val repository: DashboardRepository,
     private val profilesRepository: ProfilesRepository,
     private val phoneActivitySyncRepository: PhoneActivitySyncRepository,
+    private val preferences: PreferencesRepository,
     private val clock: DeviceClock,
 ) : ViewModel() {
     private val frequency = MutableStateFlow(StatsPeriod.DAY)
@@ -73,7 +77,8 @@ class StatsViewModel @Inject constructor(
         rangeFlow,
         chartType,
         bundleFlow,
-    ) { range, chart, bundle ->
+        preferences.observeHabitCategoryOrder(),
+    ) { range, chart, bundle, categoryOrder ->
         StatsUiState(
             loading = false,
             frequency = range.frequency,
@@ -82,6 +87,7 @@ class StatsViewModel @Inject constructor(
             to = range.to,
             today = clock.today(),
             bundle = bundle,
+            categoryOrder = categoryOrder,
         )
     }.stateIn(
         viewModelScope,

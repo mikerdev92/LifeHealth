@@ -1,5 +1,10 @@
 package com.health.lifeplus.ui.item
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,14 +41,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
 import com.health.lifeplus.domain.HabitIconOptions
+import com.health.lifeplus.domain.HabitIcons
+import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.dashboard.CompactChip
@@ -58,6 +68,7 @@ import com.health.lifeplus.ui.onboarding.ProfileFormTrack
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
+import com.health.lifeplus.ui.theme.itemColor
 
 @Composable
 fun EditItemScreen(
@@ -167,45 +178,13 @@ fun EditItemScreen(
                 )
 
                 LifeText(stringResource(R.string.edit_item_icon), LifePlusType.section)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HabitIconOptions.forEach { option ->
-                        val selected = state.iconKey == option.key ||
-                            legacyMatches(state.iconKey, option.key)
-                        Box(
-                            Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) colors.sun.copy(alpha = 0.28f)
-                                    else if (colors.isDarkUi()) Color(0xFF2A2440)
-                                    else Color.White.copy(alpha = 0.45f),
-                                )
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(2.dp, ProfileFormSun, RoundedCornerShape(12.dp))
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .clickable { viewModel.setIconKey(option.key) }
-                                .padding(6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(option.resId),
-                                contentDescription = option.label,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
+                HabitIconPicker(
+                    iconKey = state.iconKey,
+                    colorKey = state.colorKey,
+                    onPickGallery = viewModel::importIcon,
+                    onPickCameraFile = viewModel::importIconFile,
+                    onSelectPreset = viewModel::setIconKey,
+                )
 
                 Row(
                     Modifier.fillMaxWidth(),
@@ -251,6 +230,162 @@ fun EditItemScreen(
             },
         )
     }
+    }
+}
+
+@Composable
+private fun HabitIconPicker(
+    iconKey: String,
+    colorKey: String,
+    onPickGallery: (android.net.Uri) -> Unit,
+    onPickCameraFile: (String) -> Unit,
+    onSelectPreset: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val customSelected = HabitIcons.isCustomFileIcon(iconKey)
+    var capturePath by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val pickGallery = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) onPickGallery(uri)
+    }
+    val takePicture = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture(),
+    ) { ok ->
+        val path = capturePath
+        capturePath = null
+        if (ok && !path.isNullOrBlank()) onPickCameraFile(path)
+    }
+    val requestCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.edit_item_icon_camera_denied),
+                Toast.LENGTH_SHORT,
+            ).show()
+            return@rememberLauncherForActivityResult
+        }
+        val file = HabitIcons.createCaptureFile(context)
+        capturePath = file.absolutePath
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.habit_icon_files",
+            file,
+        )
+        takePicture.launch(uri)
+    }
+
+    fun launchCamera() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            val file = HabitIcons.createCaptureFile(context)
+            capturePath = file.absolutePath
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.habit_icon_files",
+                file,
+            )
+            takePicture.launch(uri)
+        } else {
+            requestCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (customSelected) {
+                IconChoiceCell(
+                    selected = true,
+                    onClick = {},
+                ) {
+                    HabitOrb(
+                        iconKey = iconKey,
+                        tint = itemColor(colorKey),
+                        diameter = 36.dp,
+                    )
+                }
+            }
+            HabitIconOptions.forEach { option ->
+                val selected = iconKey == option.key || legacyMatches(iconKey, option.key)
+                IconChoiceCell(
+                    selected = selected,
+                    onClick = { onSelectPreset(option.key) },
+                ) {
+                    Image(
+                        painter = painterResource(option.resId),
+                        contentDescription = option.label,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp),
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CompactChip(
+                label = stringResource(R.string.edit_item_icon_upload),
+                filled = false,
+                onClick = { pickGallery.launch("image/*") },
+                modifier = Modifier.weight(1f),
+                compact = true,
+            )
+            CompactChip(
+                label = stringResource(R.string.edit_item_icon_camera),
+                filled = false,
+                onClick = { launchCamera() },
+                modifier = Modifier.weight(1f),
+                compact = true,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IconChoiceCell(
+    selected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) colors.sun.copy(alpha = 0.28f)
+                else if (colors.isDarkUi()) Color(0xFF2A2440)
+                else Color.White.copy(alpha = 0.45f),
+            )
+            .then(
+                if (selected) {
+                    Modifier.border(2.dp, ProfileFormSun, RoundedCornerShape(12.dp))
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 

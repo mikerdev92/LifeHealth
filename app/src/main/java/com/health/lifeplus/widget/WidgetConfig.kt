@@ -1,7 +1,7 @@
 package com.health.lifeplus.widget
 
 import com.health.lifeplus.data.local.WidgetInstanceEntity
-import com.health.lifeplus.data.preferences.LifePalette
+import com.health.lifeplus.data.preferences.AppEnvironment
 
 const val WIDGET_DESIGNER_TEMPLATE_ID = -1
 
@@ -20,7 +20,7 @@ enum class WidgetSurfaceStyle {
 data class WidgetConfig(
     val layoutSize: WidgetLayoutSize = WidgetLayoutSize.MEDIUM,
     val style: WidgetSurfaceStyle = WidgetSurfaceStyle.GLASS,
-    val palette: String = LifePalette.SUNSET.name,
+    val palette: String = AppEnvironment.LIGHT.name,
     val opacityPercent: Int = 88,
     val profileMode: String = "active",
     val profileId: Long? = null,
@@ -47,7 +47,7 @@ fun WidgetInstanceEntity.toConfig(): WidgetConfig {
     return WidgetConfig(
         layoutSize = size,
         style = surface,
-        palette = LifePalette.fromStored(palette).name,
+        palette = storedWidgetEnvironment(palette).name,
         opacityPercent = opacity,
         profileMode = if (profileMode.startsWith("fixed")) "fixed" else "active",
         profileId = fixedProfile,
@@ -74,8 +74,20 @@ fun WidgetConfig.toEntity(appWidgetId: Int): WidgetInstanceEntity {
         profileMode = mode,
         profileId = if (mode.startsWith("fixed")) profileId else null,
         itemIdsCsv = itemIds.joinToString(","),
-        palette = LifePalette.fromStored(palette).name,
+        palette = storedWidgetEnvironment(palette).name,
         style = "${style.name.lowercase()}:${layoutSize.name.lowercase()}:" +
             "${opacityPercent.coerceIn(40, 100)}:$flags",
     )
+}
+
+fun storedWidgetEnvironment(value: String?): AppEnvironment {
+    AppEnvironment.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }?.let { return it }
+    return when (value?.uppercase()) {
+        "SUNSET" -> AppEnvironment.SUMMER
+        "TWILIGHT" -> AppEnvironment.GIRL
+        "FOREST" -> AppEnvironment.SPRING
+        "OCEAN" -> AppEnvironment.BOY
+        "AURORA" -> AppEnvironment.WINTER
+        else -> AppEnvironment.LIGHT
+    }
 }

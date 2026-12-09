@@ -48,6 +48,7 @@ import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.readableMuted
 
 private enum class ShellTab {
     Today,
@@ -130,7 +131,7 @@ private fun LifeBottomBar(
 ) {
     Row(
         modifier = modifier
-            .height(72.dp)
+            .height(80.dp)
             .glassSurface(28.dp)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -165,12 +166,12 @@ private fun TabButton(
     onClick: () -> Unit,
 ) {
     val colors = LocalLifePlusColors.current
-    val tint = if (selected) colors.sun else colors.muted
+    val tint = if (selected) colors.ink else colors.readableMuted()
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val plump by animateFloatAsState(
-        targetValue = if (hovered || pressed) 1.16f else 1f,
+        targetValue = if (hovered || pressed) 1.12f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -179,7 +180,7 @@ private fun TabButton(
     )
     Column(
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 56.dp)
             .graphicsLayer {
                 scaleX = plump
                 scaleY = plump
@@ -195,12 +196,13 @@ private fun TabButton(
                 this.selected = selected
                 contentDescription = label
             }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         BrandIcon(
             key = icon,
-            modifier = Modifier.size(if (selected) 30.dp else 26.dp),
+            modifier = Modifier.size(if (selected) 40.dp else 36.dp),
         )
         LifeText(label, LifePlusType.caption, color = tint, maxLines = 1)
     }

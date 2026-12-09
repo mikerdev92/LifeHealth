@@ -9,9 +9,11 @@ import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.SessionsRepository
 import com.health.lifeplus.data.StepSyncRepository
 import com.health.lifeplus.data.WriteUndo
+import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.domain.PresentedEntry
 import com.health.lifeplus.domain.PresentedFeature
 import com.health.lifeplus.domain.PresentedItem
+import com.health.lifeplus.domain.TrackingCategoryOrder
 import com.health.lifeplus.domain.formatPlain
 import com.health.lifeplus.domain.model.UndoKind
 import com.health.lifeplus.domain.presentToday
@@ -65,6 +67,7 @@ data class TodayUiState(
     val undoKind: UndoKind? = null,
     val sessionConfirms: List<SessionConfirmUi> = emptyList(),
     val sessionMessage: String? = null,
+    val categoryOrder: List<String> = TrackingCategoryOrder,
 )
 
 sealed interface TodayEvent {
@@ -97,6 +100,7 @@ class TodayViewModel @Inject constructor(
     private val sessionsRepository: SessionsRepository,
     private val phoneActivitySyncRepository: PhoneActivitySyncRepository,
     private val stepSyncRepository: StepSyncRepository,
+    private val preferences: PreferencesRepository,
     private val clock: DeviceClock,
 ) : ViewModel() {
     private val day = MutableStateFlow(clock.today())
@@ -114,9 +118,10 @@ class TodayViewModel @Inject constructor(
             sessionsRepository.observeActive(profileId),
             sessionsRepository.observeNeedsConfirmation(profileId),
             chrome,
-        ) { snapshot, sessions, pending, overlay ->
+            preferences.observeHabitCategoryOrder(),
+        ) { snapshot, sessions, pending, overlay, categoryOrder ->
             val activeIds = sessions.map { it.itemId }.toSet()
-            toUi(snapshot, overlay, activeIds, pending)
+            toUi(snapshot, overlay, activeIds, pending, categoryOrder)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
@@ -261,6 +266,7 @@ class TodayViewModel @Inject constructor(
         overlay: Chrome,
         activeSessionItemIds: Set<Long>,
         pendingSessions: List<com.health.lifeplus.data.local.SessionEntity>,
+        categoryOrder: List<String>,
     ): TodayUiState {
         val locale = Locale.getDefault()
         val presentation = presentToday(snapshot, locale)
@@ -302,6 +308,7 @@ class TodayViewModel @Inject constructor(
                 SessionConfirmUi(sessionId = session.id, itemTitle = title)
             },
             sessionMessage = overlay.sessionMessage,
+            categoryOrder = categoryOrder,
         )
     }
 

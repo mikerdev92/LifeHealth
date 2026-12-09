@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,7 +41,9 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.health.lifeplus.R
 import com.health.lifeplus.data.preferences.LockCredentialKind
+import com.health.lifeplus.ui.components.GlossyButtonSurface
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.glossyButtonInk
 import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.theme.LifePlusType
@@ -303,42 +306,20 @@ private fun PinKey(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
 ) {
-    val colors = LocalLifePlusColors.current
-    val dark = colors.isDarkUi()
-    val shape = RoundedCornerShape(16.dp)
-    val surface = when {
-        kind == PinKeyKind.Confirm && emphasized -> Modifier.background(
-            Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030))),
-        )
-        kind == PinKeyKind.Confirm -> Modifier.background(if (dark) Color(0xFF3A2E22) else Color(0xFFFFE0B2))
-        kind == PinKeyKind.Clear -> Modifier.background(if (dark) Color(0xFF2A2440) else Color.White)
-        dark -> Modifier.background(Color(0xFF2A2440))
-        else -> Modifier.background(Color.White)
-    }
-    val border = when (kind) {
-        PinKeyKind.Confirm -> colors.sun
-        PinKeyKind.Clear -> colors.sun.copy(alpha = 0.85f)
-        PinKeyKind.Number -> colors.sun.copy(alpha = 0.7f)
-    }
-    val textColor = when {
-        kind == PinKeyKind.Confirm && emphasized -> colors.onSun
-        kind == PinKeyKind.Confirm -> colors.ink
-        dark -> colors.ink
-        else -> Color(0xFF3D3428)
-    }
-    Box(
-        modifier
-            .height(52.dp)
-            .clip(shape)
-            .then(surface)
-            .border(1.5.dp, border, shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    val filled = kind == PinKeyKind.Confirm && emphasized
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = modifier.height(52.dp),
+        filled = filled,
+        shape = RoundedCornerShape(16.dp),
+        minHeight = 52.dp,
+        contentPadding = PaddingValues(horizontal = 4.dp),
+        contentDescription = label,
     ) {
         LifeText(
             label,
             if (kind == PinKeyKind.Number) LifePlusType.section else LifePlusType.label,
-            color = textColor,
+            color = glossyButtonInk(filled),
             maxLines = 1,
         )
     }

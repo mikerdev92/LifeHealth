@@ -4,8 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.ProfilesRepository
-import com.health.lifeplus.data.preferences.LifePalette
+import com.health.lifeplus.data.preferences.AppEnvironment
 import com.health.lifeplus.widget.WIDGET_DESIGNER_TEMPLATE_ID
+import com.health.lifeplus.widget.storedWidgetEnvironment
 import com.health.lifeplus.widget.WidgetConfig
 import com.health.lifeplus.widget.WidgetLayoutSize
 import com.health.lifeplus.widget.WidgetRepository
@@ -25,6 +26,10 @@ import kotlinx.coroutines.launch
 data class DesignerItem(
     val id: Long,
     val title: String,
+    val iconKey: String,
+    val colorKey: String,
+    val unitLabel: String,
+    val goal: Double?,
     val selected: Boolean,
     val orderIndex: Int,
 )
@@ -32,7 +37,7 @@ data class DesignerItem(
 data class WidgetDesignerState(
     val layoutSize: WidgetLayoutSize = WidgetLayoutSize.MEDIUM,
     val style: WidgetSurfaceStyle = WidgetSurfaceStyle.GLASS,
-    val palette: LifePalette = LifePalette.SUNSET,
+    val environment: AppEnvironment = AppEnvironment.LIGHT,
     val opacityPercent: Int = 88,
     val showProgress: Boolean = true,
     val showDate: Boolean = true,
@@ -66,15 +71,17 @@ class WidgetDesignerViewModel @Inject constructor(
         val selectedSet = selectedIds.toSet()
         val byId = catalog.filter { it.enabled }.associateBy { it.id }
         val orderedSelected = selectedIds.mapIndexedNotNull { index, id ->
-            byId[id]?.let { DesignerItem(it.id, it.title, selected = true, orderIndex = index) }
+            byId[id]?.let {
+                DesignerItem(it.id, it.title, it.iconKey, it.colorKey, it.unitLabel, it.goal, selected = true, orderIndex = index)
+            }
         }
         val rest = catalog.filter { it.enabled && it.id !in selectedSet }.map {
-            DesignerItem(it.id, it.title, selected = false, orderIndex = Int.MAX_VALUE)
+            DesignerItem(it.id, it.title, it.iconKey, it.colorKey, it.unitLabel, it.goal, selected = false, orderIndex = Int.MAX_VALUE)
         }
         WidgetDesignerState(
             layoutSize = config.layoutSize,
             style = config.style,
-            palette = LifePalette.fromStored(config.palette),
+            environment = storedWidgetEnvironment(config.palette),
             opacityPercent = config.opacityPercent,
             showProgress = config.showProgress,
             showDate = config.showDate,
@@ -102,8 +109,8 @@ class WidgetDesignerViewModel @Inject constructor(
         clearSaved()
     }
 
-    fun setPalette(palette: LifePalette) {
-        draft.update { it.copy(palette = palette.name) }
+    fun setEnvironment(environment: AppEnvironment) {
+        draft.update { it.copy(palette = environment.name) }
         clearSaved()
     }
 
