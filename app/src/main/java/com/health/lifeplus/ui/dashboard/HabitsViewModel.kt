@@ -4,20 +4,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.CatalogHabit
 import com.health.lifeplus.data.DashboardRepository
+import com.health.lifeplus.data.ItemsRepository
 import com.health.lifeplus.data.ProfilesRepository
+import com.health.lifeplus.data.preferences.PreferencesRepository
+import com.health.lifeplus.domain.TrackingCategoryOrder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class HabitsUiState(
     val loading: Boolean = true,
     val habits: List<CatalogHabit> = emptyList(),
+    val customGroups: Set<String> = emptySet(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -25,15 +29,70 @@ data class HabitsUiState(
 class HabitsViewModel @Inject constructor(
     private val repository: DashboardRepository,
     private val profilesRepository: ProfilesRepository,
+    private val itemsRepository: ItemsRepository,
+    private val preferences: PreferencesRepository,
 ) : ViewModel() {
     val uiState: StateFlow<HabitsUiState> = profilesRepository.activeProfileId
-        .flatMapLatest { id -> repository.observeCatalog(id).map { HabitsUiState(loading = false, habits = it) } }
+        .flatMapLatest { id ->
+            combine(
+                repository.observeCatalog(id),
+                preferences.observeCustomHabitGroups(),
+            ) { habits, customGroups ->
+                HabitsUiState(loading = false, habits = habits, customGroups = customGroups)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitsUiState())
 
-    fun setEnabled(itemId: Long, enabled: Boolean) {
+    fun addHabitGroup(name: String) {
         viewModelScope.launch {
-            val profileId = profilesRepository.ensureActiveProfile()
-            repository.setHabitEnabled(profileId, itemId, enabled)
+            preferences.addCustomHabitGroup(name)
         }
+    }
+
+    fun deleteHabitGroup(category: String, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            val key = category.trim().lowercase()
+            if (key.isEmpty()) return@launch
+            val habits = uiState.value.habits.filter { it.category.lowercase() == key }
+            if (habits.any { it.builtInKey != null }) return@launch
+            val profileId = profilesRepository.ensureActiveProfile()
+            habits.forEach { itemsRepository.delete(profileId, it.id) }
+            preferences.removeCustomHabitGroup(category)
+            // Also remove if stored under lowercase key variants
+            preferences.removeCustomHabitGroup(key)
+            onDone()
+        }
+    }
+
+    fun deleteHabit(itemId: Long, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            val habit = uiState.value.habits.firstOrNull { it.id == itemId } ?: return@launch
+            if (habit.builtInKey != null) return@launch
+            val profileId = profilesRepository.ensureActiveProfile()
+            itemsRepository.delete(profileId, itemId)
+            onDone()
+        }
+    }
+
+    fun canDeleteGroup(category: String, state: HabitsUiState = uiState.value): Boolean {
+        val key = category.trim().lowercase()
+        val habits = state.habits.filter { it.category.lowercase() == key }
+        if (habits.any { it.builtInKey != null }) return false
+        val isCustom = state.customGroups.any { it.trim().lowercase() == key }
+        // Allow deleting empty custom groups, or groups that only contain custom habits.
+        return isCustom || (habits.isNotEmpty() && habits.all { it.builtInKey == null })
+    }
+
+    /** Only groups that already have habits, plus custom groups the user created. */
+    fun categoriesFor(state: HabitsUiState): List<String> {
+        val used = state.habits.map { it.category.lowercase() }.toSet()
+        val custom = state.customGroups.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        val ordered = LinkedHashSet<String>()
+        TrackingCategoryOrder.forEach { key ->
+            if (key in used || key in custom) ordered += key
+        }
+        custom.forEach { ordered += it }
+        used.forEach { ordered += it }
+        return ordered.toList()
     }
 }

@@ -44,6 +44,7 @@ import com.health.lifeplus.domain.ItemPeriodStats
 import com.health.lifeplus.domain.StatsChartType
 import com.health.lifeplus.domain.StatsPeriod
 import com.health.lifeplus.domain.TrendLabel
+import com.health.lifeplus.domain.model.GoalType
 import com.health.lifeplus.domain.bucketDayPoints
 import com.health.lifeplus.domain.buildStatsAdvice
 import com.health.lifeplus.domain.categoryDisplayTitle
@@ -137,8 +138,11 @@ private fun StatsChartList(
     phoneAccess: PhoneAccessState,
     onChartType: (StatsChartType) -> Unit,
 ) {
-    val groups = remember(items) {
-        groupByTrackingCategory(items) { it.item.category }
+    val activeItems = remember(items) {
+        items.filter { it.item.goal != null && it.item.goalType != GoalType.NONE }
+    }
+    val groups = remember(activeItems) {
+        groupByTrackingCategory(activeItems) { it.item.category }
     }
     var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
     LaunchedEffect(groups) {
@@ -452,7 +456,7 @@ private fun HabitStatsCard(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            HabitOrb(stats.item.iconKey, tint, diameter = 40.dp)
+            HabitOrb(stats.item.iconKey, tint, diameter = 52.dp)
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LifeText(stats.item.title, LifePlusType.section, modifier = Modifier.weight(1f))

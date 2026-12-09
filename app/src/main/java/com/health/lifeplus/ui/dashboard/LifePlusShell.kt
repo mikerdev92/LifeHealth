@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,9 +40,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
 import com.health.lifeplus.ui.components.BrandIcon
-import com.health.lifeplus.ui.components.DashboardIconButton
 import com.health.lifeplus.ui.components.GoalCelebrateOverlay
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.ShiningQuickAddButton
 import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.components.rememberMotionEnabled
@@ -129,7 +128,6 @@ private fun LifeBottomBar(
     onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalLifePlusColors.current
     Row(
         modifier = modifier
             .height(72.dp)
@@ -145,14 +143,10 @@ private fun LifeBottomBar(
         TabButton("stats", stringResource(R.string.tab_stats), selected == ShellTab.Stats) {
             onSelect(ShellTab.Stats)
         }
-        DashboardIconButton(
-            icon = painterResource(R.drawable.ic_art_plus),
-            contentDescription = quickAddLabel,
+        ShiningQuickAddButton(
             onClick = onQuickAdd,
-            container = colors.sun,
-            iconTint = colors.onSun,
-            diameter = 58.dp,
-            artwork = true,
+            contentDescription = quickAddLabel,
+            diameter = 46.dp,
         )
         TabButton("spark", stringResource(R.string.tab_insights), selected == ShellTab.Insights) {
             onSelect(ShellTab.Insights)

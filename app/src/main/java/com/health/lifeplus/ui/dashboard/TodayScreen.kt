@@ -171,10 +171,7 @@ fun LifePlusPageHeader(
 ) {
     val settingsDescription = stringResource(R.string.open_settings)
     Row(modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            PageBackIcon(onBack)
-        }
-        BrandIcon("leaf", Modifier.size(42.dp))
+        ShiningSproutLogo(Modifier.size(58.dp))
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             LifeText(title, LifePlusType.section, modifier = Modifier.semantics { heading() })
             LifeText(subtitle, LifePlusType.caption, muted = true)
@@ -190,6 +187,9 @@ fun LifePlusPageHeader(
             ) {
                 BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
             }
+        }
+        if (onBack != null) {
+            PageBackIcon(onBack)
         }
     }
 }
@@ -446,7 +446,7 @@ private fun ItemRow(
         label = "iconPulseScale",
     )
     val overPulse = if (item.aboveGoal && motion) pulseAnim else 1f
-    val iconDiameter = 48.dp
+    val iconDiameter = 56.dp
     val stepGap = 14.dp
     val stepDiameter = (iconDiameter - stepGap) / 2 * 1.25f
     val stepRowWidth = stepDiameter * 2 + stepGap
@@ -574,7 +574,7 @@ private fun ItemRow(
 private fun ItemBadge(
     iconKey: String,
     tint: Color,
-    diameter: Dp = 34.dp,
+    diameter: Dp = 40.dp,
     modifier: Modifier = Modifier,
 ) {
     HabitOrb(iconKey = iconKey, tint = tint, diameter = diameter, modifier = modifier)
@@ -690,7 +690,7 @@ private fun OverviewRing(item: PresentedItem, selectedDate: LocalDate) {
         modifier = Modifier.width(76.dp).semantics { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HabitOrb(iconKey = item.iconKey, tint = tint, diameter = 28.dp)
+        HabitOrb(iconKey = item.iconKey, tint = tint, diameter = 36.dp)
         GlowProgressRing(
             fraction = if (percent == null) 0f else item.barFraction,
             color = if (item.aboveGoal) itemColor("coral") else tint,
@@ -840,7 +840,7 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ItemBadge("steps", tint, diameter = 44.dp)
+            ItemBadge("steps", tint, diameter = 52.dp)
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 LifeText(
                     stringResource(R.string.steps_progress),
@@ -1098,7 +1098,7 @@ private fun TimelineEvent(
                 drawCircle(Color.White, radius = 1.6.dp.toPx(), center = Offset(x, y))
             }
         }
-        ItemBadge(entry.iconKey, tint, 22.dp)
+        ItemBadge(entry.iconKey, tint, 28.dp)
         LifeText(
             entry.headline,
             LifePlusType.caption,
@@ -1283,11 +1283,12 @@ internal fun CompactChip(
     filled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val colors = LocalLifePlusColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(if (compact) 12.dp else 14.dp)
     val base = modifier
-        .heightIn(min = 40.dp)
+        .heightIn(min = if (compact) 28.dp else 40.dp)
         .clip(shape)
     val filledSurface = if (filled) {
         base.background(
@@ -1301,10 +1302,17 @@ internal fun CompactChip(
             .border(1.dp, colors.sun.copy(alpha = if (filled) 0.35f else 0.55f), shape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 4.dp else 8.dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        LifeText(label, LifePlusType.label, color = if (filled) colors.onSun else colors.sun)
+        LifeText(
+            label,
+            if (compact) LifePlusType.caption else LifePlusType.label,
+            color = if (filled) colors.onSun else colors.sun,
+        )
     }
 }
 

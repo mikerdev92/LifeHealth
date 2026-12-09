@@ -41,7 +41,7 @@ import com.health.lifeplus.data.preferences.ThemeMode
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.dashboard.CompactChip
 import com.health.lifeplus.ui.dashboard.DashboardBarClearance
-import com.health.lifeplus.ui.dashboard.PageBackIcon
+import com.health.lifeplus.ui.dashboard.SettingsPageHeader
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
@@ -261,7 +261,11 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVi
     ) { granted ->
         if (granted) viewModel.setStepSyncEnabled(true)
     }
-    MeScaffold(stringResource(R.string.me_appearance), onBack) {
+    MeScaffold(
+        title = stringResource(R.string.me_appearance),
+        subtitle = stringResource(R.string.me_appearance_body),
+        onBack = onBack,
+    ) {
         val prefs by viewModel.prefs.collectAsStateWithLifecycle()
         PalettePicker(prefs.palette, viewModel::setPalette)
         ThemeModePicker(prefs.themeMode, viewModel::setThemeMode)
@@ -311,7 +315,11 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVi
 
 @Composable
 fun SecurityScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltViewModel()) {
-    MeScaffold(stringResource(R.string.me_privacy), onBack) {
+    MeScaffold(
+        title = stringResource(R.string.me_privacy),
+        subtitle = stringResource(R.string.me_privacy_body),
+        onBack = onBack,
+    ) {
         val prefs by viewModel.prefs.collectAsStateWithLifecycle()
         var pinDraft by rememberSaveable { mutableStateOf("") }
         LifeText(stringResource(R.string.security_pin_body), LifePlusType.body, muted = true)
@@ -459,7 +467,11 @@ fun ProfilesScreen(
     onEditActive: () -> Unit = {},
     viewModel: MeSettingsViewModel = hiltViewModel(),
 ) {
-    MeScaffold(stringResource(R.string.me_profile), onBack) {
+    MeScaffold(
+        title = stringResource(R.string.me_profile),
+        subtitle = stringResource(R.string.me_profile_body),
+        onBack = onBack,
+    ) {
         val profiles by viewModel.profiles.collectAsStateWithLifecycle()
         val activeId by viewModel.activeProfileId.collectAsStateWithLifecycle()
         var newName by rememberSaveable { mutableStateOf("") }
@@ -514,7 +526,11 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
     var newMinute by rememberSaveable { mutableStateOf(0) }
     var selectedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
-    MeScaffold(stringResource(R.string.me_reminders), onBack) {
+    MeScaffold(
+        title = stringResource(R.string.me_reminders),
+        subtitle = stringResource(R.string.me_reminders_body),
+        onBack = onBack,
+    ) {
         CompactChip(
             label = stringResource(R.string.reminder_quiet_hours),
             filled = prefs.quietHoursEnabled,
@@ -709,8 +725,11 @@ fun BackupScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltViewMo
             },
         )
     }
-    MeScaffold(stringResource(R.string.backup_title), onBack) {
-        LifeText(stringResource(R.string.backup_body), LifePlusType.body, muted = true)
+    MeScaffold(
+        title = stringResource(R.string.backup_title),
+        subtitle = stringResource(R.string.backup_body),
+        onBack = onBack,
+    ) {
         LifeText(stringResource(R.string.backup_passphrase_label), LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 8.dp))
         BasicTextField(
             value = passphrase,
@@ -749,7 +768,12 @@ fun BackupScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltViewMo
 }
 
 @Composable
-private fun MeScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+private fun MeScaffold(
+    title: String,
+    onBack: () -> Unit,
+    subtitle: String? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
         Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
@@ -763,10 +787,12 @@ private fun MeScaffold(title: String, onBack: () -> Unit, content: @Composable (
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = DashboardBarClearance),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-                PageBackIcon(onBack)
-                LifeText(title, LifePlusType.title, modifier = Modifier.padding(start = 4.dp))
-            }
+            SettingsPageHeader(
+                title = title,
+                subtitle = subtitle,
+                onBack = onBack,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
             Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp), content = { content() })
         }
     }

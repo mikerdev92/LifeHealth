@@ -17,12 +17,17 @@ import com.health.lifeplus.domain.StatsPeriod
 import com.health.lifeplus.domain.buildPeriodStats
 import com.health.lifeplus.domain.canApplyDelta
 import com.health.lifeplus.domain.dayTotal
+import com.health.lifeplus.domain.CatalogItem
+import com.health.lifeplus.domain.calculateDailyTargets
 import com.health.lifeplus.domain.defaultCatalog
 import com.health.lifeplus.domain.model.Aggregation
 import com.health.lifeplus.domain.model.GoalType
 import com.health.lifeplus.domain.previousBounds
 import com.health.lifeplus.domain.roundTo
+import com.health.lifeplus.domain.withPersonalizedGoal
+import com.health.lifeplus.domain.withoutCustomGoalMarker
 import com.health.lifeplus.domain.withinBounds
+import com.health.lifeplus.domain.ProfileMetrics
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -81,6 +86,49 @@ class DashboardRepository @Inject constructor(
 
     suspend fun setHabitEnabled(profileId: Long, itemId: Long, enabled: Boolean) {
         database.items().setEnabled(profileId, itemId, enabled)
+    }
+
+    /** Restores a built-in habit goal/step/icon from the personalized catalog default. */
+    suspend fun resetHabitGoalToDefault(profileId: Long, itemId: Long): Boolean {
+        val item = database.items().get(itemId) ?: return false
+        if (item.profileId != profileId) return false
+        val key = item.builtInKey ?: return false
+        val profile = database.profiles().get(profileId)
+        val metrics = ProfileMetrics(
+            gender = profile?.gender,
+            birthDate = profile?.birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            heightCm = profile?.heightCm,
+            weightKg = profile?.weightKg,
+        )
+        val targets = calculateDailyTargets(metrics)
+        val catalog = defaultCatalog()
+            .map { it.withPersonalizedGoal(targets) }
+            .firstOrNull { it.builtInKey == key }
+            ?: return false
+        database.items().update(
+            item.copy(
+                goal = catalog.goal,
+                goalType = catalog.goalType.name,
+                step = catalog.step,
+                iconKey = catalog.iconKey,
+                notes = item.notes.withoutCustomGoalMarker(),
+            ),
+        )
+        return true
+    }
+
+    suspend fun defaultCatalogValues(profileId: Long, builtInKey: String): CatalogItem? {
+        val profile = database.profiles().get(profileId)
+        val metrics = ProfileMetrics(
+            gender = profile?.gender,
+            birthDate = profile?.birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            heightCm = profile?.heightCm,
+            weightKg = profile?.weightKg,
+        )
+        val targets = calculateDailyTargets(metrics)
+        return defaultCatalog()
+            .map { it.withPersonalizedGoal(targets) }
+            .firstOrNull { it.builtInKey == builtInKey }
     }
 
     fun observePeriodStats(
@@ -240,6 +288,7 @@ class DashboardRepository @Inject constructor(
         colorKey = colorKey,
         category = category,
         enabled = enabled,
+        goal = goal,
     )
 
     private fun TrackingItemEntity.toDash() = DashItem(

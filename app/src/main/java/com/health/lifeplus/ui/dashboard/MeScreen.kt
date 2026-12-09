@@ -158,6 +158,7 @@ fun MeScreen(
 fun SettingsScreen() {
     var destName by rememberSaveable { mutableStateOf(SettingsDestination.Hub.name) }
     var editItemId by rememberSaveable { mutableStateOf(0L) }
+    var draftCategory by rememberSaveable { mutableStateOf("") }
     val dest = SettingsDestination.valueOf(destName)
 
     when (dest) {
@@ -167,6 +168,12 @@ fun SettingsScreen() {
         SettingsDestination.Habits -> HabitsScreen(
             onEditItem = { id ->
                 editItemId = id
+                draftCategory = ""
+                destName = SettingsDestination.EditItem.name
+            },
+            onAddHabit = { category ->
+                editItemId = 0L
+                draftCategory = category
                 destName = SettingsDestination.EditItem.name
             },
             onBack = { destName = SettingsDestination.Hub.name },
@@ -180,7 +187,11 @@ fun SettingsScreen() {
         SettingsDestination.WidgetDesigner -> WidgetDesignerMeScreen(onBack = { destName = SettingsDestination.Hub.name })
         SettingsDestination.EditItem -> EditItemScreen(
             itemId = editItemId,
-            onBack = { destName = SettingsDestination.Habits.name },
+            draftCategory = draftCategory.takeIf { editItemId <= 0L && it.isNotEmpty() },
+            onBack = {
+                draftCategory = ""
+                destName = SettingsDestination.Habits.name
+            },
         )
         SettingsDestination.Backup -> BackupScreen(onBack = { destName = SettingsDestination.Hub.name })
         SettingsDestination.Security -> SecurityScreen(onBack = { destName = SettingsDestination.Hub.name })
@@ -347,7 +358,7 @@ private fun MeSettingsHub(
                 .padding(top = 8.dp, bottom = DashboardBarClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LifePlusPageHeader(
+            SettingsPageHeader(
                 title = stringResource(R.string.settings_title),
                 subtitle = stringResource(R.string.settings_intro),
             )
@@ -710,7 +721,6 @@ private fun MeRow(
     index: Int,
     onClick: (() -> Unit)? = null,
 ) {
-    val colors = LocalLifePlusColors.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -724,9 +734,6 @@ private fun MeRow(
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             LifeText(title, LifePlusType.section)
             LifeText(body, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 4.dp))
-        }
-        if (onClick != null) {
-            LifeText("›", LifePlusType.section, color = colors.sun)
         }
     }
 }
@@ -770,13 +777,11 @@ private fun ManageProfilesPage(
                 .padding(top = 8.dp, bottom = DashboardBarClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PageBackIcon(onBack)
-                Column(Modifier.padding(start = 4.dp)) {
-                    LifeText(stringResource(R.string.manage_profiles), LifePlusType.section)
-                    LifeText(stringResource(R.string.manage_profiles_body), LifePlusType.caption, muted = true)
-                }
-            }
+            SettingsPageHeader(
+                title = stringResource(R.string.manage_profiles),
+                subtitle = stringResource(R.string.manage_profiles_body),
+                onBack = onBack,
+            )
             profiles.forEach { profile ->
                 val switchedMessage = stringResource(R.string.me_profile_switched, profile.name)
                 val selected = profile.id == activeId

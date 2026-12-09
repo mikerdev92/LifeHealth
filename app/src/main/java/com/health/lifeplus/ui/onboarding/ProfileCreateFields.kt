@@ -289,10 +289,12 @@ fun NumberWheelPicker(
     modifier: Modifier = Modifier,
     labelOf: (Int) -> String = { it.toString() },
     caption: String? = null,
+    visibleCount: Int = 5,
+    itemHeight: androidx.compose.ui.unit.Dp = PickerItemHeight,
 ) {
-    val itemHeightPx = with(LocalDensity.current) { PickerItemHeight.toPx() }
-    val visibleCount = 5
-    val listHeight = PickerItemHeight * visibleCount
+    val rows = visibleCount.coerceAtLeast(3).let { if (it % 2 == 0) it + 1 else it }
+    val itemHeightPx = with(LocalDensity.current) { itemHeight.toPx() }
+    val listHeight = itemHeight * rows
     val selectedIndex = values.indexOf(selected).coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
     val fling = rememberSnapFlingBehavior(lazyListState = listState)
@@ -329,7 +331,7 @@ fun NumberWheelPicker(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(PickerItemHeight)
+                    .height(itemHeight)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.7f)),
             )
@@ -339,7 +341,7 @@ fun NumberWheelPicker(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    vertical = PickerItemHeight * ((visibleCount - 1) / 2),
+                    vertical = itemHeight * ((rows - 1) / 2),
                 ),
             ) {
                 itemsIndexed(values, key = { _, value -> value }) { index, value ->
@@ -352,7 +354,7 @@ fun NumberWheelPicker(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(PickerItemHeight)
+                            .height(itemHeight)
                             .graphicsLayer {
                                 this.alpha = alpha
                                 scaleX = scale

@@ -19,7 +19,7 @@ import com.health.lifeplus.R
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.dashboard.CompactChip
-import com.health.lifeplus.ui.dashboard.PageBackIcon
+import com.health.lifeplus.ui.dashboard.SettingsPageHeader
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.widget.WidgetLayoutSize
@@ -33,14 +33,12 @@ fun WidgetDesignerScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = LocalLifePlusColors.current
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-            PageBackIcon(onBack)
-            LifeText(
-                stringResource(R.string.widget_designer_title),
-                LifePlusType.title,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+        SettingsPageHeader(
+            title = stringResource(R.string.widget_designer_title),
+            subtitle = stringResource(R.string.me_widgets_body),
+            onBack = onBack,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
         Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LifeText(stringResource(R.string.widget_preview), LifePlusType.section)
             WidgetPreviewCard(state)

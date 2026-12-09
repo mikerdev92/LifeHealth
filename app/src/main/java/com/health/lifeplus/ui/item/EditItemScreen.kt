@@ -1,85 +1,393 @@
 package com.health.lifeplus.ui.item
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
+import com.health.lifeplus.domain.HabitIconOptions
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.dashboard.CompactChip
 import com.health.lifeplus.ui.dashboard.DashboardBarClearance
-import com.health.lifeplus.ui.dashboard.PageBackIcon
+import com.health.lifeplus.ui.dashboard.SettingsPageHeader
+import com.health.lifeplus.ui.onboarding.NumberWheelPicker
+import com.health.lifeplus.ui.onboarding.ProfileFormField
+import com.health.lifeplus.ui.onboarding.ProfileFormInk
+import com.health.lifeplus.ui.onboarding.ProfileFormMuted
+import com.health.lifeplus.ui.onboarding.ProfileFormSun
+import com.health.lifeplus.ui.onboarding.ProfileFormTrack
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 
 @Composable
 fun EditItemScreen(
     itemId: Long,
+    draftCategory: String? = null,
     onBack: () -> Unit,
     viewModel: EditItemViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(itemId) { viewModel.load(itemId) }
+    LaunchedEffect(itemId, draftCategory) { viewModel.load(itemId, draftCategory) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = LocalLifePlusColors.current
+    val goalValues = remember { (0..500).toList() }
+    val stepValues = remember { (1..100).toList() }
+    val goalSelected = state.goal.toDoubleOrNull()?.toInt()?.coerceIn(0, 500) ?: 0
+    val stepSelected = state.step.toDoubleOrNull()?.toInt()?.coerceIn(1, 100) ?: 1
+    val isCustom = state.builtInKey == null
+    val canToggle = !isCustom || state.goal.toDoubleOrNull() != null
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = DashboardBarClearance),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(top = 8.dp)
+            .padding(bottom = DashboardBarClearance)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PageBackIcon(onBack)
-            LifeText(
-                stringResource(R.string.edit_item_title),
-                LifePlusType.title,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
-        Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(stringResource(R.string.edit_item_name), state.title, viewModel::setTitle)
-            Field(stringResource(R.string.edit_item_goal), state.goal, viewModel::setGoal)
-            Field(stringResource(R.string.edit_item_step), state.step, viewModel::setStep)
-            LifeText(stringResource(R.string.edit_item_color), LifePlusType.section)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("water", "coffee", "steps", "sleep", "teal", "coral").forEach { key ->
-                    CompactChip(label = key, filled = state.colorKey == key, onClick = { viewModel.setColorKey(key) })
+        SettingsPageHeader(
+            title = stringResource(
+                if (state.isDraft) R.string.edit_item_new_title else R.string.edit_item_title,
+            ),
+            subtitle = stringResource(R.string.edit_item_body),
+            onBack = onBack,
+        )
+        if (state.loading) {
+            Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
+                LifeText(stringResource(R.string.loading_today), LifePlusType.body, muted = true)
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .glassSurface(22.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LifeText(
+                        stringResource(R.string.edit_item_name),
+                        LifePlusType.section,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HabitEnabledSwitch(
+                        checked = state.enabled,
+                        enabled = canToggle,
+                        onCheckedChange = viewModel::setEnabled,
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ProfileFormField)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    BasicTextField(
+                        value = state.title,
+                        onValueChange = viewModel::setTitle,
+                        singleLine = true,
+                        textStyle = LifePlusType.body.copy(color = colors.ink),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (!canToggle) {
+                    LifeText(
+                        stringResource(R.string.habit_needs_goal_hint),
+                        LifePlusType.caption,
+                        muted = true,
+                    )
+                }
+
+                HabitNumberField(
+                    label = stringResource(R.string.edit_item_goal),
+                    text = state.goal,
+                    onText = viewModel::setGoal,
+                    values = goalValues,
+                    selected = goalSelected,
+                    onSelected = { viewModel.setGoal(it.toString()) },
+                )
+
+                HabitNumberField(
+                    label = stringResource(R.string.edit_item_step),
+                    text = state.step,
+                    onText = viewModel::setStep,
+                    values = stepValues,
+                    selected = stepSelected,
+                    onSelected = { viewModel.setStep(it.toString()) },
+                )
+
+                LifeText(stringResource(R.string.edit_item_icon), LifePlusType.section)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HabitIconOptions.forEach { option ->
+                        val selected = state.iconKey == option.key ||
+                            legacyMatches(state.iconKey, option.key)
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (selected) ProfileFormSun.copy(alpha = 0.28f)
+                                    else Color.White.copy(alpha = 0.45f),
+                                )
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(2.dp, ProfileFormSun, RoundedCornerShape(12.dp))
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clickable { viewModel.setIconKey(option.key) }
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(option.resId),
+                                contentDescription = option.label,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CompactChip(
+                        label = stringResource(R.string.habit_reset),
+                        filled = false,
+                        onClick = viewModel::resetFields,
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                    )
+                    CompactChip(
+                        label = stringResource(R.string.save),
+                        filled = true,
+                        onClick = { viewModel.save(onBack) },
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                    )
+                }
+
+                if (state.canDelete) {
+                    CompactChip(
+                        label = stringResource(R.string.habit_delete),
+                        filled = false,
+                        onClick = { confirmDelete = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        compact = true,
+                    )
                 }
             }
-            CompactChip(
-                label = if (state.enabled) stringResource(R.string.habit_off_today) else stringResource(R.string.habit_on_today),
-                filled = state.enabled,
-                onClick = { viewModel.setEnabled(!state.enabled) },
-            )
-            CompactChip(label = stringResource(R.string.save), filled = true, onClick = { viewModel.save(onBack) })
-            CompactChip(label = stringResource(R.string.edit_item_archive), filled = false, onClick = { viewModel.archive(onBack) })
         }
+    }
+
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = stringResource(R.string.habit_delete_confirm_title),
+            body = stringResource(R.string.habit_delete_confirm_body),
+            onDismiss = { confirmDelete = false },
+            onConfirm = {
+                confirmDelete = false
+                viewModel.delete(onBack)
+            },
+        )
+    }
     }
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit) {
-    LifeText(label, LifePlusType.section)
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        textStyle = LifePlusType.body.copy(color = LocalLifePlusColors.current.ink),
-    )
+private fun HabitNumberField(
+    label: String,
+    text: String,
+    onText: (String) -> Unit,
+    values: List<Int>,
+    selected: Int,
+    onSelected: (Int) -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    LifeText(label, LifePlusType.section, color = ProfileFormInk)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ProfileFormField)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.7f))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = onText,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = LifePlusType.body.copy(color = colors.ink),
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    Box {
+                        if (text.isEmpty()) {
+                            LifeText("0", LifePlusType.body, color = ProfileFormMuted)
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
+        NumberWheelPicker(
+            values = values,
+            selected = selected,
+            onSelected = onSelected,
+            modifier = Modifier.width(88.dp),
+            visibleCount = 3,
+            itemHeight = 32.dp,
+        )
+    }
+}
+
+@Composable
+private fun HabitEnabledSwitch(
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val trackColor = when {
+        !enabled -> ProfileFormTrack
+        checked -> ProfileFormSun
+        else -> ProfileFormTrack
+    }
+    Box(
+        Modifier
+            .width(46.dp)
+            .height(28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(trackColor)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(3.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
+    }
+}
+
+@Composable
+internal fun ConfirmDialog(
+    title: String,
+    body: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(colors.glass.copy(alpha = 0.98f))
+                .clickable(onClick = {})
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LifeText(title, LifePlusType.section)
+            LifeText(body, LifePlusType.body, muted = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactChip(
+                    label = stringResource(R.string.cancel),
+                    filled = false,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    compact = true,
+                )
+                CompactChip(
+                    label = stringResource(R.string.confirm_delete),
+                    filled = true,
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1f),
+                    compact = true,
+                )
+            }
+        }
+    }
+}
+
+private fun legacyMatches(current: String, optionKey: String): Boolean = when (current) {
+    "water" -> optionKey == "water_droplet"
+    "coffee" -> optionKey == "coffee_cup"
+    "cigarettes" -> optionKey == "cigarette"
+    "reading" -> optionKey == "reading_book"
+    "person" -> optionKey == "profile_user"
+    "spark" -> optionKey == "star_achievement"
+    "note" -> optionKey == "bell_reminder"
+    "leaf" -> optionKey == "plant_sprout"
+    else -> false
 }

@@ -59,8 +59,14 @@ interface TrackingItemDao {
     @Insert
     suspend fun insertAll(items: List<TrackingItemEntity>)
 
+    @Insert
+    suspend fun insert(item: TrackingItemEntity): Long
+
     @Update
     suspend fun update(item: TrackingItemEntity)
+
+    @Query("SELECT COALESCE(MAX(sortOrder), 0) FROM tracking_items WHERE profileId = :profileId")
+    suspend fun maxSortOrder(profileId: Long): Int
 
     @Query(
         "UPDATE tracking_items SET archived = :archived, enabled = CASE WHEN :archived = 1 THEN 0 ELSE enabled END " +

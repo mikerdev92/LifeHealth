@@ -45,6 +45,29 @@ class PreferencesRepository @Inject constructor(
         val UsageStatsSyncEnabled = booleanPreferencesKey("usage_stats_sync_enabled")
         val CelebratedGoals = stringSetPreferencesKey("celebrated_goals")
         val LastUnlocked = longPreferencesKey("last_unlocked_epoch")
+        val CustomHabitGroups = stringSetPreferencesKey("custom_habit_groups")
+    }
+
+    fun observeCustomHabitGroups(): Flow<Set<String>> =
+        context.dataStore.data.map { it[Keys.CustomHabitGroups].orEmpty() }
+
+    suspend fun addCustomHabitGroup(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CustomHabitGroups] = prefs[Keys.CustomHabitGroups].orEmpty() + trimmed
+        }
+    }
+
+    suspend fun removeCustomHabitGroup(name: String) {
+        val key = name.trim().lowercase()
+        if (key.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            val next = prefs[Keys.CustomHabitGroups].orEmpty()
+                .filterNot { it.trim().lowercase() == key }
+                .toSet()
+            prefs[Keys.CustomHabitGroups] = next
+        }
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
