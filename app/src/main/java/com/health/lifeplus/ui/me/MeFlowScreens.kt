@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,12 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -56,6 +60,8 @@ import com.health.lifeplus.data.preferences.LifePalette
 import com.health.lifeplus.data.preferences.LockCredentialKind
 import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.data.preferences.ThemeMode
+import com.health.lifeplus.ui.components.BrandIcon
+import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.dashboard.CompactChip
 import com.health.lifeplus.ui.dashboard.DashboardBarClearance
@@ -64,6 +70,7 @@ import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
+import com.health.lifeplus.ui.theme.itemColor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,6 +84,7 @@ import com.health.lifeplus.ui.widget.WidgetDesignerScreen
 import com.health.lifeplus.widget.refreshLifePlusWidgets
 import com.health.lifeplus.data.local.ProfileEntity
 import com.health.lifeplus.data.local.ReminderEntity
+import com.health.lifeplus.data.local.TrackingItemEntity
 import com.health.lifeplus.data.preferences.UserPreferences
 import com.health.lifeplus.reminder.ReminderScheduler
 import com.health.lifeplus.security.PinManager
@@ -970,76 +978,101 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
     var newMinute by rememberSaveable { mutableStateOf(0) }
     var selectedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
-    MeScaffold(
-        title = stringResource(R.string.me_reminders),
-        subtitle = stringResource(R.string.me_reminders_body),
-        onBack = onBack,
-    ) {
-        CompactChip(
-            label = stringResource(R.string.reminder_quiet_hours),
-            filled = prefs.quietHoursEnabled,
-            onClick = { viewModel.setQuietHours(!prefs.quietHoursEnabled, prefs.quietHoursStartMinute, prefs.quietHoursEndMinute) },
-        )
-        CompactChip(
-            label = stringResource(R.string.reminder_skip_goal_met),
-            filled = prefs.skipReminderWhenGoalMet,
-            onClick = { viewModel.setSkipReminderWhenGoalMet(!prefs.skipReminderWhenGoalMet) },
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        WeekdayMaskEditor(weekdayMask) { weekdayMask = it }
-        reminders.forEach { reminder ->
-            ReminderRowEditor(
-                reminder = reminder,
-                items = items,
-                onUpdate = { viewModel.updateReminder(it) },
-                onDelete = { viewModel.deleteReminder(profileId, reminder.id) },
-                onWeekdays = { mask -> viewModel.updateReminderWeekdays(reminder, mask) },
+    val linkedId = selectedItemId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .widthIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = DashboardBarClearance + 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SettingsPageHeader(
+                title = stringResource(R.string.me_reminders),
+                subtitle = stringResource(R.string.me_reminders_body),
+                onBack = onBack,
             )
-        }
-        LifeText(stringResource(R.string.reminder_new), LifePlusType.section, modifier = Modifier.padding(top = 8.dp))
-        BasicTextField(
-            value = label,
-            onValueChange = { label = it },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            textStyle = LifePlusType.body.copy(color = LocalLifePlusColors.current.ink),
-        )
-        LifeText(stringResource(R.string.reminder_linked_item), LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEach { item ->
+            Column(
+                Modifier.fillMaxWidth().glassSurface(22.dp).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ReminderSwitchRow(
+                    iconKey = "moon",
+                    label = stringResource(R.string.reminder_quiet_hours),
+                    checked = prefs.quietHoursEnabled,
+                    onClick = {
+                        viewModel.setQuietHours(
+                            !prefs.quietHoursEnabled,
+                            prefs.quietHoursStartMinute,
+                            prefs.quietHoursEndMinute,
+                        )
+                    },
+                )
+                ReminderSwitchRow(
+                    iconKey = "check",
+                    label = stringResource(R.string.reminder_skip_goal_met),
+                    checked = prefs.skipReminderWhenGoalMet,
+                    onClick = { viewModel.setSkipReminderWhenGoalMet(!prefs.skipReminderWhenGoalMet) },
+                )
+            }
+            LifeText(stringResource(R.string.reminder_yours), LifePlusType.section)
+            if (reminders.isEmpty()) {
+                LifeText(stringResource(R.string.reminder_empty), LifePlusType.body, muted = true)
+            }
+            reminders.forEach { reminder ->
+                ReminderRowEditor(
+                    reminder = reminder,
+                    items = items,
+                    onUpdate = { viewModel.updateReminder(it) },
+                    onDelete = { viewModel.deleteReminder(profileId, reminder.id) },
+                    onWeekdays = { mask -> viewModel.updateReminderWeekdays(reminder, mask) },
+                )
+            }
+            Column(
+                Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LifeText(stringResource(R.string.reminder_new), LifePlusType.section)
+                ReminderNameField(value = label, onValueChange = { label = it })
+                LifeText(stringResource(R.string.reminder_linked_item), LifePlusType.caption, muted = true)
+                if (items.isEmpty()) {
+                    LifeText(stringResource(R.string.reminder_no_items), LifePlusType.body, muted = true)
+                } else {
+                    LinkedItemPicker(
+                        items = items,
+                        selectedId = linkedId,
+                        onSelect = { selectedItemId = it },
+                    )
+                }
+                ReminderTimeEditor(hour = newHour, minute = newMinute) { hour, minute ->
+                    newHour = hour
+                    newMinute = minute
+                }
+                WeekdayMaskEditor(weekdayMask) { weekdayMask = it }
                 CompactChip(
-                    label = item.title,
-                    filled = selectedItemId == item.id,
-                    onClick = { selectedItemId = item.id },
+                    label = stringResource(R.string.reminder_add),
+                    filled = true,
+                    onClick = {
+                        if (label.isNotBlank()) {
+                            viewModel.addReminder(
+                                profileId,
+                                label.trim(),
+                                linkedId,
+                                newHour,
+                                newMinute,
+                                weekdayMask,
+                            )
+                            label = ""
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        ReminderTimeEditor(
-            hour = newHour,
-            minute = newMinute,
-            onChange = { h, m ->
-                newHour = h
-                newMinute = m
-            },
-        )
-        WeekdayMaskEditor(weekdayMask) { weekdayMask = it }
-        CompactChip(
-            label = stringResource(R.string.reminder_add),
-            filled = true,
-            onClick = {
-                if (label.isNotBlank()) {
-                    viewModel.addReminder(
-                        profileId,
-                        label.trim(),
-                        selectedItemId ?: items.firstOrNull()?.id,
-                        newHour,
-                        newMinute,
-                        weekdayMask,
-                    )
-                    label = ""
-                }
-            },
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
 
@@ -1557,21 +1590,236 @@ fun WidgetDesignerMeScreen(onBack: () -> Unit) {
 }
 
 @Composable
+private fun ReminderNameField(value: String, onValueChange: (String) -> Unit) {
+    val colors = LocalLifePlusColors.current
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (colors.isDarkUi()) Color(0xFF2A2440) else Color.White)
+            .border(1.dp, colors.sun.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        textStyle = LifePlusType.body.copy(color = colors.ink),
+        singleLine = true,
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) {
+                    LifeText(stringResource(R.string.reminder_name_hint), LifePlusType.body, muted = true)
+                }
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReminderSwitchRow(
+    iconKey: String,
+    label: String,
+    checked: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                if (checked) {
+                    Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
+                } else if (dark) {
+                    Brush.verticalGradient(listOf(Color(0xFF2A2440), Color(0xFF2A2440)))
+                } else {
+                    Brush.verticalGradient(listOf(Color.White, Color(0xFFFFF3E0)))
+                },
+            )
+            .border(1.dp, colors.sun.copy(alpha = 0.5f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BrandIcon(iconKey, Modifier.size(28.dp), contentDescription = label)
+        LifeText(
+            label,
+            LifePlusType.label,
+            color = if (checked) colors.onSun else colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+        ReminderKnob(checked)
+    }
+}
+
+@Composable
+private fun ReminderKnob(checked: Boolean) {
+    val colors = LocalLifePlusColors.current
+    Box(
+        Modifier
+            .size(width = 42.dp, height = 24.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (checked) colors.onSun.copy(alpha = 0.25f) else colors.sun.copy(alpha = 0.35f))
+            .padding(3.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .size(18.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(if (checked) colors.onSun else Color.White),
+        )
+    }
+}
+
+@Composable
+private fun LinkedItemPicker(
+    items: List<TrackingItemEntity>,
+    selectedId: Long?,
+    onSelect: (Long) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items.forEach { item ->
+            LinkedItemChip(
+                item = item,
+                selected = item.id == selectedId,
+                onClick = { onSelect(item.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinkedItemChip(
+    item: TrackingItemEntity,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier
+            .width(88.dp)
+            .clip(shape)
+            .background(
+                if (selected) {
+                    Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
+                } else if (dark) {
+                    Brush.verticalGradient(listOf(Color(0xFF2A2440), Color(0xFF2A2440)))
+                } else {
+                    Brush.verticalGradient(listOf(Color.White, Color(0xFFFFF6E8)))
+                },
+            )
+            .border(1.5.dp, colors.sun.copy(alpha = if (selected) 0.35f else 0.6f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        HabitOrb(
+            iconKey = item.iconKey,
+            tint = itemColor(item.colorKey),
+            diameter = 52.dp,
+            selected = selected,
+        )
+        LifeText(
+            item.title,
+            LifePlusType.caption.copy(textAlign = TextAlign.Center),
+            color = if (selected) colors.onSun else if (dark) colors.ink else Color(0xFF3D3428),
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
 private fun ReminderTimeEditor(hour: Int, minute: Int, onChange: (Int, Int) -> Unit) {
-    LifeText(stringResource(R.string.reminder_time_label), LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 8.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-        CompactChip(label = "−", filled = false, onClick = { onChange((hour + 23) % 24, minute) })
-        LifeText(stringResource(R.string.reminder_time_format, hour, minute), LifePlusType.section)
-        CompactChip(label = "+", filled = false, onClick = { onChange((hour + 1) % 24, minute) })
-        CompactChip(label = stringResource(R.string.reminder_minute_down), filled = false, onClick = { onChange(hour, (minute + 59) % 60) })
-        CompactChip(label = stringResource(R.string.reminder_minute_up), filled = false, onClick = { onChange(hour, (minute + 1) % 60) })
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BrandIcon("clock", Modifier.size(22.dp))
+            LifeText(stringResource(R.string.reminder_time_label), LifePlusType.section)
+            LifeText(
+                stringResource(R.string.reminder_time_format, hour, minute),
+                LifePlusType.section,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TimeDial(
+                caption = stringResource(R.string.reminder_hour),
+                value = hour,
+                onDown = { onChange((hour + 23) % 24, minute) },
+                onUp = { onChange((hour + 1) % 24, minute) },
+                modifier = Modifier.weight(1f),
+            )
+            TimeDial(
+                caption = stringResource(R.string.reminder_minute),
+                value = minute,
+                onDown = { onChange(hour, (minute + 59) % 60) },
+                onUp = { onChange(hour, (minute + 1) % 60) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimeDial(
+    caption: String,
+    value: Int,
+    onDown: () -> Unit,
+    onUp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLifePlusColors.current
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (colors.isDarkUi()) Color(0xFF2A2440) else Color.White)
+            .border(1.dp, colors.sun.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LifeText(caption, LifePlusType.caption, muted = true)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DialButton("−", onDown)
+            LifeText("%02d".format(value), LifePlusType.section)
+            DialButton("+", onUp)
+        }
+    }
+}
+
+@Composable
+private fun DialButton(label: String, onClick: () -> Unit) {
+    val colors = LocalLifePlusColors.current
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun)))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        LifeText(label, LifePlusType.section, color = colors.onSun)
     }
 }
 
 @Composable
 private fun ReminderRowEditor(
     reminder: ReminderEntity,
-    items: List<com.health.lifeplus.data.local.TrackingItemEntity>,
+    items: List<TrackingItemEntity>,
     onUpdate: (ReminderEntity) -> Unit,
     onDelete: () -> Unit,
     onWeekdays: (Int) -> Unit,
@@ -1579,43 +1827,95 @@ private fun ReminderRowEditor(
     var hour by rememberSaveable(reminder.id) { mutableStateOf(reminder.hour) }
     var minute by rememberSaveable(reminder.id) { mutableStateOf(reminder.minute) }
     var itemId by rememberSaveable(reminder.id) { mutableStateOf(reminder.itemId) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f)) {
-            LifeText(reminder.label, LifePlusType.section)
-            ReminderTimeEditor(hour, minute) { h, m ->
-                hour = h
-                minute = m
-                onUpdate(reminder.copy(hour = h, minute = m, itemId = itemId))
+    val linked = items.firstOrNull { it.id == itemId }
+    Column(
+        Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HabitOrb(
+                iconKey = linked?.iconKey ?: "clock",
+                tint = itemColor(linked?.colorKey ?: "coffee"),
+                diameter = 40.dp,
+                selected = true,
+            )
+            Column(Modifier.weight(1f)) {
+                LifeText(reminder.label, LifePlusType.section)
+                LifeText(stringResource(R.string.reminder_time_format, hour, minute), LifePlusType.caption, muted = true)
             }
-            LifeText(stringResource(R.string.reminder_linked_item), LifePlusType.caption, muted = true)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items.forEach { item ->
-                    CompactChip(
-                        label = item.title,
-                        filled = itemId == item.id,
-                        onClick = {
-                            itemId = item.id
-                            onUpdate(reminder.copy(hour = hour, minute = minute, itemId = item.id))
-                        },
-                    )
-                }
-            }
-            WeekdayMaskEditor(reminder.weekdayMask, onWeekdays)
+            CompactChip(label = stringResource(R.string.delete), filled = false, onClick = onDelete)
         }
-        CompactChip(label = stringResource(R.string.delete), filled = false, onClick = onDelete)
+        ReminderTimeEditor(hour, minute) { nextHour, nextMinute ->
+            hour = nextHour
+            minute = nextMinute
+            onUpdate(reminder.copy(hour = nextHour, minute = nextMinute, itemId = itemId))
+        }
+        LifeText(stringResource(R.string.reminder_linked_item), LifePlusType.caption, muted = true)
+        if (items.isEmpty()) {
+            LifeText(stringResource(R.string.reminder_no_items), LifePlusType.body, muted = true)
+        } else {
+            LinkedItemPicker(items, itemId) { id ->
+                itemId = id
+                onUpdate(reminder.copy(hour = hour, minute = minute, itemId = id))
+            }
+        }
+        WeekdayMaskEditor(reminder.weekdayMask, onWeekdays)
     }
 }
 
 @Composable
 private fun WeekdayMaskEditor(mask: Int, onChange: (Int) -> Unit) {
-    val days = listOf("M", "T", "W", "T", "F", "S", "S")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+    val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         days.forEachIndexed { index, label ->
             val bit = 1 shl index
             val on = mask and bit != 0
-            CompactChip(label = label, filled = on, onClick = {
-                onChange(if (on) mask and bit.inv() else mask or bit)
-            })
+            WeekdayChip(
+                label = label,
+                selected = on,
+                onClick = { onChange(if (on) mask and bit.inv() else mask or bit) },
+                modifier = Modifier.weight(1f),
+            )
         }
+    }
+}
+
+@Composable
+private fun WeekdayChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier
+            .heightIn(min = 40.dp)
+            .clip(shape)
+            .background(
+                if (selected) {
+                    Brush.verticalGradient(listOf(Color(0xFFFFE7B5), colors.sun, Color(0xFFE09030)))
+                } else if (dark) {
+                    Brush.verticalGradient(listOf(Color(0xFF2A2440), Color(0xFF2A2440)))
+                } else {
+                    Brush.verticalGradient(listOf(Color.White, Color(0xFFFFF3E0)))
+                },
+            )
+            .border(1.dp, colors.sun.copy(alpha = if (selected) 0.35f else 0.55f), shape)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        LifeText(
+            label,
+            LifePlusType.caption,
+            color = if (selected) colors.onSun else colors.ink,
+            maxLines = 1,
+        )
     }
 }

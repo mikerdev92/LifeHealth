@@ -383,6 +383,12 @@
     <string name="backup_bad_passphrase">Could not unlock this file. Check the passphrase.</string>
     <string name="backup_failed">Could not finish. %1$s</string>
     <string name="reminder_new">New reminder</string>
+    <string name="reminder_yours">Your reminders</string>
+    <string name="reminder_empty">No reminders yet. Add one below.</string>
+    <string name="reminder_name_hint">Reminder name</string>
+    <string name="reminder_no_items">Turn on a habit before linking a reminder.</string>
+    <string name="reminder_hour">Hour</string>
+    <string name="reminder_minute">Minute</string>
     <string name="reminder_linked_item">Linked item (for Log action)</string>
     <string name="reminder_time_label">Time</string>
     <string name="reminder_minute_down">−1 min</string>
