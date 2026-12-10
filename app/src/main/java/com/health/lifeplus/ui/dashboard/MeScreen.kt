@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.popupCard
 import com.health.lifeplus.ui.components.popupScrim
 import androidx.activity.compose.BackHandler
@@ -448,8 +449,7 @@ private fun ProfileAvatarEditor(
                 Modifier
                     .widthIn(max = 360.dp)
                     .fillMaxWidth(0.9f)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(colors.glass.copy(alpha = 0.98f))
+                    .liquidGlass(RoundedCornerShape(22.dp), strong = true)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -647,9 +647,7 @@ private fun ProfileSwitcherDialog(
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
                 .popupCard(RoundedCornerShape(28.dp))
-                .clip(RoundedCornerShape(28.dp))
-                .background(colors.glass.copy(alpha = 0.96f))
-                .border(1.dp, colors.sun.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+                .liquidGlass(RoundedCornerShape(28.dp), strong = true)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1116,9 +1114,7 @@ private fun ManageProfileEditSheet(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(colors.glass.copy(alpha = 0.98f))
-                .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .liquidGlass(RoundedCornerShape(28.dp), strong = true)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1347,9 +1343,7 @@ private fun ConfirmDeleteProfileDialog(
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
                 .popupCard(RoundedCornerShape(28.dp))
-                .clip(RoundedCornerShape(28.dp))
-                .background(colors.glass.copy(alpha = 0.98f))
-                .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                .liquidGlass(RoundedCornerShape(28.dp), strong = true)
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.lock
 
+import com.health.lifeplus.ui.components.GlassBackdropHost
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
@@ -79,8 +80,7 @@ fun LockScreen(
         } == true
     }
     val canSwitch = pinEnabled && patternEnabled
-    Box(Modifier.fillMaxSize()) {
-        SunsetSky(Modifier.fillMaxSize())
+    GlassBackdropHost(Modifier.fillMaxSize(), background = { SunsetSky(it) }) {
         Column(
             Modifier
                 .fillMaxSize()

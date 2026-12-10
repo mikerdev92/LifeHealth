@@ -1,5 +1,8 @@
 package com.health.lifeplus.ui.components
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -45,7 +48,10 @@ import com.health.lifeplus.R
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import kotlinx.coroutines.launch
 
-/** Compact nav-bar + control with a soft plate, pulse, and shine sweep. */
+/**
+ * Nav-bar + control: a liquid glass disk tinted with a soft accent gradient and a crisp
+ * drawn plus. No rim, glow, pulse or sweep. Springs on press.
+ */
 @Composable
 fun ShiningQuickAddButton(
     onClick: () -> Unit,
@@ -59,75 +65,23 @@ fun ShiningQuickAddButton(
     val pressed by interaction.collectIsPressedAsState()
     val scope = rememberCoroutineScope()
     val punch = remember { Animatable(1f) }
+    val liquidPress = rememberLiquidPress()
     val press by animateFloatAsState(
         targetValue = if (pressed) 0.9f else 1f,
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 700f),
         label = "quickAddPress",
     )
-    val transition = rememberInfiniteTransition(label = "quickAddShine")
-    // States are read only in the layer / draw lambdas below, so each frame just redraws
-    // the button: no recomposition, no jank.
-    val shine = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            // Sweep across in the first ~55%, then rest off the button before the next pass.
-            animation = tween(durationMillis = 2_800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "quickAddSweep",
-    )
-    val pulse = transition.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            // Eased so the breath slows into each turn instead of snapping direction.
-            animation = tween(durationMillis = 1_600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "quickAddPulse",
-    )
-
     Box(
         modifier
             .size(diameter)
-            .graphicsLayer {
-                val scale = press * punch.value * (if (motion) pulse.value else 1f)
-                scaleX = scale
-                scaleY = scale
-            }
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .clip(CircleShape)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFFFFF8EE),
-                        colors.sun.copy(alpha = 0.88f),
-                        Color(0xFFE8A04A),
-                    ),
-                ),
-            )
-            .border(1.2.dp, Color.White.copy(alpha = 0.55f), CircleShape)
-            .drawWithContent {
-                drawContent()
-                val band = size.width * 0.42f
-                val sweep = if (motion) (shine.value / 0.55f).coerceAtMost(1f) else 0.3f
-                if (sweep >= 1f) return@drawWithContent
-                val x = -band + (size.width + band * 2f) * sweep
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.12f),
-                            Color.White.copy(alpha = 0.85f),
-                            Color.White.copy(alpha = 0.12f),
-                            Color.Transparent,
-                        ),
-                        start = Offset(x - band / 2f, 0f),
-                        end = Offset(x + band / 2f, size.height),
-                    ),
-                    blendMode = BlendMode.SrcAtop,
-                )
+            .liquidButton(CircleShape, accent = colors.sun, press = liquidPress)
+            .drawBehind {
+                // Plus sign: two rounded white bars.
+                val arm = size.minDimension * 0.22f
+                val width = size.minDimension * 0.085f
+                val c = Offset(size.width / 2f, size.height / 2f)
+                drawLine(Color.White, Offset(c.x - arm, c.y), Offset(c.x + arm, c.y), width, StrokeCap.Round)
+                drawLine(Color.White, Offset(c.x, c.y - arm), Offset(c.x, c.y + arm), width, StrokeCap.Round)
             }
             .clickable(
                 interactionSource = interaction,
@@ -150,13 +104,5 @@ fun ShiningQuickAddButton(
                 },
             )
             .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_art_plus),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(diameter * 0.78f),
-        )
-    }
+    )
 }

@@ -258,8 +258,8 @@ private fun QuickAddBody(item: PresentedItem, onEvent: (TodayEvent) -> Unit) {
             .padding(top = 6.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.55f))
+            // Ink-tinted wells: dark on light glass, light on dark glass, so the digits read.
+            .background(colors.ink.copy(alpha = 0.06f))
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -277,7 +277,7 @@ private fun QuickAddBody(item: PresentedItem, onEvent: (TodayEvent) -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.8f))
+                .background(colors.ink.copy(alpha = 0.10f))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             decorationBox = { inner ->
                 Box {
@@ -353,8 +353,7 @@ private fun EditorDialog(editor: EditorUi, onEvent: (TodayEvent) -> Unit) {
                     .padding(top = 14.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
-                    .background(Color.Black.copy(alpha = 0.22f))
+                    .background(colors.ink.copy(alpha = 0.10f))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
             Row(

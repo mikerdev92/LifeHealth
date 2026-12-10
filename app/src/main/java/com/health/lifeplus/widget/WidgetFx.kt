@@ -100,12 +100,13 @@ object WidgetFx {
         label: String?,
         labelColor: Int,
         labelSp: Float = 11f,
+        shineFraction: Float = fraction,
     ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_ring).apply {
         setProgressBar(R.id.widget_ring_progress, MAX_PROGRESS, progressOf(fraction), false)
         if (tintSupported) {
             setColorStateList(R.id.widget_ring_progress, "setProgressTintList", ColorStateList.valueOf(tint))
         }
-        shine(context, R.id.widget_ring_glint, WidgetRingShine.RING, fraction)
+        shine(context, R.id.widget_ring_glint, WidgetRingShine.RING, shineFraction)
         if (label == null) {
             setViewVisibility(R.id.widget_ring_label, View.GONE)
         } else {
@@ -123,12 +124,13 @@ object WidgetFx {
         iconRes: Int?,
         iconBitmap: android.graphics.Bitmap?,
         sizeDp: Float,
+        shineFraction: Float = fraction,
     ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_tile_ring).apply {
         setProgressBar(R.id.widget_tile_progress, MAX_PROGRESS, progressOf(fraction), false)
         if (tintSupported) {
             setColorStateList(R.id.widget_tile_progress, "setProgressTintList", ColorStateList.valueOf(tint))
         }
-        shine(context, R.id.widget_tile_glint, WidgetRingShine.TILE, fraction)
+        shine(context, R.id.widget_tile_glint, WidgetRingShine.TILE, shineFraction)
         when {
             iconRes != null -> setImageViewResource(R.id.widget_tile_icon, iconRes)
             iconBitmap != null -> setImageViewBitmap(R.id.widget_tile_icon, iconBitmap)
@@ -194,7 +196,12 @@ object WidgetFx {
         setTextViewTextSize(R.id.widget_summary_count, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
     }
 
-    /** Puts the light that travels only along the filled arc into [containerId]. */
+    /**
+     * Puts the light that travels only along the filled arc into [containerId].
+     * On Android 12+ the light is a stable view keyed by its layout: when the widget is
+     * re-sent and this ring's fill step is unchanged, the launcher reuses the running view,
+     * so its light keeps going instead of restarting. Only a ring whose step changed restarts.
+     */
     private fun RemoteViews.shine(context: Context, containerId: Int, layouts: IntArray, fraction: Float) {
         removeAllViews(containerId)
         val layout = WidgetRingShine.layoutFor(layouts, fraction)
@@ -202,7 +209,12 @@ object WidgetFx {
             setViewVisibility(containerId, View.GONE)
         } else {
             setViewVisibility(containerId, View.VISIBLE)
-            addView(containerId, RemoteViews(context.packageName, layout))
+            val light = RemoteViews(context.packageName, layout)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                addStableView(containerId, light, layout)
+            } else {
+                addView(containerId, light)
+            }
         }
     }
 

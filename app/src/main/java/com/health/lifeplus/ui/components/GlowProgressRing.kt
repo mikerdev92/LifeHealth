@@ -57,11 +57,16 @@ fun GlowProgressRing(
     /** Animated gradient outline around the ring. */
     flame: RingFlame = RingFlame.None,
     strokeRatio: Float = 0.085f,
+    /** Soft wide glow drawn under the progress arc. */
+    halo: Boolean = true,
+    /** Color of the unfilled track; null uses [centerColor] / glass. */
+    trackColor: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val motion = rememberMotionEnabled()
     val colors = LocalLifePlusColors.current
-    val fill = (centerColor ?: colors.glass).copy(alpha = (centerColor ?: colors.glass).alpha * centerAlpha)
+    val fill = trackColor
+        ?: (centerColor ?: colors.glass).copy(alpha = (centerColor ?: colors.glass).alpha * centerAlpha)
     val target = fraction.coerceIn(0f, 1f)
     val animated by animateFloatAsState(
         targetValue = target,
@@ -201,7 +206,7 @@ fun GlowProgressRing(
                 }
                 val glowColor = if (gradientAbsolute) color else gradient?.lastOrNull() ?: color
                 rotate(-90f - capDeg, center) {
-                    drawArc(
+                    if (halo) drawArc(
                         color = glowColor.copy(alpha = 0.26f),
                         startAngle = capDeg,
                         sweepAngle = sweep,

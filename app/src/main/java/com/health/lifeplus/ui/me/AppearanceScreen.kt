@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.me
 
+import com.health.lifeplus.ui.components.LiquidToggle
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -397,24 +398,7 @@ internal fun AccessSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LifeText(label, LifePlusType.label, modifier = Modifier.weight(1f))
-        val track = if (checked) colors.sun else colors.track
-        Box(
-            Modifier
-                .width(48.dp)
-                .height(28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(track)
-                .clickable { onCheckedChange(!checked) }
-                .padding(3.dp),
-            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-        ) {
-            Box(
-                Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
-            )
-        }
+        LiquidToggle(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

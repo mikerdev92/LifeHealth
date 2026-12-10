@@ -1,5 +1,8 @@
 package com.health.lifeplus.ui.item
 
+import com.health.lifeplus.ui.components.frostedGlass
+import com.health.lifeplus.ui.components.LiquidToggle
+import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.popupCard
 import com.health.lifeplus.ui.components.popupScrim
 import android.Manifest
@@ -70,6 +73,7 @@ import com.health.lifeplus.ui.onboarding.ProfileFormTrack
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
+import com.health.lifeplus.ui.theme.readableMuted
 import com.health.lifeplus.ui.theme.itemColor
 
 @Composable
@@ -97,8 +101,10 @@ fun EditItemScreen(
             .statusBarsPadding()
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp)
-            .padding(bottom = DashboardBarClearance)
-            .verticalScroll(rememberScrollState()),
+            // Scroll area runs the full height, under the bar; the clearance is the end of
+            // the content, so the last panel can still scroll clear of the bar.
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = DashboardBarClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SettingsPageHeader(
@@ -135,21 +141,18 @@ fun EditItemScreen(
                         onCheckedChange = viewModel::setEnabled,
                     )
                 }
-                val dark = colors.isDarkUi()
-                val fieldColor = if (dark) Color(0xFF2A2440) else ProfileFormField
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(fieldColor)
+                        .frostedGlass(RoundedCornerShape(14.dp), inset = true)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
                     BasicTextField(
                         value = state.title,
                         onValueChange = viewModel::setTitle,
                         singleLine = true,
-                        textStyle = LifePlusType.body.copy(color = if (dark) colors.ink else ProfileFormInk),
-                        cursorBrush = SolidColor(if (dark) colors.ink else ProfileFormInk),
+                        textStyle = LifePlusType.body.copy(color = colors.ink),
+                        cursorBrush = SolidColor(colors.ink),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -402,16 +405,15 @@ private fun HabitNumberField(
 ) {
     val colors = LocalLifePlusColors.current
     val dark = colors.isDarkUi()
-    val ink = if (dark) colors.ink else ProfileFormInk
-    val muted = if (dark) colors.muted else ProfileFormMuted
-    val field = if (dark) Color(0xFF2A2440) else ProfileFormField
-    val inset = if (dark) Color(0xFF3A3454) else Color.White.copy(alpha = 0.7f)
+    val ink = colors.ink
+    val muted = colors.readableMuted()
+    // Band behind the selected wheel value: a faint frosted strip.
+    val inset = if (dark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.34f)
     LifeText(label, LifePlusType.section, color = ink)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(field)
+            .frostedGlass(RoundedCornerShape(16.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -419,8 +421,7 @@ private fun HabitNumberField(
         Box(
             Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(inset)
+                .frostedGlass(RoundedCornerShape(12.dp), inset = true)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
     BasicTextField(
@@ -461,29 +462,7 @@ private fun HabitEnabledSwitch(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val colors = LocalLifePlusColors.current
-    val trackColor = when {
-        !enabled -> if (colors.isDarkUi()) Color(0xFF3A3454) else ProfileFormTrack
-        checked -> colors.sun
-        else -> if (colors.isDarkUi()) Color(0xFF3A3454) else ProfileFormTrack
-    }
-    Box(
-        Modifier
-            .width(46.dp)
-            .height(28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(trackColor)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(3.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(
-            Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(Color.White),
-        )
-    }
+    LiquidToggle(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
 }
 
 @Composable
@@ -507,8 +486,7 @@ internal fun ConfirmDialog(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .popupCard(RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(colors.glass.copy(alpha = 0.98f))
+                .liquidGlass(RoundedCornerShape(24.dp), strong = true)
                 .clickable(onClick = {})
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.RingFlame
 import androidx.compose.ui.graphics.lerp
 import androidx.annotation.DrawableRes
@@ -425,7 +426,7 @@ private fun TotalGoalsCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
-                    painter = painterResource(goalsStatusArt(overview.status)),
+                    painter = painterResource(R.drawable.ic_art_goals),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(26.dp),
@@ -469,15 +470,6 @@ private fun TotalGoalsCard(
             }
         }
     }
-}
-
-@DrawableRes
-private fun goalsStatusArt(status: GoalPaceStatus): Int = when (status) {
-    GoalPaceStatus.Critical -> R.drawable.ic_habit_calories_fire
-    GoalPaceStatus.Behind -> R.drawable.ic_art_clock
-    GoalPaceStatus.OnTrack -> R.drawable.ic_art_check
-    GoalPaceStatus.Complete -> R.drawable.ic_habit_star_achievement
-    GoalPaceStatus.Empty -> R.drawable.ic_art_sprout
 }
 
 /** Red → amber → green along the full circle: the arc's tip shows how far today has come. */
@@ -1029,22 +1021,7 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(
-                corner = 22.dp,
-                fill = if (dark) {
-                    Brush.verticalGradient(
-                        0.00f to Color(0xE61C2818),
-                        0.55f to Color(0xD0141C12),
-                        1.00f to Color(0xCC10180E),
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        0.00f to Color(0xF2FFFFFF),
-                        0.55f to Color(0xD8F4FFE8),
-                        1.00f to Color(0xC2E4F8C8),
-                    )
-                },
-            )
+            .glassSurface(22.dp)
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1090,8 +1067,9 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
                 fraction = shownBar,
                 color = tint,
                 animate = false,
-                centerColor = if (dark) Color(0xFF121810) else null,
-                centerAlpha = if (dark) 1f else 0.7f,
+                gradient = listOf(lerp(tint, Color.White, 0.55f), tint),
+                halo = false,
+                trackColor = colors.ink.copy(alpha = 0.12f),
                 modifier = Modifier.size(76.dp),
             ) {
                 if (feature.percent != null) {
@@ -1126,23 +1104,11 @@ private fun SleepCard(feature: PresentedFeature, selectedDate: LocalDate) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .border(1.dp, colors.glassBorder, shape),
+            .liquidGlass(shape),
     ) {
-        Image(
-            painter = painterResource(R.drawable.bg_night_scenic),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.Center,
-            modifier = Modifier.matchParentSize(),
-        )
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Color(0xCC120E0C)),
-        )
-        val onPhoto = Color(0xFFFFF8F2)
-        val onPhotoMuted = Color(0xFFE7D5C8)
+        // Same liquid glass as every other card: theme text colors, no photo or veil.
+        val onPhoto = colors.ink
+        val onPhotoMuted = colors.readableMuted()
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ItemBadge("sleep", tint)
@@ -1187,14 +1153,16 @@ private fun SleepCard(feature: PresentedFeature, selectedDate: LocalDate) {
                     fraction = shownBar,
                     color = tint,
                     animate = false,
-                    centerColor = Color(0xCC120E0C),
+                    gradient = listOf(lerp(tint, Color.White, 0.55f), tint),
+                    halo = false,
+                    trackColor = colors.ink.copy(alpha = 0.12f),
                     modifier = Modifier.size(76.dp),
                 ) {
                     if (feature.percent != null) {
                         LifeText(
                             text = "${(feature.percent * progress).roundToInt()}%",
                             style = LifePlusType.label,
-                            color = Color.White,
+                            color = colors.ink,
                         )
                     }
                 }

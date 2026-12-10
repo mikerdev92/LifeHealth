@@ -24,6 +24,7 @@ fun brandIconRes(key: String): Int? =
         "settings" -> R.drawable.ic_art_settings
         "spark" -> R.drawable.ic_art_star
         "person" -> R.drawable.ic_art_profile
+        "me" -> R.drawable.ic_art_me
         "calendar" -> R.drawable.ic_art_calendar
         "plus" -> R.drawable.ic_art_plus
         "leaf" -> R.drawable.ic_art_sprout

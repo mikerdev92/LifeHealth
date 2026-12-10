@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -342,7 +341,6 @@ private fun WidgetItemRow(
                 scaleX = if (dragging) 1.03f else 1f
                 scaleY = if (dragging) 1.03f else 1f
             }
-            .shadow(if (dragging) 10.dp else 0.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .background(if (dark) Color(0xFF2A2440) else Color.White.copy(alpha = 0.72f))
             .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -674,7 +672,6 @@ private fun PreviewStepButton(label: String, ink: Color) {
     Box(
         Modifier
             .size(34.dp)
-            .shadow(3.dp, CircleShape)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.82f))
             .border(1.5.dp, ink.copy(alpha = 0.28f), CircleShape),

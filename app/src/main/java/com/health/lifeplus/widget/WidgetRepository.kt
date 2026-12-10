@@ -43,6 +43,11 @@ data class WidgetItemLine(
     val canIncrease: Boolean,
     /** Goal met today (null when there is no goal or no data). */
     val met: Boolean? = null,
+    /**
+     * Fill the ring's travelling light is sized for. Equal to [barFraction], except while a
+     * − / + ease runs: then it stays at the final value so the light restarts only once.
+     */
+    val shineFraction: Float = barFraction,
 )
 
 data class WidgetRenderState(

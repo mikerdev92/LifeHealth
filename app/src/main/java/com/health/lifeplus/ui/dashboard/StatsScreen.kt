@@ -1,5 +1,8 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.glossyButtonInk
+import com.health.lifeplus.ui.components.rememberLiquidPress
+import com.health.lifeplus.ui.components.liquidButton
 import android.app.DatePickerDialog
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -290,11 +293,18 @@ private fun StatsCategoryChip(
 ) {
     val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(20.dp)
+    val press = rememberLiquidPress()
     Box(
         Modifier
             .heightIn(min = 28.dp)
-            .clip(shape)
-            .background(if (selected) colors.sun else Color.Transparent)
+            // Selected pill: tinted liquid glass lens (same as every app button).
+            .then(
+                if (selected) {
+                    Modifier.liquidButton(shape, accent = colors.sun, press = press)
+                } else {
+                    Modifier.clip(shape)
+                },
+            )
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(horizontal = 11.dp, vertical = 3.dp),
@@ -303,7 +313,7 @@ private fun StatsCategoryChip(
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) colors.onSun else colors.readableMuted(),
+            color = if (selected) glossyButtonInk(filled = true) else colors.readableMuted(),
         )
     }
 }
@@ -364,11 +374,7 @@ private fun StatsControls(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(999.dp))
-                .background(
-                    if (LocalLifePlusColors.current.isDarkUi()) Color(0xFF2A2440)
-                    else Color.White.copy(alpha = 0.72f),
-                )
+                .liquidButton(RoundedCornerShape(999.dp))
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -431,11 +437,18 @@ private fun PeriodChip(
 ) {
     val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(20.dp)
+    val press = rememberLiquidPress()
     Box(
         modifier
             .heightIn(min = 28.dp)
-            .clip(shape)
-            .background(if (selected) colors.sun else Color.Transparent)
+            // Selected pill: tinted liquid glass lens (same as every app button).
+            .then(
+                if (selected) {
+                    Modifier.liquidButton(shape, accent = colors.sun, press = press)
+                } else {
+                    Modifier.clip(shape)
+                },
+            )
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -444,7 +457,7 @@ private fun PeriodChip(
         LifeText(
             label,
             LifePlusType.label,
-            color = if (selected) colors.onSun else colors.readableMuted(),
+            color = if (selected) glossyButtonInk(filled = true) else colors.readableMuted(),
         )
     }
 }
@@ -489,8 +502,7 @@ private fun HabitStatsCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (LocalLifePlusColors.current.isDarkUi()) Color(0xFF241E36) else Color.White)
+            .glassSurface(18.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .riseIn(entranceIndex.coerceAtMost(6)),
         verticalArrangement = Arrangement.spacedBy(2.dp),

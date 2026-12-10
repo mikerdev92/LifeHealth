@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.hello
 
+import com.health.lifeplus.ui.components.GlassBackdropHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,16 +43,20 @@ fun HelloRoute(
 @Composable
 fun HelloScreen(state: HelloUiState) {
     val colors = LocalLifePlusColors.current
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(colors.skyTop, colors.skyMid, colors.skyBottom),
+    GlassBackdropHost(
+        modifier = Modifier.fillMaxSize(),
+        background = { layer ->
+            Box(
+                layer.background(
+                    Brush.verticalGradient(
+                        colors = listOf(colors.skyTop, colors.skyMid, colors.skyBottom),
+                    ),
                 ),
-            ),
+            ) {
+                ScenicBackdrop(Modifier.fillMaxSize())
+            }
+        },
     ) {
-        ScenicBackdrop(Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()

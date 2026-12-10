@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -68,6 +67,11 @@ import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.ShiningQuickAddButton
 import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.GlassBackdropHost
+import com.health.lifeplus.ui.components.ProvideGlassBackdrop
+import com.health.lifeplus.ui.components.liquidGlass
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
@@ -103,8 +107,14 @@ fun LifePlusShell(
             motion = motion,
         )
     }
+    // Two glass layers: panels on a screen refract the sky; the bottom bar and overlays,
+    // which float over the screen, refract the sky and the screen content together.
+    val screenBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize()) {
-        SunsetSky(Modifier.fillMaxSize())
+        GlassBackdropHost(
+            modifier = Modifier.fillMaxSize().layerBackdrop(screenBackdrop),
+            background = { SunsetSky(it) },
+        ) {
         when (tab) {
             ShellTab.Today -> TodayScreen(
                 state = state,
@@ -116,6 +126,8 @@ fun LifePlusShell(
             ShellTab.Me -> MeScreen(onOpenSettings = openSettings)
             ShellTab.Settings -> SettingsScreen()
         }
+        }
+        ProvideGlassBackdrop(screenBackdrop) {
         LifeBottomBar(
             selected = tab.takeUnless { it == ShellTab.Settings },
             onSelect = { next ->
@@ -143,6 +155,7 @@ fun LifePlusShell(
             motion = motion,
             onDismiss = celebrateViewModel::dismiss,
         )
+        }
     }
 }
 
@@ -212,23 +225,12 @@ private fun LifeBottomBar(
             shoulder = NotchShoulder,
         )
     }
-    val fill = if (dark) {
-        Brush.verticalGradient(listOf(colors.glass.copy(alpha = 1f), colors.skyBottom.copy(alpha = 1f)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF3E6)))
-    }
-    val rim = Brush.verticalGradient(
-        listOf(colors.sun.copy(alpha = 0.8f), colors.sun.copy(alpha = 0.3f)),
-    )
     Box(modifier.height(BarHeight + TopRoom)) {
         // Bar body with a notch under the center button: one outline, one border.
         Box(
             Modifier
                 .matchParentSize()
-                .shadow(10.dp, shape, ambientColor = colors.sun.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.18f))
-                .clip(shape)
-                .background(fill)
-                .border(1.2.dp, rim, shape),
+                .liquidGlass(shape),
         )
         Row(
             modifier = Modifier
@@ -248,28 +250,19 @@ private fun LifeBottomBar(
             TabButton("spark", stringResource(R.string.tab_insights), selected == ShellTab.Insights, Modifier.weight(1f)) {
                 onSelect(ShellTab.Insights)
             }
-            TabButton("person", stringResource(R.string.tab_me), selected == ShellTab.Me, Modifier.weight(1f)) {
+            TabButton("me", stringResource(R.string.tab_me), selected == ShellTab.Me, Modifier.weight(1f)) {
                 onSelect(ShellTab.Me)
             }
         }
-        // Center button resting in the notch, with its own round border ring.
-        Box(
-            Modifier
+        // Center button resting in the notch: one liquid glass disk, no ring around it.
+        ShiningQuickAddButton(
+            onClick = onQuickAdd,
+            contentDescription = stringResource(R.string.quick_add),
+            diameter = CenterButton,
+            modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = TopRoom + CenterDrop - CenterButton / 2)
-                .size(CenterButton)
-                .shadow(8.dp, CircleShape, ambientColor = colors.sun.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f))
-                .clip(CircleShape)
-                .background(if (dark) Color(0xFF2A2236) else Color.White)
-                .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), colors.sun)), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            ShiningQuickAddButton(
-                onClick = onQuickAdd,
-                contentDescription = stringResource(R.string.quick_add),
-                diameter = CenterButton - 4.dp,
-            )
-        }
+                .padding(top = TopRoom + CenterDrop - CenterButton / 2),
+        )
     }
 }
 

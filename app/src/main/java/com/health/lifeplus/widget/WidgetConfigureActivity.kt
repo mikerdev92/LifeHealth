@@ -1,5 +1,6 @@
 package com.health.lifeplus.widget
 
+import com.health.lifeplus.ui.components.GlassBackdropHost
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -55,8 +56,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                     )
                     finish()
                 }
-                Box(Modifier.fillMaxSize()) {
-                    SunsetSky(Modifier.fillMaxSize())
+                GlassBackdropHost(Modifier.fillMaxSize(), background = { SunsetSky(it) }) {
                     Column(
                         Modifier
                             .fillMaxSize()

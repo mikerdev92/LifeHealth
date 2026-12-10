@@ -66,6 +66,7 @@ fun DashboardIconButton(
     val pressed by interaction.collectIsPressedAsState()
     val scope = rememberCoroutineScope()
     val punch = remember { Animatable(1f) }
+    val liquidPress = rememberLiquidPress()
     var appeared by remember { mutableStateOf(!motion) }
     LaunchedEffect(motion) {
         if (motion) appeared = true
@@ -99,44 +100,19 @@ fun DashboardIconButton(
                 scaleY = scale
                 alpha = if (enabled) enterAlpha else enterAlpha * 0.4f
             }
-            .then(if (plain) Modifier else Modifier.clip(shape))
-            .then(
-                if (plain) {
-                    Modifier
-                } else if (warm) {
-                    Modifier.background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFFFFE7B5), Color(0xFFFFC56A), Color(0xFFE09030)),
-                        ),
-                    )
-                } else {
-                    Modifier.background(Color(0xFF2A201C))
-                },
-            )
+            // Liquid glass lens button (Liquid-Glass-Android lens + press); fire and artwork
+            // buttons keep their own look.
             .then(
                 if (plain) {
                     Modifier
                 } else {
-                    Modifier.border(
-                        width = if (warm) 1.dp else 1.5.dp,
-                        color = Color(0xFFFFC56A).copy(alpha = if (warm) 0.7f else 0.95f),
-                        shape = shape,
+                    Modifier.liquidButton(
+                        shape,
+                        accent = if (warm) Color(0xFFFFC56A) else null,
+                        press = if (enabled) liquidPress else null,
                     )
                 },
             )
-            .drawBehind {
-                if (!plain) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            0f to Color.White.copy(alpha = 0.45f),
-                            0.55f to Color.White.copy(alpha = 0.05f),
-                            1f to Color.Transparent,
-                            center = Offset(size.width * 0.34f, size.height * 0.26f),
-                            radius = size.minDimension * 0.75f,
-                        ),
-                    )
-                }
-            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,

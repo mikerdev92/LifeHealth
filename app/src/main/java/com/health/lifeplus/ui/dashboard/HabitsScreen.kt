@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.popupCard
 import com.health.lifeplus.ui.components.popupScrim
 import androidx.compose.foundation.Canvas
@@ -32,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -269,7 +269,6 @@ private fun HabitCategoryCard(
                 scaleX = if (dragging) 1.02f else 1f
                 scaleY = if (dragging) 1.02f else 1f
             }
-            .shadow(if (dragging) 10.dp else 0.dp, RoundedCornerShape(22.dp))
             .glassSurface(22.dp)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -407,7 +406,6 @@ private fun HabitEditRow(
                 scaleX = if (dragging) 1.03f else 1f
                 scaleY = if (dragging) 1.03f else 1f
             }
-            .shadow(if (dragging) 8.dp else 0.dp, RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (dragging) LocalLifePlusColors.current.glass.copy(alpha = 0.95f)
@@ -501,8 +499,7 @@ private fun NewGroupDialog(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .popupCard(RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(colors.glass.copy(alpha = 0.98f))
+                .liquidGlass(RoundedCornerShape(24.dp), strong = true)
                 .clickable(onClick = {})
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -512,7 +509,7 @@ private fun NewGroupDialog(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.55f))
+                    .background(colors.ink.copy(alpha = 0.10f))
                     .padding(horizontal = 14.dp, vertical = 14.dp),
             ) {
                 BasicTextField(

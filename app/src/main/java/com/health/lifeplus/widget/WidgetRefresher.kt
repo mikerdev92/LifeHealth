@@ -3,7 +3,7 @@ package com.health.lifeplus.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -25,7 +25,8 @@ suspend fun refreshLifePlusWidgets(context: Context) {
 
 /**
  * Reloads every placed widget. Running Glance sessions reload through
- * [WidgetAnimStore.version]; idle ones are restarted by updateAll.
+ * [WidgetAnimStore.version] (one render, only if their data changed); only idle ones are
+ * restarted with update. Forcing an update on a running session would render it again.
  */
 suspend fun refreshLifePlusWidgetsNow(context: Context) {
     WidgetAnimStore.bump()
@@ -34,8 +35,15 @@ suspend fun refreshLifePlusWidgetsNow(context: Context) {
         if (!widgetRefreshQueued.compareAndSet(true, false)) return
         val appContext = context.applicationContext
         if (!hasPlacedLifePlusWidgets(appContext)) return
+        val manager = GlanceAppWidgetManager(appContext)
+        val idle = manager.getGlanceIds(LifePlusWidget::class.java).filter { glanceId ->
+            val appWidgetId = runCatching { manager.getAppWidgetId(glanceId) }.getOrNull()
+            appWidgetId == null || !WidgetAnimStore.isLive(appWidgetId)
+        }
+        if (idle.isEmpty()) return
         withContext(Dispatchers.Main) {
-            LifePlusWidget().updateAll(appContext)
+            val widget = LifePlusWidget()
+            idle.forEach { widget.update(appContext, it) }
         }
     }
 }

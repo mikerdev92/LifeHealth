@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,9 +65,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
-/** Bar / ring ease after a − / + tap: frames and time per frame (~0.5 s in all). */
-private const val BAR_TWEEN_FRAMES = 10
-private const val BAR_TWEEN_FRAME_MS = 50L
+/**
+ * − / + ease length. Frames are paced by time, not counted: Glance redraws a live widget at
+ * most 20 times a second (see WidgetStepAction), and each frame shows where the curve is at
+ * that moment, so the motion keeps its shape even when the launcher is slow.
+ */
+private const val BAR_EASE_MS = 360L
+private const val BAR_EASE_TICK_MS = 16L
+
+/** 4×4 layout: header height (logo + divider) and one habit row plus its gap, in dp. */
+private const val HEADER_DP = 66f
+private const val ROW_PITCH_DP = 70f
 
 class LifePlusWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
@@ -87,27 +96,41 @@ class LifePlusWidget : GlanceAppWidget() {
         provideContent {
             // Reload from Room on every change signal, inside the live session. Loading only
             // once in provideGlance left a long-lived session showing stale values forever.
+            DisposableEffect(appWidgetId) {
+                WidgetAnimStore.sessionStarted(appWidgetId)
+                onDispose { WidgetAnimStore.sessionEnded(appWidgetId) }
+            }
             val version by WidgetAnimStore.version.collectAsState()
             var shown by remember { mutableStateOf(initial) }
             LaunchedEffect(version) {
                 val next = withContext(Dispatchers.IO) { repo.renderState(appWidgetId) }
-                // Ease bars and rings from what is on screen to the new values (− / + taps).
+                // No render when nothing changed: every render resends the whole widget.
+                if (next == shown) return@LaunchedEffect
+                // Ease the tapped habit's bar and ring from what is on screen to the new value.
+                // Only that habit's numbers change between frames; the other rows are re-sent
+                // unchanged and the launcher reuses their views, so their effects keep running.
+                // The light stays at the final fill for every frame, so it restarts only once.
                 val from = shown.lines.associate { it.itemId to it.barFraction }
                 val moved = next.lines.any { line ->
                     val old = from[line.itemId] ?: return@any false
                     kotlin.math.abs(old - line.barFraction) > 0.002f
                 }
-                if (moved && !next.locked) {
-                    for (frame in 1..BAR_TWEEN_FRAMES) {
-                        val t = frame / BAR_TWEEN_FRAMES.toFloat()
+                if (moved && !next.locked && !shown.locked) {
+                    val start = android.os.SystemClock.uptimeMillis()
+                    while (true) {
+                        val t = ((android.os.SystemClock.uptimeMillis() - start) / BAR_EASE_MS.toFloat())
+                            .coerceIn(0f, 1f)
+                        if (t >= 1f) break
+                        // Ease out: moves at once, then lands softly (no slow start).
                         val eased = 1f - (1f - t) * (1f - t) * (1f - t)
                         shown = next.copy(
                             lines = next.lines.map { line ->
                                 val old = from[line.itemId] ?: return@map line
+                                if (old == line.barFraction) return@map line
                                 line.copy(barFraction = old + (line.barFraction - old) * eased)
                             },
                         )
-                        kotlinx.coroutines.delay(BAR_TWEEN_FRAME_MS)
+                        kotlinx.coroutines.delay(BAR_EASE_TICK_MS)
                     }
                 }
                 shown = next
@@ -267,21 +290,33 @@ class LifePlusWidget : GlanceAppWidget() {
             }
             val theme = resolveLifePlusColors(state.environment.palette, state.environment.usesDarkTheme)
             val rowInnerDp = WidgetGeometry.rowInnerDp(size.width.value)
-            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                items(state.lines, itemId = { it.itemId }) { line ->
-                    Column(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .padding(bottom = WidgetGeometry.ROW_GAP_DP.dp),
-                    ) {
-                        HabitRow(
-                            line = line,
-                            theme = theme,
-                            rowInnerDp = rowInnerDp,
-                            showProgress = state.showProgress,
-                            showActions = state.showActions,
-                        )
-                    }
+            val row: @Composable (WidgetItemLine) -> Unit = { line ->
+                Column(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .padding(bottom = WidgetGeometry.ROW_GAP_DP.dp),
+                ) {
+                    HabitRow(
+                        line = line,
+                        theme = theme,
+                        rowInnerDp = rowInnerDp,
+                        showProgress = state.showProgress,
+                        showActions = state.showActions,
+                    )
+                }
+            }
+            // A scrolling list routes every − / + tap through a hidden activity (Glance list
+            // items can only start activities), which is slow and blocks the next tap until
+            // it is done. When the rows fit, a plain column is used: taps go straight to a
+            // broadcast and are handled at once. The list is only for more rows than fit.
+            val listDp = size.height.value - WidgetGeometry.PAD_DP * 2f - HEADER_DP
+            if (state.lines.size * ROW_PITCH_DP <= listDp) {
+                Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    state.lines.forEach { row(it) }
+                }
+            } else {
+                LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    items(state.lines, itemId = { it.itemId }) { row(it) }
                 }
             }
         }
@@ -418,6 +453,7 @@ class LifePlusWidget : GlanceAppWidget() {
                         label = "${line.percent ?: 0}%",
                         labelColor = ink,
                         labelSp = (metrics.ringDp * 0.24f).coerceIn(8f, 12f),
+                        shineFraction = line.shineFraction,
                     ),
                     modifier = GlanceModifier.size(metrics.ringDp.dp),
                 )
@@ -554,6 +590,7 @@ class LifePlusWidget : GlanceAppWidget() {
                         iconRes = WidgetGeometry.iconRes(line.iconKey),
                         iconBitmap = WidgetGeometry.customIcon(ctx, line.iconKey, m.iconDp),
                         sizeDp = m.ringDp,
+                        shineFraction = line.shineFraction,
                     ),
                     modifier = GlanceModifier.size(m.ringDp.dp),
                 )

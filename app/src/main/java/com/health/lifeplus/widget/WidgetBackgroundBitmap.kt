@@ -25,8 +25,10 @@ object WidgetBackgroundBitmap {
     @Volatile
     private var cachedBase: Bitmap? = null
 
-    @Volatile
-    private var cachedOut: Pair<Key, Bitmap>? = null
+    /** A few recent outputs (several widgets of different sizes, frosted tiles, preview). */
+    private val cachedOut = object : LinkedHashMap<Key, Bitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, Bitmap>): Boolean = size > 6
+    }
 
     fun render(
         context: Context,
@@ -41,33 +43,50 @@ object WidgetBackgroundBitmap {
             val requestedW = if (targetWidthPx > 0) targetWidthPx else base.width
             val requestedH = if (targetHeightPx > 0) targetHeightPx else base.height
             val longest = max(requestedW, requestedH).coerceAtLeast(1)
-            // Frosted: a small, properly blurred copy; the launcher scales it up smoothly.
-            val down = min(1f, (if (frosted) FROST_SIDE else 400f) / longest)
+            // Kept modest: Glance re-sends this picture with every widget redraw.
+            val down = min(1f, OUT_SIDE / longest)
             val width = (requestedW * down).roundToInt().coerceAtLeast(1)
             val height = (requestedH * down).roundToInt().coerceAtLeast(1)
             val key = Key(resId, width, height, frosted)
-            cachedOut?.let { (k, bmp) -> if (k == key && !bmp.isRecycled) return bmp }
+            cachedOut[key]?.let { if (!it.isRecycled) return it }
 
-            val out = Bitmap.createBitmap(width, height, if (frosted) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565)
+            val out = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
             val canvas = Canvas(out)
-            val scale = max(width.toFloat() / base.width, height.toFloat() / base.height)
-            val scaledW = base.width * scale
-            val scaledH = base.height * scale
-            val left = (width - scaledW) / 2f
-            val top = (height - scaledH) / 2f
-            canvas.drawBitmap(
-                base,
-                null,
-                RectF(left, top, left + scaledW, top + scaledH),
-                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
-            )
-            if (frosted) boxBlur(out, FROST_RADIUS, passes = 3)
-            cachedOut = key to out
+            val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+            if (frosted) {
+                // Frosted: blur a small copy properly, then scale it up smoothly.
+                val fDown = min(1f, FROST_SIDE / longest)
+                val fw = (requestedW * fDown).roundToInt().coerceAtLeast(1)
+                val fh = (requestedH * fDown).roundToInt().coerceAtLeast(1)
+                val small = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
+                drawCropped(Canvas(small), base, fw, fh, paint)
+                boxBlur(small, FROST_RADIUS, passes = 3)
+                canvas.drawBitmap(small, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), paint)
+                small.recycle()
+            } else {
+                drawCropped(canvas, base, width, height, paint)
+            }
+            // Liquid glass slab: lens bevel, dispersion and rim highlights, baked once.
+            val unit = context.resources.displayMetrics.density * down
+            WidgetGlassLens.apply(out, cornerPx = WIDGET_CORNER_DP * unit, unit = unit)
+            cachedOut[key] = out
             return out
         }
     }
 
+    private const val OUT_SIDE = 480f
     private const val FROST_SIDE = 72f
+    /** Matches the Glance cornerRadius of the widget (LifePlusWidget). */
+    private const val WIDGET_CORNER_DP = 22f
+
+    private fun drawCropped(canvas: Canvas, base: Bitmap, width: Int, height: Int, paint: android.graphics.Paint) {
+        val scale = max(width.toFloat() / base.width, height.toFloat() / base.height)
+        val scaledW = base.width * scale
+        val scaledH = base.height * scale
+        val left = (width - scaledW) / 2f
+        val top = (height - scaledH) / 2f
+        canvas.drawBitmap(base, null, RectF(left, top, left + scaledW, top + scaledH), paint)
+    }
     private const val FROST_RADIUS = 4
 
     /** Three box-blur passes ≈ a gaussian blur; cheap on a 72px bitmap. */

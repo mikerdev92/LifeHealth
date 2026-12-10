@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.me
 
+import com.health.lifeplus.ui.components.LiquidToggle
+import com.health.lifeplus.ui.components.liquidGlass
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -895,27 +897,8 @@ private fun DurationChoiceRow(options: List<DurationChoice>) {
 
 @Composable
 private fun PrivacySwitch(checked: Boolean) {
-    val colors = LocalLifePlusColors.current
-    val track = when {
-        checked -> colors.sun
-        colors.isDarkUi() -> Color(0xFF3A3450)
-        else -> Color(0xFFE6D3B0)
-    }
-    Box(
-        Modifier
-            .size(width = 46.dp, height = 28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(track)
-            .padding(3.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(
-            Modifier
-                .size(22.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(Color.White),
-        )
-    }
+    // The whole row handles the tap; the switch only shows the state.
+    LiquidToggle(checked = checked, onCheckedChange = null)
 }
 
 @Composable
@@ -948,9 +931,7 @@ private fun SecurityConfirmDialog(
                     .widthIn(max = 420.dp)
                     .fillMaxWidth(0.92f)
                     .popupCard(RoundedCornerShape(28.dp))
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(colors.glass.copy(alpha = 0.98f))
-                    .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                    .liquidGlass(RoundedCornerShape(28.dp), strong = true)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1552,9 +1533,7 @@ private fun ProfileExportDialog(
                     .heightIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
                     .popupCard(RoundedCornerShape(28.dp))
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(colors.glass.copy(alpha = 0.98f))
-                    .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                    .liquidGlass(RoundedCornerShape(28.dp), strong = true)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1666,9 +1645,7 @@ private fun ImportReplaceDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
                     .widthIn(max = 440.dp)
                     .fillMaxWidth(0.92f)
                     .popupCard(RoundedCornerShape(28.dp))
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(colors.glass.copy(alpha = 0.98f))
-                    .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                    .liquidGlass(RoundedCornerShape(28.dp), strong = true)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1807,22 +1784,8 @@ private fun ReminderSwitchRow(
 
 @Composable
 private fun ReminderKnob(checked: Boolean) {
-    val colors = LocalLifePlusColors.current
-    Box(
-        Modifier
-            .size(width = 42.dp, height = 24.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (checked) colors.onSun.copy(alpha = 0.25f) else colors.sun.copy(alpha = 0.35f))
-            .padding(3.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(
-            Modifier
-                .size(18.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(if (checked) colors.onSun else Color.White),
-        )
-    }
+    // The whole row handles the tap; the switch only shows the state.
+    LiquidToggle(checked = checked, onCheckedChange = null)
 }
 
 @Composable
