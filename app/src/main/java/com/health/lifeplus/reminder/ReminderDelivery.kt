@@ -48,10 +48,17 @@ object ReminderDelivery {
         return snap.met == true
     }
 
-    fun weekdayAllowed(reminder: ReminderEntity, date: LocalDate = LocalDate.now()): Boolean {
-        val bit = 1 shl (date.dayOfWeek.value - 1)
-        return reminder.weekdayMask and bit != 0
+    fun weekdayAllowed(reminder: ReminderEntity, date: LocalDate = LocalDate.now()): Boolean =
+        dayIncluded(reminder.weekdayMask, date.dayOfWeek)
+
+    /** Mon = bit 0 … Sun = bit 6. A reminder saved with no days at all rings every day. */
+    fun dayIncluded(mask: Int, day: java.time.DayOfWeek): Boolean {
+        val days = mask and ALL_DAYS
+        if (days == 0) return true
+        return days and (1 shl (day.value - 1)) != 0
     }
+
+    const val ALL_DAYS = 0x7F
 
     fun zone(): ZoneId = ZoneId.systemDefault()
 }

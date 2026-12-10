@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Native goal bar: rounded track and a rounded fill that grows with level (tinted per habit on 12+). -->
+<!-- Native goal bar: rounded track and a rounded, glossy fill that grows with level
+     (tinted per habit on 12+). The moving shine is a separate overlay (widget_fx_sheen). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
@@ -9,10 +10,21 @@
     </item>
     <item android:id="@android:id/progress">
         <scale android:scaleWidth="100%" android:scaleGravity="left|fill_vertical">
-            <shape android:shape="rectangle">
-                <corners android:radius="3dp" />
-                <gradient android:angle="0" android:startColor="#B8E8A87C" android:centerColor="#FFE8A87C" android:endColor="#CCF6D2B8" />
-            </shape>
+            <layer-list>
+                <item>
+                    <shape android:shape="rectangle">
+                        <corners android:radius="3dp" />
+                        <gradient android:angle="0" android:startColor="#B8E8A87C" android:centerColor="#FFE8A87C" android:endColor="#FFF6D2B8" />
+                    </shape>
+                </item>
+                <!-- Glossy highlight on the top half of the fill. -->
+                <item android:bottom="2dp">
+                    <shape android:shape="rectangle">
+                        <corners android:radius="3dp" />
+                        <gradient android:angle="270" android:startColor="#B3FFFFFF" android:endColor="#00FFFFFF" />
+                    </shape>
+                </item>
+            </layer-list>
         </scale>
     </item>
 </layer-list>

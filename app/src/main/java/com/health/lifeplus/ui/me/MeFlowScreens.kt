@@ -1976,7 +1976,7 @@ private fun ReminderRowEditor(
                 onUpdate(reminder.copy(hour = hour, minute = minute, itemId = id))
             }
         }
-        WeekdayMaskEditor(reminder.weekdayMask, onWeekdays)
+        WeekdayMaskEditor(if (reminder.weekdayMask and 0x7F == 0) 0x7F else reminder.weekdayMask, onWeekdays)
     }
 }
 
@@ -1993,7 +1993,11 @@ private fun WeekdayMaskEditor(mask: Int, onChange: (Int) -> Unit) {
             WeekdayChip(
                 label = label,
                 selected = on,
-                onClick = { onChange(if (on) mask and bit.inv() else mask or bit) },
+                onClick = {
+                    val next = if (on) mask and bit.inv() else mask or bit
+                    // Keep at least one day: a reminder with no days would never ring.
+                    if (next and 0x7F != 0) onChange(next)
+                },
                 modifier = Modifier.weight(1f),
             )
         }

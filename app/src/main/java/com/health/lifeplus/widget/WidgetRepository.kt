@@ -242,7 +242,8 @@ class WidgetRepository @Inject constructor(
             }
             val percent = snapshot.fraction?.let { (it * 100.0).toInt().coerceAtLeast(0) }
             val auto = item.builtInKey in AutoTrackedBuiltIns
-            val canAdjust = !auto && !isDuration
+            // Time-based habits (sleep, reading) can be added by hand with − / +, like on the Dashboard.
+            val canAdjust = !auto
             WidgetItemLine(
                 itemId = item.id,
                 title = item.title,

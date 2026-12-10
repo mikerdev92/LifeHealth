@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Shine sweeping along the filled bar: a bright white band at the leading edge. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="3dp" />
     <gradient
         android:angle="0"
-        android:centerX="0.78"
+        android:centerX="0.84"
         android:startColor="#00FFFFFF"
-        android:centerColor="#00FFFFFF"
-        android:endColor="#8CFFFFFF" />
+        android:centerColor="#14FFFFFF"
+        android:endColor="#F2FFFFFF" />
 </shape>

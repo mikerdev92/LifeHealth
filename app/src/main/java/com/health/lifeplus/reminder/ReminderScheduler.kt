@@ -38,11 +38,15 @@ class ReminderScheduler @Inject constructor(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val triggerAt = next.toInstant().toEpochMilli()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        setAlarm(next.toInstant().toEpochMilli(), pending)
+    }
+
+    /** Exact (on the minute) when Android allows it, otherwise the closest the system permits. */
+    private fun setAlarm(triggerAt: Long, pending: PendingIntent) {
+        if (exactAllowed()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         } else {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         }
     }
 
@@ -62,7 +66,11 @@ class ReminderScheduler @Inject constructor(
     }
 
     fun scheduleSnooze(reminder: ReminderEntity, minutes: Int) {
-        val triggerAt = System.currentTimeMillis() + minutes * 60_000L
+        scheduleOneShot(reminder, System.currentTimeMillis() + minutes.coerceAtLeast(1) * 60_000L)
+    }
+
+    /** One extra delivery at [triggerAt] (snooze or held over quiet hours); the daily alarm is separate. */
+    fun scheduleOneShot(reminder: ReminderEntity, triggerAt: Long) {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra(ReminderReceiver.EXTRA_REMINDER_ID, reminder.id)
             putExtra(ReminderReceiver.EXTRA_SNOOZE, true)
@@ -73,11 +81,7 @@ class ReminderScheduler @Inject constructor(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        } else {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        }
+        setAlarm(triggerAt, pending)
     }
 
     private fun snoozeRequestCode(reminderId: Long): Int = (reminderId + 100_000).toInt()
@@ -97,8 +101,6 @@ class ReminderScheduler @Inject constructor(
         return null
     }
 
-    private fun weekdayIncluded(mask: Int, day: DayOfWeek): Boolean {
-        val bit = 1 shl (day.value - 1)
-        return mask and bit != 0
-    }
+    private fun weekdayIncluded(mask: Int, day: DayOfWeek): Boolean =
+        ReminderDelivery.dayIncluded(mask, day)
 }

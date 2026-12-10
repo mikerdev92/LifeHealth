@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
@@ -172,16 +173,39 @@ object WidgetPickerPreview {
         val titleY = y + dp(18f)
         val emergencySize = dp(36f)
         val rightInset = if (state.emergencyEnabled) emergencySize + dp(8f) else 0f
-        val fancyTitle = WidgetTitleBitmap.render(context, context.getString(R.string.app_name), state.environment)
+        val fancyTitle = WidgetTitleBitmap.renderNew(context, context.getString(R.string.app_name), state.environment)
         canvas.drawBitmap(fancyTitle.bitmap, textLeft - dp(3f), titleY - fancyTitle.bitmap.height + dp(7f), null)
         fancyTitle.bitmap.recycle()
         if (state.showDate) {
             val dateY = titleY + dp(18f)
-            valuePaint.textSize = sp(context, 12f)
-            val timeWidth = valuePaint.measureText(state.timeLabel)
-            val timeX = (width - pad - rightInset - timeWidth).coerceAtLeast(textLeft)
-            canvas.drawText(state.timeLabel, timeX, dateY, valuePaint)
-            val dateMax = (timeX - textLeft - dp(6f)).coerceAtLeast(0f)
+            val hourPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ink
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                textSize = sp(context, 38f)
+                letterSpacing = 0.02f
+                setShadowLayer(dp(3f), 0f, dp(1f), 0x33000000)
+            }
+            val colonPaint = Paint(hourPaint).apply {
+                textSize = sp(context, 32f)
+                color = widgetClockAccent(state.environment, androidx.compose.ui.graphics.Color(ink)).toArgb()
+                clearShadowLayer()
+            }
+            val minutePaint = Paint(hourPaint).apply {
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                color = (ink and 0x00FFFFFF) or (0xD1 shl 24)
+            }
+            val now = java.util.Date()
+            val hh = java.text.SimpleDateFormat("HH", java.util.Locale.getDefault()).format(now)
+            val mm = java.text.SimpleDateFormat("mm", java.util.Locale.getDefault()).format(now)
+            val gap = dp(1f)
+            val clockWidth = hourPaint.measureText(hh) + gap + colonPaint.measureText(":") + gap + minutePaint.measureText(mm)
+            val clockX = (width - pad - rightInset - clockWidth).coerceAtLeast(textLeft)
+            val clockY = y + logoSize / 2f - (hourPaint.descent() + hourPaint.ascent()) / 2f
+            var cx = clockX
+            canvas.drawText(hh, cx, clockY, hourPaint); cx += hourPaint.measureText(hh) + gap
+            canvas.drawText(":", cx, clockY - dp(3f), colonPaint); cx += colonPaint.measureText(":") + gap
+            canvas.drawText(mm, cx, clockY, minutePaint)
+            val dateMax = (clockX - textLeft - dp(6f)).coerceAtLeast(0f)
             canvas.drawText(ellipsize(state.dateLabel, captionPaint, dateMax), textLeft, dateY, captionPaint)
         }
         if (state.emergencyEnabled) {

@@ -32,38 +32,46 @@ class ReminderReceiver : BroadcastReceiver() {
             pending.finish()
             return
         }
+        val extraDelivery = intent.getBooleanExtra(EXTRA_SNOOZE, false)
         CoroutineScope(Dispatchers.IO).launch {
-            runCatching {
-                val reminder = remindersRepository.get(reminderId) ?: return@launch
-                val prefs = preferences.preferences.first()
-                if (!ReminderDelivery.weekdayAllowed(reminder)) {
-                    scheduler.schedule(reminder)
-                    return@launch
-                }
-                if (!prefs.notificationsEnabled) {
-                    scheduler.schedule(reminder)
-                    return@launch
-                }
-                if (ReminderDelivery.inQuietHours(prefs) && !intent.getBooleanExtra(EXTRA_SNOOZE, false)) {
-                    scheduler.scheduleSnooze(reminder, prefs.reminderSnoozeMinutes)
-                    return@launch
-                }
-                val item = reminder.itemId?.let { database.items().get(it) }
-                if (reminder.itemId != null) {
-                    val day = java.time.LocalDate.now().toString()
-                    val records = database.records().forItemDay(reminder.profileId, day, reminder.itemId)
-                    if (ReminderDelivery.goalMetSkip(prefs, item, records.map { it.value })) {
-                        scheduler.schedule(reminder)
-                        return@launch
-                    }
-                }
-                showNotification(context, reminder, prefs.flagSecure)
-                if (!intent.getBooleanExtra(EXTRA_SNOOZE, false)) {
-                    scheduler.schedule(reminder)
-                }
+            try {
+                deliver(context, reminderId, extraDelivery)
+            } catch (error: Exception) {
+                android.util.Log.w("LifePlusReminder", "Reminder $reminderId delivery failed", error)
+            } finally {
+                pending.finish()
             }
-            pending.finish()
         }
+    }
+
+    private suspend fun deliver(context: Context, reminderId: Long, extraDelivery: Boolean) {
+        val reminder = remindersRepository.get(reminderId) ?: return log(reminderId, "not found")
+        if (!reminder.enabled) return log(reminderId, "disabled")
+        // The daily alarm always re-arms for its next day first, whatever happens to this one.
+        if (!extraDelivery) scheduler.schedule(reminder)
+        // Settings of the profile that owns this reminder (each profile has its own).
+        val prefs = runCatching { preferences.preferencesForProfile(reminder.profileId) }
+            .getOrElse { preferences.preferences.first() }
+        if (!extraDelivery && !ReminderDelivery.weekdayAllowed(reminder)) return log(reminderId, "not today")
+        // Ask Android directly: the saved copy of this setting can be stale for a profile.
+        if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) return log(reminderId, "notifications off")
+        if (ReminderDelivery.inQuietHours(prefs)) {
+            // Hold it until quiet hours end instead of dropping it.
+            scheduler.scheduleOneShot(reminder, ReminderDelivery.quietHoursEndMillis(prefs))
+            return log(reminderId, "held for quiet hours")
+        }
+        if (reminder.itemId != null) {
+            val item = database.items().get(reminder.itemId)
+            val day = java.time.LocalDate.now().toString()
+            val records = database.records().forItemDay(reminder.profileId, day, reminder.itemId)
+            if (ReminderDelivery.goalMetSkip(prefs, item, records.map { it.value })) return log(reminderId, "goal already met")
+        }
+        showNotification(context, reminder, prefs.flagSecure)
+        log(reminderId, "shown")
+    }
+
+    private fun log(id: Long, what: String) {
+        android.util.Log.i("LifePlusReminder", "Reminder $id: $what")
     }
 
     private fun showNotification(context: Context, reminder: com.health.lifeplus.data.local.ReminderEntity, hideDetails: Boolean) {
@@ -96,20 +104,33 @@ class ReminderReceiver : BroadcastReceiver() {
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val openApp = PendingIntent.getActivity(
+            context,
+            (reminder.id * 2 + 200_000).toInt(),
+            Intent(context, com.health.lifeplus.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(text)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openApp)
             .setAutoCancel(true)
             .addAction(0, context.getString(R.string.reminder_action_log), logPending)
             .addAction(0, context.getString(R.string.reminder_action_snooze), snoozePending)
             .build()
-        manager.notify(reminder.id.toInt(), notification)
+        manager.notify(notificationId(reminder.id), notification)
     }
 
     companion object {
         const val EXTRA_REMINDER_ID = "reminder_id"
         const val EXTRA_SNOOZE = "snooze_delivery"
+
+        /** Notification id used for a reminder (so actions can dismiss it). */
+        fun notificationId(reminderId: Long): Int = reminderId.toInt()
         private const val CHANNEL_ID = "lifeplus_reminders"
 
         /** Creates the reminders channel up front (same channel showNotification uses). */

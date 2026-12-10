@@ -64,6 +64,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
+/** Bar / ring ease after a − / + tap: frames and time per frame (~0.5 s in all). */
+private const val BAR_TWEEN_FRAMES = 10
+private const val BAR_TWEEN_FRAME_MS = 50L
+
 class LifePlusWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
@@ -84,12 +88,32 @@ class LifePlusWidget : GlanceAppWidget() {
             // Reload from Room on every change signal, inside the live session. Loading only
             // once in provideGlance left a long-lived session showing stale values forever.
             val version by WidgetAnimStore.version.collectAsState()
-            var state by remember { mutableStateOf(initial) }
+            var shown by remember { mutableStateOf(initial) }
             LaunchedEffect(version) {
-                state = withContext(Dispatchers.IO) { repo.renderState(appWidgetId) }
+                val next = withContext(Dispatchers.IO) { repo.renderState(appWidgetId) }
+                // Ease bars and rings from what is on screen to the new values (− / + taps).
+                val from = shown.lines.associate { it.itemId to it.barFraction }
+                val moved = next.lines.any { line ->
+                    val old = from[line.itemId] ?: return@any false
+                    kotlin.math.abs(old - line.barFraction) > 0.002f
+                }
+                if (moved && !next.locked) {
+                    for (frame in 1..BAR_TWEEN_FRAMES) {
+                        val t = frame / BAR_TWEEN_FRAMES.toFloat()
+                        val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+                        shown = next.copy(
+                            lines = next.lines.map { line ->
+                                val old = from[line.itemId] ?: return@map line
+                                line.copy(barFraction = old + (line.barFraction - old) * eased)
+                            },
+                        )
+                        kotlinx.coroutines.delay(BAR_TWEEN_FRAME_MS)
+                    }
+                }
+                shown = next
             }
             GlanceTheme {
-                WidgetContent(state)
+                WidgetContent(shown)
             }
         }
     }
@@ -299,6 +323,18 @@ class LifePlusWidget : GlanceAppWidget() {
                             )
                         }
                     }
+                }
+                if (state.showDate) {
+                    Spacer(GlanceModifier.width(8.dp))
+                    AndroidRemoteViews(
+                        remoteViews = bigClockViews(
+                            ctx,
+                            ink,
+                            widgetClockAccent(state.environment, ink),
+                        ),
+                        // Fixed width so the clock never squeezes out the logo and title.
+                        modifier = GlanceModifier.width(112.dp),
+                    )
                 }
                 if (state.emergencyEnabled) {
                     Spacer(GlanceModifier.width(8.dp))
@@ -565,6 +601,7 @@ class LifePlusWidget : GlanceAppWidget() {
         )
     }
 
+
     @Composable
     private fun StepButton(
         itemId: Long,
@@ -615,7 +652,26 @@ private fun habitTint(line: WidgetItemLine): Int =
 private fun clockViews(context: Context, ink: Color, muted: Color): RemoteViews =
     RemoteViews(context.packageName, R.layout.widget_clock).apply {
         setTextColor(R.id.widget_clock_date, muted.toArgb())
-        setTextColor(R.id.widget_clock_time, ink.toArgb())
+    }
+
+/** Colon color for the big clock: a deep accent on dark ink, a bright one on light ink. */
+internal fun widgetClockAccent(environment: AppEnvironment, ink: Color): Color {
+    val inkIsDark = ink.red + ink.green + ink.blue < 1.5f
+    return when (environment.palette) {
+        com.health.lifeplus.data.preferences.LifePalette.SUNSET -> if (inkIsDark) Color(0xFFE0682A) else Color(0xFFFFC56A)
+        com.health.lifeplus.data.preferences.LifePalette.TWILIGHT -> if (inkIsDark) Color(0xFF8A4FE0) else Color(0xFFD0B8FF)
+        com.health.lifeplus.data.preferences.LifePalette.FOREST -> if (inkIsDark) Color(0xFF2E9A4E) else Color(0xFFB0E878)
+        com.health.lifeplus.data.preferences.LifePalette.OCEAN -> if (inkIsDark) Color(0xFF1A73D4) else Color(0xFF88D8FF)
+        com.health.lifeplus.data.preferences.LifePalette.AURORA -> if (inkIsDark) Color(0xFF12A08A) else Color(0xFF88FFE8)
+    }
+}
+
+/** Big HH:mm clock on the right of the header: bold hours, accent colon, lighter minutes. */
+private fun bigClockViews(context: Context, ink: Color, accent: Color): RemoteViews =
+    RemoteViews(context.packageName, R.layout.widget_clock_big).apply {
+        setTextColor(R.id.widget_clock_hour, ink.toArgb())
+        setTextColor(R.id.widget_clock_colon, accent.toArgb())
+        setTextColor(R.id.widget_clock_minute, ink.copy(alpha = 0.82f).toArgb())
     }
 
 private fun emergencyCallIntent(context: Context, numbers: List<String>): Intent {

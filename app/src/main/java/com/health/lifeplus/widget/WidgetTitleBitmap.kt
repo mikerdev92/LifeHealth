@@ -22,7 +22,23 @@ object WidgetTitleBitmap {
 
     class Rendered(val bitmap: Bitmap, val widthDp: Float, val heightDp: Float)
 
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Rendered>()
+
+    /** Same as [renderNew], cached: the widget redraws often (bar animations) with the same title. */
     fun render(
+        context: Context,
+        text: String,
+        environment: AppEnvironment,
+        textSp: Float = 14f,
+        maxWidthDp: Float = 200f,
+    ): Rendered {
+        val m = context.resources.displayMetrics
+        val key = "$text|$environment|$textSp|$maxWidthDp|${m.density}|${m.scaledDensity}"
+        return cache[key]?.takeIf { !it.bitmap.isRecycled }
+            ?: renderNew(context, text, environment, textSp, maxWidthDp).also { cache[key] = it }
+    }
+
+    fun renderNew(
         context: Context,
         text: String,
         environment: AppEnvironment,

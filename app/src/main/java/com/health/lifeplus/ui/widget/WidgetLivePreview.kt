@@ -217,7 +217,11 @@ private fun PreviewHeader(state: WidgetRenderState, ink: Color, muted: Color) {
                 startSp = 14f,
                 environment = state.environment,
             )
-            if (state.showDate) PreviewClock(ink, muted)
+            if (state.showDate) PreviewDate(muted)
+        }
+        if (state.showDate) {
+            Spacer(Modifier.width(8.dp))
+            PreviewBigClock(ink, com.health.lifeplus.widget.widgetClockAccent(state.environment, ink))
         }
         if (state.emergencyEnabled) {
             Spacer(Modifier.width(8.dp))
@@ -239,29 +243,52 @@ private fun PreviewHeader(state: WidgetRenderState, ink: Color, muted: Color) {
     Spacer(Modifier.height(WidgetGeometry.DIVIDER_GAP_BOTTOM_DP.dp))
 }
 
-/** Same formats as the widget's TextClock; only this small text recomposes once a second. */
+/** Same formats as the widget's TextClocks. */
 @Composable
-private fun PreviewClock(ink: Color, muted: Color) {
+private fun PreviewDate(muted: Color) {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(60_000L - value % 60_000L)
+        }
+    }
+    val date = remember(now / 60_000L) { SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(now)) }
+    BasicText(
+        date,
+        style = TextStyle(fontSize = 11.sp, color = muted),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun PreviewBigClock(ink: Color, accent: Color) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
             delay(1_000L - value % 1_000L)
         }
     }
-    val context = LocalContext.current
-    val is24 = android.text.format.DateFormat.is24HourFormat(context)
-    val locale = Locale.getDefault()
-    val date = remember(now / 60_000L) { SimpleDateFormat("EEE, MMM d", locale).format(Date(now)) }
-    val time = SimpleDateFormat(if (is24) "HH:mm:ss" else "h:mm:ss a", locale).format(Date(now))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val minuteKey = now / 60_000L
+    val hour = remember(minuteKey) { SimpleDateFormat("HH", Locale.getDefault()).format(Date(now)) }
+    val minute = remember(minuteKey) { SimpleDateFormat("mm", Locale.getDefault()).format(Date(now)) }
+    val shadow = androidx.compose.ui.graphics.Shadow(Color(0x33000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
         BasicText(
-            date,
-            style = TextStyle(fontSize = 11.sp, color = muted),
+            hour,
+            style = TextStyle(fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = ink, shadow = shadow),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
         )
-        BasicText(time, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink), maxLines = 1)
+        BasicText(
+            ":",
+            style = TextStyle(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = accent),
+            modifier = Modifier.padding(horizontal = 1.dp).padding(bottom = 3.dp),
+        )
+        BasicText(
+            minute,
+            style = TextStyle(fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.Light, letterSpacing = 0.7.sp, color = ink.copy(alpha = 0.82f), shadow = shadow),
+            maxLines = 1,
+        )
     }
 }
 
@@ -571,14 +598,19 @@ private fun PreviewBar(fraction: Float, tint: Color, widthDp: Float, fx: FxClock
                     .clip(RoundedCornerShape(3.dp))
                     .background(Brush.horizontalGradient(listOf(base.copy(alpha = 0.72f), base, base.copy(alpha = 0.8f))))
                     .drawBehind {
+                        // Glossy highlight on the top half (widget_bar_progress).
+                        drawRect(
+                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.Transparent)),
+                            size = size.copy(height = (size.height - 2.dp.toPx()).coerceAtLeast(0f)),
+                        )
                         if (fillDp < 6f) return@drawBehind
                         val w = size.width * fx.sheen.value
                         if (w > 1f) {
                             drawRect(
                                 Brush.horizontalGradient(
                                     0f to Color.Transparent,
-                                    0.78f to Color.Transparent,
-                                    1f to Color.White.copy(alpha = 0.55f),
+                                    0.84f to Color.White.copy(alpha = 0.08f),
+                                    1f to Color.White.copy(alpha = 0.95f),
                                     startX = 0f,
                                     endX = w,
                                 ),
