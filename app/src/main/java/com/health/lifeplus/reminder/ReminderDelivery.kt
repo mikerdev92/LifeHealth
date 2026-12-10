@@ -60,5 +60,24 @@ object ReminderDelivery {
 
     const val ALL_DAYS = 0x7F
 
+    /** Next time a daily reminder at [hour]:[minute] on the days in [mask] rings, or null. */
+    fun nextTrigger(
+        hour: Int,
+        minute: Int,
+        mask: Int,
+        now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(zone()),
+    ): java.time.ZonedDateTime? {
+        val time = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+        var date = now.toLocalDate()
+        repeat(8) {
+            if (dayIncluded(mask, date.dayOfWeek)) {
+                val candidate = java.time.ZonedDateTime.of(date, time, now.zone)
+                if (candidate.isAfter(now)) return candidate
+            }
+            date = date.plusDays(1)
+        }
+        return null
+    }
+
     fun zone(): ZoneId = ZoneId.systemDefault()
 }

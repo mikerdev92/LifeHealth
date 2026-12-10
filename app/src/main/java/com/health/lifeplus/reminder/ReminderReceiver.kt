@@ -76,13 +76,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
     private fun showNotification(context: Context, reminder: com.health.lifeplus.data.local.ReminderEntity, hideDetails: Boolean) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.me_reminders),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ),
-        )
+        ensureChannel(context)
         val text = if (hideDetails) context.getString(R.string.reminder_generic) else reminder.label
         val logIntent = Intent(context, ReminderActionReceiver::class.java).apply {
             action = ReminderActionReceiver.ACTION_LOG
@@ -112,9 +106,11 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_reminder)
+            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.ic_app_logo))
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(text)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openApp)
@@ -131,17 +127,26 @@ class ReminderReceiver : BroadcastReceiver() {
 
         /** Notification id used for a reminder (so actions can dismiss it). */
         fun notificationId(reminderId: Long): Int = reminderId.toInt()
-        private const val CHANNEL_ID = "lifeplus_reminders"
+        /** High importance so reminders pop up on screen. A channel's importance can't be raised
+         *  after creation, so this is a new id and the old low-key channel is removed. */
+        private const val CHANNEL_ID = "lifeplus_reminders_alert"
+        private const val OLD_CHANNEL_ID = "lifeplus_reminders"
 
         /** Creates the reminders channel up front (same channel showNotification uses). */
         fun ensureChannel(context: Context) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (manager.getNotificationChannel(OLD_CHANNEL_ID) != null) {
+                manager.deleteNotificationChannel(OLD_CHANNEL_ID)
+            }
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
                     context.getString(R.string.me_reminders),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                },
             )
         }
     }

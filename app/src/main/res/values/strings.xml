@@ -430,6 +430,9 @@
     <string name="reminder_time_label">Time</string>
     <string name="reminder_minute_down">−1 min</string>
     <string name="reminder_minute_up">+1 min</string>
+    <string name="reminder_every_day">Every day</string>
+    <string name="reminder_next">Next: %1$s</string>
+    <string name="reminder_quiet_goal_met">Quiet today: goal already met</string>
     <string name="session_overlap_error">This session overlaps another for the same item.</string>
     <string name="appearance_ambient">Living effect</string>
     <string name="ambient_auto">Auto</string>

@@ -86,20 +86,8 @@ class ReminderScheduler @Inject constructor(
 
     private fun snoozeRequestCode(reminderId: Long): Int = (reminderId + 100_000).toInt()
 
-    private fun nextTrigger(reminder: ReminderEntity): ZonedDateTime? {
-        val zone = ZoneId.systemDefault()
-        val time = LocalTime.of(reminder.hour, reminder.minute)
-        var date = LocalDate.now(zone)
-        repeat(14) {
-            val dow = date.dayOfWeek
-            if (weekdayIncluded(reminder.weekdayMask, dow)) {
-                val candidate = ZonedDateTime.of(date, time, zone)
-                if (candidate.isAfter(ZonedDateTime.now(zone))) return candidate
-            }
-            date = date.plusDays(1)
-        }
-        return null
-    }
+    private fun nextTrigger(reminder: ReminderEntity): ZonedDateTime? =
+        ReminderDelivery.nextTrigger(reminder.hour, reminder.minute, reminder.weekdayMask)
 
     private fun weekdayIncluded(mask: Int, day: DayOfWeek): Boolean =
         ReminderDelivery.dayIncluded(mask, day)

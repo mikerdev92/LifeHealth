@@ -1,5 +1,8 @@
 package com.health.lifeplus.ui.me
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import com.health.lifeplus.ui.components.popupCard
 import com.health.lifeplus.ui.components.popupScrim
 import android.net.Uri
@@ -121,6 +124,7 @@ class MeSettingsViewModel @Inject constructor(
     private val usageStatsSyncRepository: UsageStatsSyncRepository,
     private val dataWipeRepository: DataWipeRepository,
     private val itemsRepository: ItemsRepository,
+    private val database: com.health.lifeplus.data.local.LifePlusDatabase,
 ) : ViewModel() {
     val prefs: StateFlow<UserPreferences> =
         preferences.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences())
@@ -206,6 +210,25 @@ class MeSettingsViewModel @Inject constructor(
     }
 
     fun enabledItems(profileId: Long) = itemsRepository.observeEnabled(profileId)
+
+    /** Items whose goal is already met today (reminders linked to them stay quiet when
+     *  "Skip when goal met" is on). Same rule the reminder receiver uses. */
+    fun goalMetItemIds(profileId: Long): kotlinx.coroutines.flow.Flow<Set<Long>> =
+        kotlinx.coroutines.flow.combine(
+            itemsRepository.observeEnabled(profileId),
+            database.records().observeDay(profileId, java.time.LocalDate.now().toString()),
+            preferences.preferences,
+        ) { items, records, prefs ->
+            val byItem = records.groupBy { it.itemId }
+            val forced = prefs.copy(skipReminderWhenGoalMet = true)
+            items.filter { item ->
+                com.health.lifeplus.reminder.ReminderDelivery.goalMetSkip(
+                    forced,
+                    item,
+                    byItem[item.id].orEmpty().map { it.value },
+                )
+            }.map { it.id }.toSet()
+        }
 
     fun addReminder(
         profileId: Long,
@@ -1016,6 +1039,7 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
     val profileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val reminders by viewModel.reminders(profileId).collectAsStateWithLifecycle(initialValue = emptyList())
     val items by viewModel.enabledItems(profileId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val goalMetIds by viewModel.goalMetItemIds(profileId).collectAsStateWithLifecycle(initialValue = emptySet())
     var label by rememberSaveable { mutableStateOf("") }
     var weekdayMask by rememberSaveable { mutableStateOf(127) }
     var newHour by rememberSaveable { mutableStateOf(9) }
@@ -1123,6 +1147,9 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
                 ReminderRowEditor(
                     reminder = reminder,
                     items = items,
+                    quietToday = prefs.skipReminderWhenGoalMet &&
+                        reminder.itemId != null && reminder.itemId in goalMetIds &&
+                        com.health.lifeplus.reminder.ReminderDelivery.weekdayAllowed(reminder),
                     onUpdate = { viewModel.updateReminder(it) },
                     onDelete = { viewModel.deleteReminder(profileId, reminder.id) },
                     onWeekdays = { mask -> viewModel.updateReminderWeekdays(reminder, mask) },
@@ -1937,6 +1964,7 @@ private fun DialButton(label: String, onClick: () -> Unit) {
 private fun ReminderRowEditor(
     reminder: ReminderEntity,
     items: List<TrackingItemEntity>,
+    quietToday: Boolean,
     onUpdate: (ReminderEntity) -> Unit,
     onDelete: () -> Unit,
     onWeekdays: (Int) -> Unit,
@@ -1959,6 +1987,26 @@ private fun ReminderRowEditor(
             Column(Modifier.weight(1f)) {
                 LifeText(reminder.label, LifePlusType.section)
                 LifeText(stringResource(R.string.reminder_time_format, hour, minute), LifePlusType.caption, muted = true)
+                val nextAt = remember(hour, minute, reminder.weekdayMask) {
+                    com.health.lifeplus.reminder.ReminderDelivery.nextTrigger(hour, minute, reminder.weekdayMask)
+                }
+                if (nextAt != null) {
+                    LifeText(
+                        stringResource(
+                            R.string.reminder_next,
+                            nextAt.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d · HH:mm", java.util.Locale.getDefault())),
+                        ),
+                        LifePlusType.caption,
+                        color = LocalLifePlusColors.current.positive,
+                    )
+                }
+                if (quietToday) {
+                    LifeText(
+                        stringResource(R.string.reminder_quiet_goal_met),
+                        LifePlusType.caption,
+                        color = LocalLifePlusColors.current.sun,
+                    )
+                }
             }
             CompactChip(label = stringResource(R.string.delete), filled = false, onClick = onDelete)
         }
@@ -1983,48 +2031,96 @@ private fun ReminderRowEditor(
 @Composable
 private fun WeekdayMaskEditor(mask: Int, onChange: (Int) -> Unit) {
     val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        days.forEachIndexed { index, label ->
-            val bit = 1 shl index
-            val on = mask and bit != 0
-            WeekdayChip(
-                label = label,
-                selected = on,
-                onClick = {
-                    val next = if (on) mask and bit.inv() else mask or bit
-                    // Keep at least one day: a reminder with no days would never ring.
-                    if (next and 0x7F != 0) onChange(next)
-                },
-                modifier = Modifier.weight(1f),
-            )
+    val all = mask and 0x7F == 0x7F
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // "Every day" ticks or clears all seven (clearing keeps today so it can still ring).
+        DayCheckRow(
+            label = stringResource(R.string.reminder_every_day),
+            checked = all,
+            onClick = {
+                val today = 1 shl (java.time.LocalDate.now().dayOfWeek.value - 1)
+                onChange(if (all) today else 0x7F)
+            },
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            days.forEachIndexed { index, label ->
+                val bit = 1 shl index
+                val on = mask and bit != 0
+                DayCheckBox(
+                    label = label,
+                    checked = on,
+                    onClick = {
+                        val next = if (on) mask and bit.inv() else mask or bit
+                        // Keep at least one day: a reminder with no days would never ring.
+                        if (next and 0x7F != 0) onChange(next)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun WeekdayChip(
+private fun DayCheckRow(label: String, checked: Boolean, onClick: () -> Unit) {
+    val colors = LocalLifePlusColors.current
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label; selected = checked }
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DayCheckMark(checked)
+        LifeText(label, LifePlusType.label, color = if (checked) colors.ink else colors.muted)
+    }
+}
+
+/** One weekday: a clear checkbox with the day name under it. */
+@Composable
+private fun DayCheckBox(
     label: String,
-    selected: Boolean,
+    checked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    GlossyButtonSurface(
-        onClick = onClick,
-        modifier = modifier,
-        filled = selected,
-        compact = true,
-        shape = RoundedCornerShape(12.dp),
-        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-        contentDescription = label,
+    val colors = LocalLifePlusColors.current
+    Column(
+        modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label; selected = checked }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        DayCheckMark(checked)
         LifeText(
             label,
             LifePlusType.caption,
-            color = glossyButtonInk(selected),
+            color = if (checked) colors.ink else colors.muted,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun DayCheckMark(checked: Boolean) {
+    val colors = LocalLifePlusColors.current
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        Modifier
+            .size(24.dp)
+            .clip(shape)
+            .background(if (checked) colors.sun else Color.White.copy(alpha = if (colors.isDarkUi()) 0.10f else 0.6f))
+            .border(1.5.dp, if (checked) colors.sun else colors.muted.copy(alpha = 0.6f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) LifeText("✓", LifePlusType.label, color = colors.onSun)
     }
 }
