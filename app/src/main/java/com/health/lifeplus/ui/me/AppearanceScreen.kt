@@ -36,6 +36,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.health.lifeplus.ui.theme.isDarkUi
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -160,27 +165,79 @@ fun AppearanceScreen(
     }
 }
 
-/** Living background effect for this profile; Auto matches the environment. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** Living background effect for this profile; Auto matches the environment. One choice: radio buttons. */
 @Composable
 private fun AmbientEffectPicker(
     selected: com.health.lifeplus.data.preferences.AmbientEffect,
     onSelect: (com.health.lifeplus.data.preferences.AmbientEffect) -> Unit,
 ) {
-    androidx.compose.foundation.layout.FlowRow(
+    val effects = com.health.lifeplus.data.preferences.AmbientEffect.entries
+    Column(
         Modifier
             .fillMaxWidth()
             .glassSurface(22.dp)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .selectableGroup(),
     ) {
-        com.health.lifeplus.data.preferences.AmbientEffect.entries.forEach { effect ->
-            com.health.lifeplus.ui.dashboard.CompactChip(
-                label = stringResource(ambientLabel(effect)),
-                filled = effect == selected,
-                onClick = { onSelect(effect) },
-                compact = true,
+        effects.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEach { effect ->
+                    AmbientRadioRow(
+                        label = stringResource(ambientLabel(effect)),
+                        selected = effect == selected,
+                        onClick = { onSelect(effect) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmbientRadioRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalLifePlusColors.current
+    Row(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioDot(selected)
+        LifeText(
+            label,
+            LifePlusType.label,
+            color = if (selected) colors.ink else colors.muted,
+            modifier = Modifier.padding(start = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun RadioDot(selected: Boolean) {
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
+    Box(
+        Modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = if (dark) 0.10f else 0.6f))
+            .border(2.dp, if (selected) colors.sun else colors.muted.copy(alpha = 0.6f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                Modifier
+                    .size(11.dp)
+                    .clip(CircleShape)
+                    .background(colors.sun),
             )
         }
     }
@@ -238,7 +295,12 @@ private fun ExampleUiPreview(environment: AppEnvironment) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ShiningSproutLogo(Modifier.size(36.dp))
                 Column(Modifier.padding(start = 10.dp)) {
-                    LifeText(stringResource(R.string.app_name), LifePlusType.section)
+                    // Same page-name style as the real headers, in the previewed environment's look.
+                    com.health.lifeplus.ui.dashboard.FancyPageTitle(
+                        title = stringResource(R.string.app_name),
+                        startSp = 18f,
+                        environment = environment,
+                    )
                     LifeText(stringResource(R.string.tagline), LifePlusType.caption, muted = true)
                 }
             }
