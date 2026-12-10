@@ -38,6 +38,7 @@ import javax.inject.Singleton
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 sealed interface WriteUndo {
@@ -154,6 +155,36 @@ class DashboardRepository @Inject constructor(
                 to = to,
             )
         }
+    }
+
+    /** Enabled habits for Stats (no records): lets Stats page its cards before loading data. */
+    fun observeStatsItems(profileId: Long): Flow<List<DashItem>> =
+        database.items().observeEnabled(profileId).map { list -> list.map { it.toDash() } }
+
+    /**
+     * Stats for just [items] (one page of cards) over [from]..[to] plus the previous
+     * period used for trends. Long periods stay light: only these habits' values load.
+     */
+    fun observePeriodStatsFor(
+        profileId: Long,
+        items: List<DashItem>,
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<PeriodBundle> {
+        if (items.isEmpty()) {
+            return kotlinx.coroutines.flow.flowOf(PeriodBundle(StatsPeriod.CUSTOM, from, to, emptyList()))
+        }
+        val (prevFrom, _) = previousBounds(from, to)
+        return database.records()
+            .observeStatsValues(profileId, items.map { it.id }, prevFrom.toString(), to.toString())
+            .map { rows ->
+                val dated = rows.mapNotNull { row ->
+                    val date = runCatching { LocalDate.parse(row.localDate) }.getOrNull() ?: return@mapNotNull null
+                    DatedRecord(itemId = row.itemId, date = date, value = row.value)
+                }
+                buildPeriodStats(items, dated, StatsPeriod.CUSTOM, from, to)
+            }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
     }
 
     suspend fun applyStep(profileId: Long, itemId: Long, date: LocalDate, direction: Int): WriteUndo? {

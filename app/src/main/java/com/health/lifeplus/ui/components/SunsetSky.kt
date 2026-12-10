@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import com.health.lifeplus.ui.theme.LocalAmbientEffect
 import com.health.lifeplus.ui.theme.LocalAppEnvironment
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.environmentBackgroundRes
@@ -39,6 +40,13 @@ fun SunsetSky(modifier: Modifier = Modifier) {
                         1.00f to colors.skyBottom,
                     ),
                 ),
+        )
+        // Living layer: flowing glow + snow / rain / sparkles / wind / petals.
+        LivingAtmosphere(
+            effect = LocalAmbientEffect.current,
+            colors = colors,
+            dark = environment.usesDarkTheme,
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }

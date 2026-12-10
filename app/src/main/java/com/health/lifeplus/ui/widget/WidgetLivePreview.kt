@@ -1,6 +1,7 @@
 package com.health.lifeplus.ui.widget
 
 import android.os.Build
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -76,7 +77,15 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 /** The three always-on effects, as states read only in the draw phase (no recomposition). */
-private class FxClock(val glintDeg: State<Float>, val haloScale: State<Float>, val sheen: State<Float>)
+private class FxClock(
+    val glintDeg: State<Float>,
+    val haloScale: State<Float>,
+    val sheen: State<Float>,
+    val fireDeg: State<Float>,
+    val hotDeg: State<Float>,
+    val fireGlow: State<Float>,
+    val fireCore: State<Float>,
+)
 
 /** Launchers cannot load app font files in widgets, so the widget and preview both use system sans. */
 private val Poppins = FontFamily.SansSerif
@@ -110,6 +119,22 @@ fun WidgetLivePreview(state: WidgetRenderState, widthDp: Float, heightDp: Float,
         ),
         sheen = transition.animateFloat(
             0f, 1f, infiniteRepeatable(tween(WidgetFx.SHEEN_MS, easing = LinearEasing)), label = "sheen",
+        ),
+        fireDeg = transition.animateFloat(
+            0f, 360f, infiniteRepeatable(tween(WidgetFx.FIRE_SWEEP_MS, easing = LinearEasing)), label = "fire",
+        ),
+        hotDeg = transition.animateFloat(
+            360f, 0f, infiniteRepeatable(tween(WidgetFx.FIRE_HOT_MS, easing = LinearEasing)), label = "hot",
+        ),
+        fireGlow = transition.animateFloat(
+            WidgetFx.FIRE_GLOW_MIN, 1f,
+            infiniteRepeatable(tween(WidgetFx.FIRE_GLOW_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "fireGlow",
+        ),
+        fireCore = transition.animateFloat(
+            WidgetFx.FIRE_CORE_MIN, 1f,
+            infiniteRepeatable(tween(WidgetFx.FIRE_CORE_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "fireCore",
         ),
     )
     val palette = widgetPaletteColors(state.environment, state.style)
@@ -276,9 +301,9 @@ private fun PreviewRow(
         }
         Spacer(Modifier.weight(1f))
         if (metrics.showActions) {
-            StepButtonImage(plus = false, enabled = line.canDecrease, sizeDp = metrics.stepDp)
+            StepButtonImage(plus = false, enabled = line.canDecrease, sizeDp = metrics.stepDp, fx = fx)
             Spacer(Modifier.width(metrics.stepGapDp.dp))
-            StepButtonImage(plus = true, enabled = line.canIncrease, sizeDp = metrics.stepDp)
+            StepButtonImage(plus = true, enabled = line.canIncrease, sizeDp = metrics.stepDp, fx = fx)
         }
         if (metrics.showRing) {
             Spacer(Modifier.width(metrics.ringGapDp.dp))
@@ -424,7 +449,7 @@ private fun PreviewSmall(state: WidgetRenderState, ink: Color, muted: Color, wid
             }
             if (state.showActions && line.canAdjust) {
                 Spacer(Modifier.width(6.dp))
-                StepButtonImage(plus = true, enabled = line.canIncrease, sizeDp = m.buttonDp)
+                StepButtonImage(plus = true, enabled = line.canIncrease, sizeDp = m.buttonDp, fx = fx)
             }
         }
     }
@@ -556,13 +581,35 @@ private fun PreviewBar(fraction: Float, tint: Color, widthDp: Float, fx: FxClock
     }
 }
 
+/** Mirrors widget_fire_button: glow, fire sweep, hot spot, core pulse, glyph. Disabled stays calm. */
 @Composable
-private fun StepButtonImage(plus: Boolean, enabled: Boolean, sizeDp: Float) {
-    val res = when {
-        plus && enabled -> R.drawable.widget_btn_plus
-        plus -> R.drawable.widget_btn_plus_off
-        enabled -> R.drawable.widget_btn_minus
-        else -> R.drawable.widget_btn_minus_off
+private fun StepButtonImage(plus: Boolean, enabled: Boolean, sizeDp: Float, fx: FxClock) {
+    Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
+        if (!enabled) {
+            Image(
+                painterResource(if (plus) R.drawable.widget_btn_plus_off else R.drawable.widget_btn_minus_off),
+                contentDescription = if (plus) "+" else "−",
+                modifier = Modifier.size((sizeDp * WidgetFx.FIRE_DISK).dp),
+            )
+            return@Box
+        }
+        FireLayer(R.drawable.widget_fire_glow_shape) { val s = fx.fireGlow.value; scaleX = s; scaleY = s }
+        FireLayer(R.drawable.widget_fire_sweep_shape) { rotationZ = fx.fireDeg.value }
+        FireLayer(R.drawable.widget_fire_hot_shape) { rotationZ = fx.hotDeg.value }
+        FireLayer(R.drawable.widget_fire_core_shape) { val s = fx.fireCore.value; scaleX = s; scaleY = s }
+        Image(
+            painterResource(if (plus) R.drawable.widget_fire_glyph_plus else R.drawable.widget_fire_glyph_minus),
+            contentDescription = if (plus) "+" else "−",
+            modifier = Modifier.matchParentSize(),
+        )
     }
-    Image(painterResource(res), contentDescription = if (plus) "+" else "−", modifier = Modifier.size(sizeDp.dp))
+}
+
+@Composable
+private fun BoxScope.FireLayer(res: Int, layer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit) {
+    Image(
+        painterResource(res),
+        contentDescription = null,
+        modifier = Modifier.matchParentSize().graphicsLayer(layer),
+    )
 }

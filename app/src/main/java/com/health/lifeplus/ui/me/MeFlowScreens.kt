@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.me
 
+import com.health.lifeplus.ui.components.popupCard
+import com.health.lifeplus.ui.components.popupScrim
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -133,6 +135,8 @@ class MeSettingsViewModel @Inject constructor(
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
     fun setEnvironment(environment: com.health.lifeplus.data.preferences.AppEnvironment) =
         viewModelScope.launch { preferences.setEnvironment(environment) }
+    fun setAmbientEffect(effect: com.health.lifeplus.data.preferences.AmbientEffect) =
+        viewModelScope.launch { preferences.setAmbientEffect(effect) }
     fun setCallAccessEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setCallAccessEnabled(enabled) }
     fun setMessageAccessEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setMessageAccessEnabled(enabled) }
     fun setNotificationsEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setNotificationsEnabled(enabled) }
@@ -899,6 +903,7 @@ private fun SecurityConfirmDialog(
         Box(
             Modifier
                 .fillMaxSize()
+                .popupScrim()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -911,6 +916,7 @@ private fun SecurityConfirmDialog(
                 Modifier
                     .widthIn(max = 420.dp)
                     .fillMaxWidth(0.92f)
+                    .popupCard(RoundedCornerShape(28.dp))
                     .clip(RoundedCornerShape(28.dp))
                     .background(colors.glass.copy(alpha = 0.98f))
                     .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
@@ -1402,6 +1408,7 @@ private fun ProfileExportDialog(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .popupScrim()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -1416,6 +1423,7 @@ private fun ProfileExportDialog(
                     .fillMaxWidth(0.92f)
                     .heightIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
+                    .popupCard(RoundedCornerShape(28.dp))
                     .clip(RoundedCornerShape(28.dp))
                     .background(colors.glass.copy(alpha = 0.98f))
                     .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
@@ -1516,6 +1524,7 @@ private fun ImportReplaceDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .popupScrim()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -1528,6 +1537,7 @@ private fun ImportReplaceDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
                 Modifier
                     .widthIn(max = 440.dp)
                     .fillMaxWidth(0.92f)
+                    .popupCard(RoundedCornerShape(28.dp))
                     .clip(RoundedCornerShape(28.dp))
                     .background(colors.glass.copy(alpha = 0.98f))
                     .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))

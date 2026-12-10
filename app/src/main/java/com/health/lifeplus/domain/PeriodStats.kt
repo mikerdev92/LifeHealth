@@ -101,11 +101,14 @@ fun buildPeriodStats(
     val (prevFrom, prevTo) = previousBounds(from, to)
     val days = generateSequence(from) { d -> d.plusDays(1).takeIf { !it.isAfter(to) } }.toList()
     val prevDays = generateSequence(prevFrom) { d -> d.plusDays(1).takeIf { !it.isAfter(prevTo) } }.toList()
-    val byItem = records.groupBy { it.itemId }
+    // One pass: item → day → values (keeps record order, so LATEST stays correct).
+    // Long periods used to rescan every record for every day.
+    val byItemDay = records.groupBy { it.itemId }
+        .mapValues { (_, list) -> list.groupBy({ it.date }, { it.value }) }
     val stats = items.map { item ->
-        val itemRecords = byItem[item.id].orEmpty()
+        val itemDays = byItemDay[item.id].orEmpty()
         val points = days.map { day ->
-            val dayValues = itemRecords.filter { it.date == day }.map { it.value }
+            val dayValues = itemDays[day].orEmpty()
             val total = dayTotal(dayValues, item.aggregation)
             val goal = goalSnapshot(
                 total,
@@ -119,8 +122,7 @@ fun buildPeriodStats(
             )
         }
         val prevPoints = prevDays.map { day ->
-            val dayValues = itemRecords.filter { it.date == day }.map { it.value }
-            dayTotal(dayValues, item.aggregation)
+            dayTotal(itemDays[day].orEmpty(), item.aggregation)
         }
         val dataPoints = points.filter { it.hasData }
         val prevData = prevPoints.filter { it.hasData }

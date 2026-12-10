@@ -123,6 +123,12 @@ fun AppearanceScreen(
             onSelect = viewModel::setEnvironment,
         )
 
+        SectionTitle(stringResource(R.string.appearance_ambient))
+        AmbientEffectPicker(
+            selected = prefs.ambientEffect,
+            onSelect = viewModel::setAmbientEffect,
+        )
+
         SectionTitle(stringResource(R.string.appearance_access))
         Column(
             Modifier
@@ -152,6 +158,42 @@ fun AppearanceScreen(
             )
         }
     }
+}
+
+/** Living background effect for this profile; Auto matches the environment. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AmbientEffectPicker(
+    selected: com.health.lifeplus.data.preferences.AmbientEffect,
+    onSelect: (com.health.lifeplus.data.preferences.AmbientEffect) -> Unit,
+) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(22.dp)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        com.health.lifeplus.data.preferences.AmbientEffect.entries.forEach { effect ->
+            com.health.lifeplus.ui.dashboard.CompactChip(
+                label = stringResource(ambientLabel(effect)),
+                filled = effect == selected,
+                onClick = { onSelect(effect) },
+                compact = true,
+            )
+        }
+    }
+}
+
+private fun ambientLabel(effect: com.health.lifeplus.data.preferences.AmbientEffect): Int = when (effect) {
+    com.health.lifeplus.data.preferences.AmbientEffect.AUTO -> R.string.ambient_auto
+    com.health.lifeplus.data.preferences.AmbientEffect.SNOW -> R.string.ambient_snow
+    com.health.lifeplus.data.preferences.AmbientEffect.RAIN -> R.string.ambient_rain
+    com.health.lifeplus.data.preferences.AmbientEffect.SHINE -> R.string.ambient_shine
+    com.health.lifeplus.data.preferences.AmbientEffect.WIND -> R.string.ambient_wind
+    com.health.lifeplus.data.preferences.AmbientEffect.PETALS -> R.string.ambient_petals
+    com.health.lifeplus.data.preferences.AmbientEffect.OFF -> R.string.ambient_off
 }
 
 @Composable

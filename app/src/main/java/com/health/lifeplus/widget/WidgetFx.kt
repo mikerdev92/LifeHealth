@@ -35,6 +35,29 @@ object WidgetFx {
     /** Smallest halo size during a breath (scale drawable 35% → 65% of full). */
     const val HALO_MIN_SCALE = 0.65f
 
+    /** Burning step buttons (layout widget_fire_button). "Cycle" durations are one direction. */
+    const val FIRE_SWEEP_MS = 3_200
+    const val FIRE_HOT_MS = 2_300
+    const val FIRE_GLOW_MS = 1_400
+    const val FIRE_CORE_MS = 900
+
+    /** Fire disk diameter as a fraction of the button box; the glow fills the rest. */
+    const val FIRE_DISK = 0.80f
+
+    /** Smallest glow (hidden behind the disk) and core sizes during a pulse. */
+    const val FIRE_GLOW_MIN = 0.75f
+    const val FIRE_CORE_MIN = 0.55f
+
+    /** + / − button that looks on fire; the click is set on the Glance box around it. */
+    fun fireButton(context: Context, plus: Boolean): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_fire_button).apply {
+            setImageViewResource(
+                R.id.widget_fire_glyph,
+                if (plus) R.drawable.widget_fire_glyph_plus else R.drawable.widget_fire_glyph_minus,
+            )
+            setContentDescription(R.id.widget_fire_glyph, if (plus) "+" else "−")
+        }
+
     private const val MAX_PROGRESS = 1_000
 
     private val tintSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

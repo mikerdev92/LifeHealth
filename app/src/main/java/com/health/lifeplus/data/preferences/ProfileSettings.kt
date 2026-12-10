@@ -8,6 +8,7 @@ data class ProfileSettings(
     val environment: AppEnvironment = AppEnvironment.LIGHT,
     val palette: LifePalette = LifePalette.SUNSET,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val ambientEffect: AmbientEffect = AmbientEffect.AUTO,
     val callAccessEnabled: Boolean = true,
     val messageAccessEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
@@ -29,6 +30,7 @@ data class ProfileSettings(
         put("environment", environment.name)
         put("palette", palette.name)
         put("themeMode", themeMode.name)
+        put("ambientEffect", ambientEffect.name)
         put("callAccessEnabled", callAccessEnabled)
         put("messageAccessEnabled", messageAccessEnabled)
         put("notificationsEnabled", notificationsEnabled)
@@ -56,6 +58,7 @@ data class ProfileSettings(
                     environment = AppEnvironment.fromStored(json.optString("environment").ifEmpty { null }),
                     palette = LifePalette.fromStored(json.optString("palette").ifEmpty { null }),
                     themeMode = ThemeMode.fromStored(json.optString("themeMode").ifEmpty { null }),
+                    ambientEffect = AmbientEffect.fromStored(json.optString("ambientEffect").ifEmpty { null }),
                     callAccessEnabled = json.optBoolean("callAccessEnabled", true),
                     messageAccessEnabled = json.optBoolean("messageAccessEnabled", true),
                     notificationsEnabled = json.optBoolean("notificationsEnabled", true),

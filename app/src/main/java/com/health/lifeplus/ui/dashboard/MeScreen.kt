@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.popupCard
+import com.health.lifeplus.ui.components.popupScrim
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -630,6 +632,7 @@ private fun ProfileSwitcherDialog(
         Box(
             Modifier
                 .fillMaxSize()
+                .popupScrim()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -642,6 +645,7 @@ private fun ProfileSwitcherDialog(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
+                .popupCard(RoundedCornerShape(28.dp))
                 .clip(RoundedCornerShape(28.dp))
                 .background(colors.glass.copy(alpha = 0.96f))
                 .border(1.dp, colors.sun.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
@@ -760,6 +764,7 @@ private fun ProfileFieldEditDialog(
         Box(
             Modifier
                 .fillMaxSize()
+                .popupScrim()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -772,6 +777,7 @@ private fun ProfileFieldEditDialog(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
+                .popupCard(RoundedCornerShape(28.dp))
                 .clip(RoundedCornerShape(28.dp))
                 .background(if (dark) Color(0xFF1C1830) else ProfileFormField.copy(alpha = 0.98f))
                 .border(
@@ -1216,6 +1222,7 @@ private fun CreateProfileDialog(
         Box(
             Modifier
                 .fillMaxSize()
+                .popupScrim()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -1228,6 +1235,7 @@ private fun CreateProfileDialog(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
+                .popupCard(RoundedCornerShape(28.dp))
                 .clip(RoundedCornerShape(28.dp))
                 .background(if (dark) Color(0xFF1C1830) else ProfileFormField.copy(alpha = 0.98f))
                 .border(
@@ -1324,6 +1332,7 @@ private fun ConfirmDeleteProfileDialog(
         Box(
             Modifier
                 .fillMaxSize()
+                .popupScrim()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -1336,6 +1345,7 @@ private fun ConfirmDeleteProfileDialog(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .padding(bottom = 24.dp)
+                .popupCard(RoundedCornerShape(28.dp))
                 .clip(RoundedCornerShape(28.dp))
                 .background(colors.glass.copy(alpha = 0.98f))
                 .border(1.dp, colors.sun.copy(alpha = 0.4f), RoundedCornerShape(28.dp))

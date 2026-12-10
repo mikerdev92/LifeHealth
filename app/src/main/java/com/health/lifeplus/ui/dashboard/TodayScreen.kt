@@ -734,6 +734,8 @@ private fun StepButton(
         iconTint = if (plus) Color(0xFF3A261C) else Color.White,
         diameter = diameter,
         emphasis = plus,
+        // Same burning gradient effect as the home widget's +/− buttons.
+        fire = if (plus) com.health.lifeplus.ui.components.FireGlyphKind.PLUS else com.health.lifeplus.ui.components.FireGlyphKind.MINUS,
     )
 }
 

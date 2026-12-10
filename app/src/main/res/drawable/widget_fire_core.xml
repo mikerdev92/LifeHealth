@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Level-driven (cycle): the center brightens and dims between 55% and 100%. -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/widget_fire_core_shape"
+    android:scaleGravity="center"
+    android:scaleWidth="45%"
+    android:scaleHeight="45%" />

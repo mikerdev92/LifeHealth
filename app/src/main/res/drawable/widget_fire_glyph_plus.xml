@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fire button face: golden rim, glassy top highlight and the glyph (the fire is underneath). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M50,11a39,39 0 1,0 0.01,0z"
+        android:strokeColor="#E6FFE3A0" android:strokeWidth="1.6"/>
+    <path android:pathData="M50,13c-15,0 -27,8 -29,19c8,-5 18,-7 29,-7c11,0 21,2 29,7c-2,-11 -14,-19 -29,-19z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="50" android:startY="13" android:endX="50" android:endY="32">
+                <item android:offset="0" android:color="#8CFFFFFF"/>
+                <item android:offset="1" android:color="#00FFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#59500A00" android:pathData="M30,45.5h40a4.5,4.5 0 0,1 0,9h-40a4.5,4.5 0 0,1 0,-9z M45.5,30a4.5,4.5 0 0,1 9,0v40a4.5,4.5 0 0,1 -9,0z" android:strokeColor="#59500A00" android:strokeWidth="5" android:strokeLineJoin="round"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,45.5h40a4.5,4.5 0 0,1 0,9h-40a4.5,4.5 0 0,1 0,-9z M45.5,30a4.5,4.5 0 0,1 9,0v40a4.5,4.5 0 0,1 -9,0z"/>
+</vector>

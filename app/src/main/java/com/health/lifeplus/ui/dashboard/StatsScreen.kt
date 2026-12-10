@@ -1,6 +1,21 @@
 package com.health.lifeplus.ui.dashboard
 
 import android.app.DatePickerDialog
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -72,8 +87,14 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val CATEGORY_ALL = "all"
+/** Start loading the next page when this many items remain below the last visible one. */
+private const val LOAD_AHEAD = 2
 
+/**
+ * Stats page. Long periods can hold a lot of data, so habit cards load in pages
+ * ([STATS_PAGE_SIZE]): the first cards show right away and more are fetched and drawn
+ * as you scroll near the end. Cards off screen are not composed (LazyColumn).
+ */
 @Composable
 fun StatsScreen(
     onOpenMe: () -> Unit,
@@ -83,83 +104,103 @@ fun StatsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val phoneAccess by phoneAccessViewModel.uiState.collectAsStateWithLifecycle()
     val locale = Locale.getDefault()
+    val listState = rememberLazyListState()
+    val cards = state.bundle?.items.orEmpty()
+
+    // Near the end of the list → ask for the next page (also fills a tall screen).
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
+            last >= info.totalItemsCount - 1 - LOAD_AHEAD
+        }
+    }
+    LaunchedEffect(nearEnd, state.hasMore, state.loadingMore, cards.size) {
+        if (nearEnd && state.hasMore && !state.loadingMore) viewModel.loadMore()
+    }
+
     Box(
         Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            Modifier
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = DashboardBarClearance),
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = DashboardBarClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            StatsHeader(onOpenMe)
-            StatsControls(
-                frequency = state.frequency,
-                from = state.from,
-                to = state.to,
-                locale = locale,
-                onFrequency = viewModel::setFrequency,
-                onShift = viewModel::shiftRange,
-                onRange = viewModel::setRange,
-            )
-            val bundle = state.bundle
-            if (bundle == null) {
-                Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
-                    LifeText(stringResource(R.string.loading_today), LifePlusType.body, muted = true)
-                }
-            } else if (bundle.items.isEmpty()) {
-                Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
-                    LifeText(stringResource(R.string.stats_no_items), LifePlusType.body, muted = true)
-                }
-            } else {
-                StatsChartList(
-                    items = bundle.items,
-                    chartType = state.chartType,
+            item(key = "header") { StatsHeader(onOpenMe) }
+            item(key = "controls") {
+                StatsControls(
                     frequency = state.frequency,
-                    today = state.today,
+                    from = state.from,
+                    to = state.to,
                     locale = locale,
-                    phoneAccess = phoneAccess.access,
-                    categoryOrder = state.categoryOrder,
-                    onChartType = viewModel::setChartType,
+                    onFrequency = viewModel::setFrequency,
+                    onShift = viewModel::shiftRange,
+                    onRange = viewModel::setRange,
                 )
+            }
+            val bundle = state.bundle
+            when {
+                bundle == null -> item(key = "loading") {
+                    Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
+                        LifeText(stringResource(R.string.loading_today), LifePlusType.body, muted = true)
+                    }
+                }
+                state.categories.isEmpty() -> item(key = "empty") {
+                    Box(Modifier.fillMaxWidth().glassSurface(22.dp).padding(22.dp)) {
+                        LifeText(stringResource(R.string.stats_no_items), LifePlusType.body, muted = true)
+                    }
+                }
+                else -> {
+                    item(key = "filters") {
+                        StatsFilters(
+                            categories = state.categories,
+                            selected = state.selectedCategory,
+                            chartType = state.chartType,
+                            onCategory = viewModel::setCategory,
+                            onChartType = viewModel::setChartType,
+                        )
+                    }
+                    if (state.totalCards == 0) {
+                        item(key = "categoryEmpty") {
+                            LifeText(stringResource(R.string.category_empty), LifePlusType.body, muted = true)
+                        }
+                    }
+                    itemsIndexed(cards, key = { _, stats -> "card-${stats.item.id}" }) { index, stats ->
+                        HabitStatsCard(
+                            stats = stats,
+                            chartType = state.chartType,
+                            frequency = state.frequency,
+                            today = state.today,
+                            locale = locale,
+                            phoneAccess = phoneAccess.access,
+                            // New pages rise in one after another, like the first one.
+                            entranceIndex = index % STATS_PAGE_SIZE,
+                        )
+                    }
+                    if (state.hasMore) {
+                        item(key = "more") { LoadingMoreRow() }
+                    }
+                }
             }
         }
     }
 }
 
+/** Category chips and the Bar / Line switch. */
 @Composable
-private fun StatsChartList(
-    items: List<ItemPeriodStats>,
+private fun StatsFilters(
+    categories: List<String>,
+    selected: String,
     chartType: StatsChartType,
-    frequency: StatsPeriod,
-    today: LocalDate,
-    locale: Locale,
-    phoneAccess: PhoneAccessState,
-    categoryOrder: List<String>,
+    onCategory: (String) -> Unit,
     onChartType: (StatsChartType) -> Unit,
 ) {
-    val activeItems = remember(items) {
-        items.filter { it.item.goal != null && it.item.goalType != GoalType.NONE }
-    }
-    val groups = remember(activeItems, categoryOrder) {
-        groupByTrackingCategory(activeItems, { it.item.category }, categoryOrder)
-    }
-    var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
-    LaunchedEffect(groups) {
-        if (selectedCategory != CATEGORY_ALL && groups.none { it.first == selectedCategory }) {
-            selectedCategory = CATEGORY_ALL
-        }
-    }
-    val visibleGroups = if (selectedCategory == CATEGORY_ALL) {
-        groups
-    } else {
-        groups.filter { it.first == selectedCategory }
-    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -175,14 +216,14 @@ private fun StatsChartList(
         ) {
             StatsCategoryChip(
                 label = stringResource(R.string.category_all),
-                selected = selectedCategory == CATEGORY_ALL,
-                onClick = { selectedCategory = CATEGORY_ALL },
+                selected = selected == STATS_CATEGORY_ALL,
+                onClick = { onCategory(STATS_CATEGORY_ALL) },
             )
-            groups.forEach { (key, _) ->
+            categories.forEach { key ->
                 StatsCategoryChip(
                     label = categoryDisplayTitle(key),
-                    selected = selectedCategory == key,
-                    onClick = { selectedCategory = key },
+                    selected = selected == key,
+                    onClick = { onCategory(key) },
                 )
             }
         }
@@ -203,25 +244,43 @@ private fun StatsChartList(
                 modifier = Modifier.weight(1f),
             )
         }
-        if (visibleGroups.isEmpty()) {
-            LifeText(stringResource(R.string.category_empty), LifePlusType.body, muted = true)
-        } else {
-            var rowIndex = 0
-            visibleGroups.forEach { (_, statsItems) ->
-                statsItems.forEach { stats ->
-                    HabitStatsCard(
-                        stats = stats,
-                        chartType = chartType,
-                        frequency = frequency,
-                        today = today,
-                        locale = locale,
-                        phoneAccess = phoneAccess,
-                        entranceIndex = rowIndex,
-                    )
-                    rowIndex += 1
-                }
-            }
+    }
+}
+
+/** Shown under the last card while the next page loads. */
+@Composable
+private fun LoadingMoreRow() {
+    val colors = LocalLifePlusColors.current
+    val spin = rememberInfiniteTransition(label = "statsMore")
+    val angle = spin.animateFloat(
+        0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spin",
+    )
+    val label = stringResource(R.string.stats_loading_more)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp)
+            .semantics { contentDescription = label },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(
+            Modifier
+                .size(20.dp)
+                .graphicsLayer { rotationZ = angle.value },
+        ) {
+            val stroke = 2.5.dp.toPx()
+            drawArc(
+                Brush.sweepGradient(listOf(Color.Transparent, colors.sun)),
+                startAngle = 0f,
+                sweepAngle = 300f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2f, stroke / 2f),
+                size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                style = Stroke(stroke, cap = StrokeCap.Round),
+            )
         }
+        LifeText(label, LifePlusType.caption, muted = true, modifier = Modifier.padding(start = 10.dp))
     }
 }
 

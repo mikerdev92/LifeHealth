@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.item
 
+import com.health.lifeplus.ui.components.popupCard
+import com.health.lifeplus.ui.components.popupScrim
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -495,6 +497,7 @@ internal fun ConfirmDialog(
     Box(
         Modifier
             .fillMaxSize()
+            .popupScrim()
             .background(Color.Black.copy(alpha = 0.55f))
             .clickable(onClick = onDismiss),
         contentAlignment = Alignment.Center,
@@ -503,6 +506,7 @@ internal fun ConfirmDialog(
             Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
+                .popupCard(RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
                 .background(colors.glass.copy(alpha = 0.98f))
                 .clickable(onClick = {})

@@ -424,4 +424,13 @@
     <string name="reminder_minute_down">−1 min</string>
     <string name="reminder_minute_up">+1 min</string>
     <string name="session_overlap_error">This session overlaps another for the same item.</string>
+    <string name="appearance_ambient">Living effect</string>
+    <string name="ambient_auto">Auto</string>
+    <string name="ambient_snow">Snow</string>
+    <string name="ambient_rain">Rain</string>
+    <string name="ambient_shine">Shine</string>
+    <string name="ambient_wind">Wind</string>
+    <string name="ambient_petals">Petals</string>
+    <string name="ambient_off">Off</string>
+    <string name="stats_loading_more">Loading more…</string>
 </resources>

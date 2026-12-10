@@ -555,30 +555,38 @@ class LifePlusWidget : GlanceAppWidget() {
         enabled: Boolean,
         diameterDp: Float,
     ) {
-        val res = when {
-            plus && enabled -> R.drawable.widget_btn_plus
-            plus -> R.drawable.widget_btn_plus_off
-            enabled -> R.drawable.widget_btn_minus
-            else -> R.drawable.widget_btn_minus_off
+        val context = LocalContext.current
+        if (!enabled) {
+            // A step that can't apply (e.g. already at zero) stays as a calm, dimmed button.
+            Box(modifier = GlanceModifier.size(diameterDp.dp), contentAlignment = Alignment.Center) {
+                Image(
+                    provider = ImageProvider(if (plus) R.drawable.widget_btn_plus_off else R.drawable.widget_btn_minus_off),
+                    contentDescription = if (plus) "+" else "−",
+                    modifier = GlanceModifier.size((diameterDp * WidgetFx.FIRE_DISK).dp),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+            return
         }
-        var modifier = GlanceModifier.size(diameterDp.dp)
-        if (enabled) {
-            modifier = modifier.clickable(
-                actionRunCallback<WidgetStepAction>(
-                    actionParametersOf(
-                        WidgetStepAction.ITEM_ID to itemId.toString(),
-                        WidgetStepAction.DIRECTION to direction.toString(),
+        // Burning gradient button, animated by the launcher. Same step action as before.
+        Box(
+            modifier = GlanceModifier
+                .size(diameterDp.dp)
+                .clickable(
+                    actionRunCallback<WidgetStepAction>(
+                        actionParametersOf(
+                            WidgetStepAction.ITEM_ID to itemId.toString(),
+                            WidgetStepAction.DIRECTION to direction.toString(),
+                        ),
                     ),
+                    R.drawable.widget_no_ripple,
                 ),
-                R.drawable.widget_no_ripple,
+        ) {
+            AndroidRemoteViews(
+                remoteViews = WidgetFx.fireButton(context, plus),
+                modifier = GlanceModifier.fillMaxSize(),
             )
         }
-        Image(
-            provider = ImageProvider(res),
-            contentDescription = if (plus) "+" else "−",
-            modifier = modifier,
-            contentScale = ContentScale.Fit,
-        )
     }
 }
 

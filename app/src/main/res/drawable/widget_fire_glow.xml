@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Level-driven (cycle): the glow swells from behind the button (75%) to full size and back. -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/widget_fire_glow_shape"
+    android:scaleGravity="center"
+    android:scaleWidth="25%"
+    android:scaleHeight="25%" />

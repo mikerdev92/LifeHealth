@@ -103,6 +103,22 @@ interface RecordDao {
     )
     fun observeRange(profileId: Long, fromDate: String, toDate: String): Flow<List<RecordEntity>>
 
+    /**
+     * Stats paging: only the columns the charts need, only for the habits on screen.
+     * Uses the (profileId, localDate) index; order keeps "latest value" days correct.
+     */
+    @Query(
+        "SELECT itemId, localDate, value FROM records WHERE profileId = :profileId " +
+            "AND itemId IN (:itemIds) AND localDate >= :fromDate AND localDate <= :toDate " +
+            "ORDER BY localDate ASC, localTime ASC, id ASC",
+    )
+    fun observeStatsValues(
+        profileId: Long,
+        itemIds: List<Long>,
+        fromDate: String,
+        toDate: String,
+    ): Flow<List<StatsValueRow>>
+
     @Query(
         "SELECT * FROM records WHERE profileId = :profileId AND localDate = :localDate AND itemId = :itemId " +
             "ORDER BY localTime ASC, id ASC",
@@ -228,3 +244,10 @@ interface WidgetInstanceDao {
     @Query("SELECT * FROM widget_instances WHERE appWidgetId = :id LIMIT 1")
     fun observe(id: Int): Flow<WidgetInstanceEntity?>
 }
+
+/** One record reduced to what Stats needs (see RecordDao.observeStatsValues). */
+data class StatsValueRow(
+    val itemId: Long,
+    val localDate: String,
+    val value: Double,
+)

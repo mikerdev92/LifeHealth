@@ -59,12 +59,39 @@ enum class AppEnvironment {
     }
 }
 
+/** Living background effect drawn over the scenic background (per profile). */
+enum class AmbientEffect {
+    AUTO,
+    SNOW,
+    RAIN,
+    SHINE,
+    WIND,
+    PETALS,
+    OFF,
+    ;
+
+    /** AUTO follows the chosen environment so the scene feels natural. */
+    fun resolve(environment: AppEnvironment): AmbientEffect = if (this != AUTO) this else when (environment) {
+        AppEnvironment.WINTER -> SNOW
+        AppEnvironment.SPRING, AppEnvironment.GIRL -> PETALS
+        AppEnvironment.AUTUMN -> WIND
+        AppEnvironment.DARK -> SHINE
+        AppEnvironment.SUMMER, AppEnvironment.LIGHT, AppEnvironment.BOY -> SHINE
+    }
+
+    companion object {
+        fun fromStored(value: String?): AmbientEffect =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: AUTO
+    }
+}
+
 data class UserPreferences(
     val onboardingComplete: Boolean = false,
     val activeProfileId: Long? = null,
     val palette: LifePalette = LifePalette.SUNSET,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val environment: AppEnvironment = AppEnvironment.LIGHT,
+    val ambientEffect: AmbientEffect = AmbientEffect.AUTO,
     val callAccessEnabled: Boolean = true,
     val messageAccessEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,

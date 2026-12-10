@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.popupCard
+import com.health.lifeplus.ui.components.popupScrim
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -283,6 +285,7 @@ private fun EditorDialog(editor: EditorUi, onEvent: (TodayEvent) -> Unit) {
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
+                .popupCard(RoundedCornerShape(22.dp))
                 .glassSurface(22.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

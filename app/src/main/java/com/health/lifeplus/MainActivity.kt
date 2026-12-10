@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 palette = prefs.palette,
                 themeMode = prefs.themeMode,
                 environment = prefs.environment,
+                ambientEffect = prefs.ambientEffect,
             ) {
                 LifePlusApp(viewModel = appViewModel)
             }

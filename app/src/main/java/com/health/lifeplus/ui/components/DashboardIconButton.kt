@@ -54,8 +54,12 @@ fun DashboardIconButton(
     diameter: Dp = 48.dp,
     emphasis: Boolean = false,
     artwork: Boolean = false,
+    /** Burning gradient look for +/− step buttons (enabled only). Pass the plus/minus choice. */
+    fire: FireGlyphKind? = null,
 ) {
     val motion = rememberMotionEnabled()
+    val fireOn = fire != null && enabled
+    val plain = artwork || fireOn
     val shape = CircleShape
     val warm = emphasis && !artwork
     val interaction = remember { MutableInteractionSource() }
@@ -95,9 +99,9 @@ fun DashboardIconButton(
                 scaleY = scale
                 alpha = if (enabled) enterAlpha else enterAlpha * 0.4f
             }
-            .then(if (artwork) Modifier else Modifier.clip(shape))
+            .then(if (plain) Modifier else Modifier.clip(shape))
             .then(
-                if (artwork) {
+                if (plain) {
                     Modifier
                 } else if (warm) {
                     Modifier.background(
@@ -110,7 +114,7 @@ fun DashboardIconButton(
                 },
             )
             .then(
-                if (artwork) {
+                if (plain) {
                     Modifier
                 } else {
                     Modifier.border(
@@ -121,7 +125,7 @@ fun DashboardIconButton(
                 },
             )
             .drawBehind {
-                if (!artwork) {
+                if (!plain) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             0f to Color.White.copy(alpha = 0.45f),
@@ -160,11 +164,19 @@ fun DashboardIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            painter = icon,
-            contentDescription = null,
-            colorFilter = if (artwork) null else ColorFilter.tint(tint),
-            modifier = Modifier.size(if (artwork) diameter * 0.96f else diameter * 0.58f),
-        )
+        if (fireOn) {
+            FireLayers(diameter)
+            FireGlyph(plus = fire == FireGlyphKind.PLUS, diameter = diameter)
+        } else {
+            Image(
+                painter = icon,
+                contentDescription = null,
+                colorFilter = if (artwork) null else ColorFilter.tint(tint),
+                modifier = Modifier.size(if (artwork) diameter * 0.96f else diameter * 0.58f),
+            )
+        }
     }
 }
+
+/** Which glyph a burning step button shows. */
+enum class FireGlyphKind { PLUS, MINUS }

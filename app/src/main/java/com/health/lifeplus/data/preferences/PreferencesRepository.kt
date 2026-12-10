@@ -124,6 +124,7 @@ class PreferencesRepository @Inject constructor(
             palette = profile.palette,
             themeMode = profile.themeMode,
             environment = profile.environment,
+            ambientEffect = profile.ambientEffect,
             callAccessEnabled = profile.callAccessEnabled,
             messageAccessEnabled = profile.messageAccessEnabled,
             notificationsEnabled = profile.notificationsEnabled,
@@ -272,6 +273,10 @@ class PreferencesRepository @Inject constructor(
                 themeMode = environment.themeMode,
             )
         }
+    }
+
+    suspend fun setAmbientEffect(effect: AmbientEffect) {
+        editActiveProfile { it.copy(ambientEffect = effect) }
     }
 
     suspend fun setCallAccessEnabled(enabled: Boolean) {

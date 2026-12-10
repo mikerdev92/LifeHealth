@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Burning step button, all gradients and animated by the launcher (no app redraws):
+     breathing outer glow, rotating fire sweep, counter-rotating hot spot, pulsing core, glyph.
+     Durations are mirrored in WidgetFx (FIRE_*_MS) for the designer preview. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ProgressBar
+        android:id="@+id/widget_fire_glow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateOnly="true"
+        android:indeterminateDrawable="@drawable/widget_fire_glow"
+        android:indeterminateBehavior="cycle"
+        android:indeterminateDuration="1400"
+        android:interpolator="@android:anim/accelerate_decelerate_interpolator"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+    <ProgressBar
+        android:id="@+id/widget_fire_sweep"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateOnly="true"
+        android:indeterminateDrawable="@drawable/widget_fire_sweep"
+        android:indeterminateBehavior="repeat"
+        android:indeterminateDuration="3200"
+        android:interpolator="@android:anim/linear_interpolator"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+    <ProgressBar
+        android:id="@+id/widget_fire_hot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateOnly="true"
+        android:indeterminateDrawable="@drawable/widget_fire_hot"
+        android:indeterminateBehavior="repeat"
+        android:indeterminateDuration="2300"
+        android:interpolator="@android:anim/linear_interpolator"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+    <ProgressBar
+        android:id="@+id/widget_fire_core"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateOnly="true"
+        android:indeterminateDrawable="@drawable/widget_fire_core"
+        android:indeterminateBehavior="cycle"
+        android:indeterminateDuration="900"
+        android:interpolator="@android:anim/accelerate_decelerate_interpolator"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+    <ImageView
+        android:id="@+id/widget_fire_glyph"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:importantForAccessibility="no" />
+</FrameLayout>
