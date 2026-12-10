@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Level-driven width: the bright leading edge sweeps left to right along the filled bar. -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/widget_fx_sheen_band"
+    android:scaleGravity="left|fill_vertical"
+    android:scaleWidth="100%" />

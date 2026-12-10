@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Goal bar: native determinate fill (the sheen is a separate overlay sized to the fill). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ProgressBar
+        android:id="@+id/widget_bar_progress"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="false"
+        android:indeterminateOnly="false"
+        android:progressDrawable="@drawable/widget_bar_progress"
+        android:max="1000"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+</FrameLayout>

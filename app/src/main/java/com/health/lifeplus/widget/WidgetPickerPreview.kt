@@ -15,8 +15,8 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.health.lifeplus.R
-import com.health.lifeplus.ui.components.brandIconRes
 import com.health.lifeplus.ui.theme.environmentBackgroundRes
+import com.health.lifeplus.ui.theme.resolveLifePlusColors
 import dagger.hilt.android.EntryPointAccessors
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -41,8 +41,6 @@ object WidgetPickerPreview {
             }
         }
         val views = RemoteViews(appContext.packageName, R.layout.widget_preview).apply {
-            setViewVisibility(R.id.widget_preview_fallback, android.view.View.GONE)
-            setViewVisibility(R.id.widget_preview_image, android.view.View.VISIBLE)
             setImageViewBitmap(R.id.widget_preview_image, bitmap)
         }
         publishToLauncher(appContext, views)
@@ -80,8 +78,6 @@ object WidgetPickerPreview {
     fun pinExtras(context: Context): Bundle? {
         val bitmap = loadSavedBitmap(context) ?: return null
         val views = RemoteViews(context.packageName, R.layout.widget_preview).apply {
-            setViewVisibility(R.id.widget_preview_fallback, android.view.View.GONE)
-            setViewVisibility(R.id.widget_preview_image, android.view.View.VISIBLE)
             setImageViewBitmap(R.id.widget_preview_image, bitmap)
         }
         return Bundle().apply {
@@ -95,14 +91,17 @@ object WidgetPickerPreview {
         return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
     }
 
-    fun renderBitmap(context: Context, state: WidgetRenderState): Bitmap {
+    fun renderBitmap(
+        context: Context,
+        state: WidgetRenderState,
+        widthDpOverride: Float? = null,
+        heightDpOverride: Float? = null,
+    ): Bitmap {
         val density = context.resources.displayMetrics.density
         fun dp(value: Float): Float = value * density
-        val (widthDp, heightDp) = when (state.layoutSize) {
-            WidgetLayoutSize.SMALL -> 180f to 180f
-            WidgetLayoutSize.MEDIUM -> 220f to 260f
-            WidgetLayoutSize.LARGE -> 240f to 320f
-        }
+        // Launcher picker image: the widget's 4×4 drop size.
+        val widthDp = widthDpOverride ?: cellDp(4)
+        val heightDp = heightDpOverride ?: cellDp(4)
         val width = (widthDp * density).roundToInt().coerceAtLeast(320)
         val height = (heightDp * density).roundToInt().coerceAtLeast(320)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -141,13 +140,7 @@ object WidgetPickerPreview {
 
         val ink = if (dark) 0xFFF7F4FF.toInt() else 0xFF241A14.toInt()
         val muted = if (dark) 0xB8F7F4FF.toInt() else 0xB8241A14.toInt()
-        val accent = when (state.environment.palette) {
-            com.health.lifeplus.data.preferences.LifePalette.SUNSET -> 0xFFE8A87C.toInt()
-            com.health.lifeplus.data.preferences.LifePalette.TWILIGHT -> 0xFF9B8CDB.toInt()
-            com.health.lifeplus.data.preferences.LifePalette.FOREST -> 0xFF6FAF8A.toInt()
-            com.health.lifeplus.data.preferences.LifePalette.OCEAN -> 0xFF6BA3C9.toInt()
-            com.health.lifeplus.data.preferences.LifePalette.AURORA -> 0xFF88C0D0.toInt()
-        }
+        val theme = resolveLifePlusColors(state.environment.palette, dark)
 
         val pad = dp(12f)
         var y = pad
@@ -177,143 +170,79 @@ object WidgetPickerPreview {
 
         val textLeft = pad + logoSize + dp(8f)
         val titleY = y + dp(18f)
+        val emergencySize = dp(36f)
+        val rightInset = if (state.emergencyEnabled) emergencySize + dp(8f) else 0f
         canvas.drawText(context.getString(R.string.app_name), textLeft, titleY, titlePaint)
         if (state.showDate) {
-            canvas.drawText(state.dateLabel, textLeft, titleY + dp(16f), captionPaint)
+            val dateY = titleY + dp(18f)
+            valuePaint.textSize = sp(context, 12f)
             val timeWidth = valuePaint.measureText(state.timeLabel)
-            canvas.drawText(state.timeLabel, width - pad - timeWidth, titleY, valuePaint)
+            val timeX = (width - pad - rightInset - timeWidth).coerceAtLeast(textLeft)
+            canvas.drawText(state.timeLabel, timeX, dateY, valuePaint)
+            val dateMax = (timeX - textLeft - dp(6f)).coerceAtLeast(0f)
+            canvas.drawText(ellipsize(state.dateLabel, captionPaint, dateMax), textLeft, dateY, captionPaint)
         }
-
-        y += logoSize + dp(10f)
-
-        val pageSize = when (state.layoutSize) {
-            WidgetLayoutSize.SMALL -> 2
-            WidgetLayoutSize.MEDIUM -> 5
-            WidgetLayoutSize.LARGE -> 8
+        if (state.emergencyEnabled) {
+            val icon = BitmapFactory.decodeResource(context.resources, R.drawable.ic_emergency_call)
+            if (icon != null) {
+                val top = y + (logoSize - emergencySize) / 2f
+                canvas.drawBitmap(
+                    icon,
+                    null,
+                    RectF(width - pad - emergencySize, top, width - pad, top + emergencySize),
+                    null,
+                )
+                if (!icon.isRecycled) icon.recycle()
+            }
         }
-        val lines = state.lines.take(pageSize.coerceAtMost(4))
+        val lineY = y + logoSize + dp(8f)
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xE6E0B060.toInt()
+            strokeWidth = dp(2f)
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawLine(pad, lineY, width - pad, lineY, linePaint)
+
+        y = lineY + dp(10f)
+
+        val footer = 0f
+        val lines = state.lines
         if (lines.isEmpty()) {
             canvas.drawText(context.getString(R.string.quick_empty), pad, y + dp(16f), captionPaint)
         } else {
-            val rowHeight = dp(if (state.showProgress) 58f else 46f)
-            lines.forEach { line ->
-                drawHabitRow(
+            val rowWidth = width - pad * 2f
+            lines.forEachIndexed { index, line ->
+                if (y + dp(52f) > height - pad - footer) return@forEachIndexed
+                val rowHeight = WidgetDashboardChrome.drawRow(
                     context = context,
                     canvas = canvas,
                     line = line,
+                    colors = theme,
                     left = pad,
                     top = y,
-                    width = width - pad * 2f,
-                    rowHeight = rowHeight,
-                    ink = ink,
-                    muted = muted,
-                    accent = accent,
+                    rowInnerWidthPx = rowWidth,
                     showProgress = state.showProgress,
                     showActions = state.showActions,
-                    density = density,
                 )
-                y += rowHeight + dp(4f)
+                y += rowHeight
+                if (index < lines.lastIndex) y += dp(12f)
             }
-        }
-
-        if (state.pageCount > 1) {
-            val pageText = "${state.pageIndex + 1} / ${state.pageCount}"
-            val pageWidth = captionPaint.measureText(pageText)
-            canvas.drawText(pageText, (width - pageWidth) / 2f, height - pad, captionPaint)
         }
 
         return bitmap
     }
 
-    private fun drawHabitRow(
-        context: Context,
-        canvas: Canvas,
-        line: WidgetItemLine,
-        left: Float,
-        top: Float,
-        width: Float,
-        rowHeight: Float,
-        ink: Int,
-        muted: Int,
-        accent: Int,
-        showProgress: Boolean,
-        showActions: Boolean,
-        density: Float,
-    ) {
-        fun dp(value: Float) = value * density
-        val iconSize = dp(36f)
-        val customIcon = com.health.lifeplus.domain.HabitIcons.decodeBitmap(context, line.iconKey, 72)
-        val iconRes = brandIconRes(line.iconKey)
-        val icon = customIcon ?: iconRes?.let { BitmapFactory.decodeResource(context.resources, it) }
-        if (icon != null) {
-            canvas.drawBitmap(
-                icon,
-                null,
-                RectF(left, top + dp(4f), left + iconSize, top + dp(4f) + iconSize),
-                null,
-            )
-            icon.recycle()
-        }
-
-        val actionsWidth = if (showActions && line.canAdjust) dp(84f) else 0f
-        val textLeft = left + iconSize + dp(8f)
-        val textRight = left + width - actionsWidth
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ink
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textSize = sp(context, 13f)
-        }
-        val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = muted
-            textSize = sp(context, 11f)
-        }
-        val title = ellipsize(line.title, titlePaint, textRight - textLeft)
-        val detail = ellipsize(line.totalText, detailPaint, textRight - textLeft)
-        canvas.drawText(title, textLeft, top + dp(18f), titlePaint)
-        canvas.drawText(detail, textLeft, top + dp(34f), detailPaint)
-
-        if (showProgress && line.percent != null) {
-            val track = RectF(textLeft, top + dp(40f), textRight, top + dp(48f))
-            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ink
-                alpha = 40
-            }
-            canvas.drawRoundRect(track, dp(99f), dp(99f), trackPaint)
-            val fillWidth = track.width() * (line.percent.coerceIn(0, 100) / 100f)
-            if (fillWidth > 0f) {
-                val fill = RectF(track.left, track.top, track.left + fillWidth, track.bottom)
-                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
-                canvas.drawRoundRect(fill, dp(99f), dp(99f), fillPaint)
-            }
-        }
-
-        if (showActions && line.canAdjust) {
-            val btn = dp(32f)
-            val cy = top + rowHeight / 2f
-            val minusCx = left + width - dp(72f)
-            val plusCx = left + width - dp(34f)
-            val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD9FFFFFF.toInt() }
-            val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ink
-                textAlign = Paint.Align.CENTER
-                textSize = sp(context, 18f)
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            canvas.drawCircle(minusCx, cy, btn / 2f, plate)
-            canvas.drawCircle(plusCx, cy, btn / 2f, plate)
-            canvas.drawText("−", minusCx, cy + dp(6f), label)
-            canvas.drawText("+", plusCx, cy + dp(6f), label)
-        }
-    }
+    private fun cellDp(cells: Int): Float = (70 * cells - 30).toFloat()
 
     private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
-        if (maxWidth <= 0f || paint.measureText(text) <= maxWidth) return text
+        if (maxWidth <= 0f) return ""
+        if (paint.measureText(text) <= maxWidth) return text
         val ellipsis = "…"
         var end = text.length
-        while (end > 0 && paint.measureText(text.take(end) + ellipsis) > maxWidth) {
+        while (end > 0 && paint.measureText(text.substring(0, end) + ellipsis) > maxWidth) {
             end--
         }
-        return text.take(end.coerceAtLeast(1)) + ellipsis
+        return if (end == 0) "" else text.substring(0, end) + ellipsis
     }
 
     private fun sp(context: Context, value: Float): Float =

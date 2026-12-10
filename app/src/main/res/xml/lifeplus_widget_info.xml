@@ -1,14 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Three designed sizes: 2×2 (one habit), 4×2 (today's progress), 4×4 (scrolling list).
+  Resizing goes from 2×2 up to 4×4 (max size on Android 12+ launchers). The widget picks
+  the matching layout from its real size and scales it, so in-between sizes a launcher
+  allows still render cleanly (WidgetGeometry.bucket).
+  Cell dp = 70 × n − 30 for launchers that size by dp (before Android 12).
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/me_widgets_body"
-    android:minWidth="180dp"
-    android:minHeight="110dp"
+    android:minWidth="250dp"
+    android:minHeight="250dp"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="40dp"
-    android:targetCellWidth="2"
-    android:targetCellHeight="2"
+    android:minResizeHeight="110dp"
+    android:maxResizeWidth="330dp"
+    android:maxResizeHeight="330dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="4"
     android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="1800000"
+    android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
     android:previewImage="@drawable/ic_launcher"
     android:previewLayout="@layout/widget_preview"

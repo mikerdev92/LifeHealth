@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native circular progress for widget rings: track + level-driven arc from 12 o'clock.
+     The arc is white and tinted per habit on Android 12+; the warm default shows before. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="ring" android:innerRadiusRatio="2.62" android:thicknessRatio="11.8" android:useLevel="false">
+            <solid android:color="#33808080" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <rotate android:fromDegrees="270" android:toDegrees="270" android:pivotX="50%" android:pivotY="50%">
+            <shape android:shape="ring" android:innerRadiusRatio="2.62" android:thicknessRatio="11.8" android:useLevel="true">
+                <solid android:color="#FFE8A87C" />
+            </shape>
+        </rotate>
+    </item>
+</layer-list>

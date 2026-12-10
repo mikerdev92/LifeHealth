@@ -5,9 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.preferences.AppEnvironment
-import com.health.lifeplus.widget.WIDGET_DESIGNER_TEMPLATE_ID
 import com.health.lifeplus.widget.storedWidgetEnvironment
+import com.health.lifeplus.widget.normalizeEmergencyNumber
 import com.health.lifeplus.widget.WidgetConfig
+import com.health.lifeplus.widget.WidgetItemLine
 import com.health.lifeplus.widget.WidgetLayoutSize
 import com.health.lifeplus.widget.WidgetRepository
 import com.health.lifeplus.widget.WidgetSurfaceStyle
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -42,8 +44,11 @@ data class WidgetDesignerState(
     val showProgress: Boolean = true,
     val showDate: Boolean = true,
     val showActions: Boolean = true,
+    val emergencyEnabled: Boolean = false,
+    val emergencyNumbers: List<String> = emptyList(),
     val followActiveProfile: Boolean = true,
     val items: List<DesignerItem> = emptyList(),
+    val lines: List<WidgetItemLine> = emptyList(),
     val saving: Boolean = false,
     val savedMessage: String? = null,
 )
@@ -58,6 +63,7 @@ class WidgetDesignerViewModel @Inject constructor(
     private val draft = MutableStateFlow(WidgetConfig())
     private val saving = MutableStateFlow(false)
     private val savedMessage = MutableStateFlow<String?>(null)
+    private val liveLines = MutableStateFlow<List<WidgetItemLine>>(emptyList())
 
     val state: StateFlow<WidgetDesignerState> = combine(
         profilesRepository.activeProfileId.flatMapLatest { profileId ->
@@ -66,7 +72,8 @@ class WidgetDesignerViewModel @Inject constructor(
         draft,
         saving,
         savedMessage,
-    ) { catalog, config, isSaving, message ->
+        liveLines,
+    ) { catalog, config, isSaving, message, lines ->
         val selectedIds = config.itemIds
         val selectedSet = selectedIds.toSet()
         val byId = catalog.filter { it.enabled }.associateBy { it.id }
@@ -86,16 +93,35 @@ class WidgetDesignerViewModel @Inject constructor(
             showProgress = config.showProgress,
             showDate = config.showDate,
             showActions = config.showActions,
+            emergencyEnabled = config.emergencyEnabled,
+            emergencyNumbers = config.emergencyNumbers,
             followActiveProfile = config.profileMode != "fixed",
             items = orderedSelected + rest,
+            lines = lines,
             saving = isSaving,
             savedMessage = message,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WidgetDesignerState())
 
+    /** Profile whose widget design is being edited; follows the active profile. */
+    private var editingProfileId: Long? = null
+
     init {
         viewModelScope.launch {
-            draft.value = widgetRepository.loadConfig(WIDGET_DESIGNER_TEMPLATE_ID)
+            // Each profile has its own widget design: reload the draft when the profile changes.
+            profilesRepository.activeProfileId.distinctUntilChanged().collect { profileId ->
+                editingProfileId = profileId
+                draft.value = widgetRepository.loadDesignerConfig(profileId)
+                savedMessage.value = null
+            }
+        }
+        viewModelScope.launch {
+            draft.collect { config ->
+                val profileId = editingProfileId ?: widgetRepository.activeProfileId()
+                liveLines.value = runCatching {
+                    widgetRepository.widgetLines(profileId, config.itemIds, limit = 16)
+                }.getOrDefault(emptyList())
+            }
         }
     }
 
@@ -131,6 +157,38 @@ class WidgetDesignerViewModel @Inject constructor(
 
     fun setShowActions(enabled: Boolean) {
         draft.update { it.copy(showActions = enabled) }
+        clearSaved()
+    }
+
+    fun setEmergencyEnabled(enabled: Boolean) {
+        draft.update { it.copy(emergencyEnabled = enabled) }
+        clearSaved()
+    }
+
+    fun addEmergencyNumber(raw: String) {
+        val number = normalizeEmergencyNumber(raw)
+        if (number.count(Char::isDigit) < 3) return
+        draft.update { config ->
+            val existing = config.emergencyNumbers.map(::normalizeEmergencyNumber)
+            if (number in existing) {
+                config.copy(emergencyEnabled = true)
+            } else {
+                config.copy(
+                    emergencyEnabled = true,
+                    emergencyNumbers = config.emergencyNumbers + number,
+                )
+            }
+        }
+        clearSaved()
+    }
+
+    fun removeEmergencyNumber(number: String) {
+        val target = normalizeEmergencyNumber(number)
+        draft.update { config ->
+            config.copy(
+                emergencyNumbers = config.emergencyNumbers.filter { normalizeEmergencyNumber(it) != target },
+            )
+        }
         clearSaved()
     }
 
@@ -185,7 +243,8 @@ class WidgetDesignerViewModel @Inject constructor(
     fun save() {
         viewModelScope.launch {
             saving.value = true
-            widgetRepository.saveDesignerConfig(draft.value)
+            val profileId = editingProfileId ?: widgetRepository.activeProfileId()
+            widgetRepository.saveDesignerConfig(profileId, draft.value)
             saving.value = false
             savedMessage.value = "saved"
         }

@@ -1,6 +1,7 @@
 package com.health.lifeplus.data
 
 import androidx.room.withTransaction
+import com.health.lifeplus.widget.profileTemplateId
 import com.health.lifeplus.data.local.LifePlusDatabase
 import com.health.lifeplus.data.local.ProfileEntity
 import com.health.lifeplus.data.preferences.PreferencesRepository
@@ -136,6 +137,7 @@ class ProfilesRepository @Inject constructor(
         placeholders.forEach {
             database.profiles().delete(it.id)
             preferences.clearSettingsForProfile(it.id)
+            database.widgetInstances().delete(profileTemplateId(it.id))
         }
         if (active != null && placeholders.any { it.id == active }) {
             val next = keepId
@@ -167,6 +169,7 @@ class ProfilesRepository @Inject constructor(
     suspend fun deleteProfile(profileId: Long) {
         database.profiles().delete(profileId)
         preferences.clearSettingsForProfile(profileId)
+        database.widgetInstances().delete(profileTemplateId(profileId))
         val remaining = database.profiles().first()
         val nextId = if (remaining != null) {
             remaining.id

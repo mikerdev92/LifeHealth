@@ -221,9 +221,11 @@ private fun presentItem(item: DashItem, values: List<Double>, locale: Locale): P
     )
 }
 
-/** Built-ins filled from device sensors / system logs — not manual +/- or timers. */
+/**
+ * Built-ins filled only from device logs — not manual +/- or timers.
+ * Steps stay adjustable so they can be logged by hand; sensor sync still adds its own record.
+ */
 val AutoTrackedBuiltIns = setOf(
-    "steps",
     "calls",
     "call_minutes",
     "messages",

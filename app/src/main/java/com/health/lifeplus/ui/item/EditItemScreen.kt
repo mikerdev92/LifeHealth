@@ -421,14 +421,14 @@ private fun HabitNumberField(
                 .background(inset)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            BasicTextField(
+    BasicTextField(
                 value = text,
                 onValueChange = onText,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 textStyle = LifePlusType.body.copy(color = ink),
                 cursorBrush = SolidColor(ink),
-                modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
                 decorationBox = { inner ->
                     Box {
                         if (text.isEmpty()) {

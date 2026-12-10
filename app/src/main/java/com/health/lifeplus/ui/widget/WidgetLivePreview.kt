@@ -1,0 +1,568 @@
+package com.health.lifeplus.ui.widget
+
+import android.os.Build
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.health.lifeplus.R
+import com.health.lifeplus.ui.theme.LifePlusColors
+import com.health.lifeplus.ui.theme.itemColor
+import com.health.lifeplus.ui.theme.resolveLifePlusColors
+import com.health.lifeplus.widget.WidgetBackgroundBitmap
+import com.health.lifeplus.widget.WidgetDashboardChrome
+import com.health.lifeplus.widget.WidgetFx
+import com.health.lifeplus.widget.WidgetGeometry
+import com.health.lifeplus.widget.WidgetItemLine
+import com.health.lifeplus.widget.WidgetLayoutSize
+import com.health.lifeplus.widget.WidgetRenderState
+import com.health.lifeplus.widget.goalSummary
+import com.health.lifeplus.widget.widgetPaletteColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.delay
+
+/** The three always-on effects, as states read only in the draw phase (no recomposition). */
+private class FxClock(val glintDeg: State<Float>, val haloScale: State<Float>, val sheen: State<Float>)
+
+/** Launchers cannot load app font files in widgets, so the widget and preview both use system sans. */
+private val Poppins = FontFamily.SansSerif
+
+/** Android 12+ tints native rings/bars/halos per habit; older versions show the warm default. */
+private val TINT_SUPPORTED = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+private val DEFAULT_ARC = Color(0xFFE8A87C)
+private val TRACK = Color(0x33808080)
+
+private fun habitColor(line: WidgetItemLine): Color =
+    if (line.aboveGoal) itemColor("coral") else itemColor(line.colorKey)
+
+/**
+ * Live Widget Designer preview: the same layouts (2×2, 4×2, 4×4), geometry and effects
+ * as the home widget. Effects animate on the draw/GPU layer only; nothing is re-rendered
+ * or reloaded per frame.
+ */
+@Composable
+fun WidgetLivePreview(state: WidgetRenderState, widthDp: Float, heightDp: Float, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val density = context.resources.displayMetrics.density
+    val transition = rememberInfiniteTransition(label = "widgetFx")
+    val fx = FxClock(
+        glintDeg = transition.animateFloat(
+            0f, 360f, infiniteRepeatable(tween(WidgetFx.GLINT_MS, easing = LinearEasing)), label = "glint",
+        ),
+        haloScale = transition.animateFloat(
+            WidgetFx.HALO_MIN_SCALE, 1f,
+            infiniteRepeatable(tween(WidgetFx.HALO_MS / 2, easing = LinearEasing), RepeatMode.Reverse),
+            label = "halo",
+        ),
+        sheen = transition.animateFloat(
+            0f, 1f, infiniteRepeatable(tween(WidgetFx.SHEEN_MS, easing = LinearEasing)), label = "sheen",
+        ),
+    )
+    val palette = widgetPaletteColors(state.environment, state.style)
+    val veil = palette.background.copy(alpha = palette.background.alpha * state.opacityPercent.coerceIn(40, 100) / 100f)
+    val bucket = WidgetGeometry.bucket(widthDp, heightDp)
+    val background = remember(state.environment, widthDp, heightDp, bucket) {
+        WidgetBackgroundBitmap.render(
+            context,
+            state.environment,
+            (widthDp * density).toInt(),
+            (heightDp * density).toInt(),
+            frosted = bucket == WidgetLayoutSize.SMALL,
+        ).asImageBitmap()
+    }
+    val theme = remember(state.environment) {
+        resolveLifePlusColors(state.environment.palette, state.environment.usesDarkTheme)
+    }
+    Box(modifier.size(widthDp.dp, heightDp.dp).clip(RoundedCornerShape(22.dp))) {
+        Image(background, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(veil)) {
+            when (bucket) {
+                WidgetLayoutSize.LARGE -> PreviewLarge(state, theme, palette.ink, palette.muted, widthDp, fx)
+                WidgetLayoutSize.MEDIUM -> PreviewMedium(state, palette.ink, palette.muted, widthDp, heightDp, fx)
+                WidgetLayoutSize.SMALL -> PreviewSmall(state, palette.ink, palette.muted, widthDp, heightDp, fx)
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- 4×4
+
+@Composable
+private fun PreviewLarge(
+    state: WidgetRenderState,
+    theme: LifePlusColors,
+    ink: Color,
+    muted: Color,
+    widthDp: Float,
+    fx: FxClock,
+) {
+    Column(Modifier.fillMaxSize().padding(WidgetGeometry.PAD_DP.dp)) {
+        PreviewHeader(state, ink, muted)
+        if (state.lines.isEmpty()) {
+            EmptyText(muted)
+            return@Column
+        }
+        val rowInnerDp = WidgetGeometry.rowInnerDp(widthDp)
+        // Scrolls like the home widget's list.
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            state.lines.forEach { line ->
+                PreviewRow(line, theme, rowInnerDp, state.showProgress, state.showActions, fx)
+                Spacer(Modifier.height(WidgetGeometry.ROW_GAP_DP.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewHeader(state: WidgetRenderState, ink: Color, muted: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painter = painterResource(R.drawable.ic_widget_logo),
+            contentDescription = null,
+            modifier = Modifier.size(WidgetGeometry.LOGO_DP.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(
+                stringResource(R.string.app_name),
+                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink),
+                maxLines = 1,
+            )
+            if (state.showDate) PreviewClock(ink, muted)
+        }
+        if (state.emergencyEnabled) {
+            Spacer(Modifier.width(8.dp))
+            Image(
+                painter = painterResource(R.drawable.ic_emergency_call),
+                contentDescription = null,
+                modifier = Modifier.size(36.dp),
+            )
+        }
+    }
+    Spacer(Modifier.height(WidgetGeometry.DIVIDER_GAP_TOP_DP.dp))
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(WidgetGeometry.DIVIDER_DP.dp)
+            .clip(RoundedCornerShape(1.dp))
+            .background(Color(0xE6E0B060)),
+    )
+    Spacer(Modifier.height(WidgetGeometry.DIVIDER_GAP_BOTTOM_DP.dp))
+}
+
+/** Same formats as the widget's TextClock; only this small text recomposes once a second. */
+@Composable
+private fun PreviewClock(ink: Color, muted: Color) {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1_000L - value % 1_000L)
+        }
+    }
+    val context = LocalContext.current
+    val is24 = android.text.format.DateFormat.is24HourFormat(context)
+    val locale = Locale.getDefault()
+    val date = remember(now / 60_000L) { SimpleDateFormat("EEE, MMM d", locale).format(Date(now)) }
+    val time = SimpleDateFormat(if (is24) "HH:mm:ss" else "h:mm:ss a", locale).format(Date(now))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(
+            date,
+            style = TextStyle(fontSize = 11.sp, color = muted),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        BasicText(time, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink), maxLines = 1)
+    }
+}
+
+@Composable
+private fun PreviewRow(
+    line: WidgetItemLine,
+    theme: LifePlusColors,
+    rowInnerDp: Float,
+    showProgress: Boolean,
+    showActions: Boolean,
+    fx: FxClock,
+) {
+    val metrics = remember(rowInnerDp, showActions, showProgress, line.canAdjust, line.hasGoal) {
+        WidgetDashboardChrome.rowMetrics(
+            rowInnerDp = rowInnerDp,
+            showActions = showActions && line.canAdjust,
+            showRing = showProgress && line.hasGoal,
+        )
+    }
+    val tint = habitColor(line)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PreviewIcon(line, metrics.iconDp, tint, fx)
+        Spacer(Modifier.width(metrics.textPadDp.dp))
+        Column(Modifier.width(metrics.textDp.dp)) {
+            BasicText(
+                line.title,
+                style = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = metrics.titleSp.sp, color = theme.ink),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            BasicText(
+                line.totalText,
+                style = TextStyle(
+                    fontFamily = Poppins,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = metrics.valueSp.sp,
+                    color = if (line.hasData) theme.ink else theme.muted,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (showProgress && line.hasGoal) {
+                Spacer(Modifier.height(WidgetDashboardChrome.BAR_GAP_DP.dp))
+                PreviewBar(line.barFraction, tint, metrics.textDp, fx)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (metrics.showActions) {
+            StepButtonImage(plus = false, enabled = line.canDecrease, sizeDp = metrics.stepDp)
+            Spacer(Modifier.width(metrics.stepGapDp.dp))
+            StepButtonImage(plus = true, enabled = line.canIncrease, sizeDp = metrics.stepDp)
+        }
+        if (metrics.showRing) {
+            Spacer(Modifier.width(metrics.ringGapDp.dp))
+            PreviewRing(
+                fraction = line.barFraction,
+                tint = tint,
+                diameterDp = metrics.ringDp,
+                fx = fx,
+            ) {
+                BasicText(
+                    "${line.percent ?: 0}%",
+                    style = TextStyle(
+                        fontFamily = Poppins,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = (metrics.ringDp * 0.24f).coerceIn(8f, 12f).sp,
+                        color = theme.ink,
+                    ),
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- 4×2
+
+@Composable
+private fun PreviewMedium(state: WidgetRenderState, ink: Color, muted: Color, widthDp: Float, heightDp: Float, fx: FxClock) {
+    val summary = remember(state.lines) { goalSummary(state.lines) }
+    val ringDp = WidgetGeometry.summaryRingDp(widthDp, heightDp)
+    val rowDp = WidgetGeometry.mediumRowDp(heightDp)
+    val rows = state.lines.take(WidgetGeometry.mediumRows(heightDp))
+    val scale = (ringDp / 120f).coerceIn(0.55f, 1.4f)
+    Row(
+        Modifier.fillMaxSize().padding(WidgetGeometry.PAD_DP.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(ringDp.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                // Matches widget_summary_ring_progress: inner radius S/2.6, thickness S/9.
+                val s = size.minDimension
+                val thickness = s / 9f
+                val radius = s / 2.6f + thickness / 2f
+                val topLeft = Offset(center.x - radius, center.y - radius)
+                val arcSize = Size(radius * 2f, radius * 2f)
+                drawCircle(Color(0x40FFFFFF), radius = radius, style = Stroke(thickness))
+                rotate(-90f) {
+                    drawArc(
+                        Brush.sweepGradient(
+                            0f to Color(0xFFF0A070),
+                            0.5f to Color(0xFFF2D46B),
+                            1f to Color(0xFF8FCB7E),
+                        ),
+                        startAngle = 0f,
+                        sweepAngle = 360f * summary.percent / 100f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(thickness),
+                    )
+                }
+            }
+            if (summary.percent > 0) Glint(fx)
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText(
+                    stringResource(R.string.widget_today_progress),
+                    style = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = (10f * scale).sp, color = muted),
+                    maxLines = 1,
+                )
+                BasicText(
+                    if (summary.totalCount == 0) "—" else "${summary.percent}%",
+                    style = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = (24f * scale).sp, color = ink),
+                    maxLines = 1,
+                )
+                BasicText(
+                    stringResource(R.string.widget_goals_count, summary.metCount, summary.totalCount),
+                    style = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = (10f * scale).sp, color = muted),
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(
+            Modifier.weight(1f).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(WidgetGeometry.MEDIUM_ROW_GAP_DP.dp, Alignment.CenterVertically),
+        ) {
+            if (rows.isEmpty()) EmptyText(muted)
+            rows.forEach { line ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(iconPainter(line, rowDp), contentDescription = null, modifier = Modifier.size((rowDp * 0.86f).dp))
+                    Spacer(Modifier.width(8.dp))
+                    BasicText(
+                        line.totalText,
+                        style = TextStyle(
+                            fontSize = (rowDp * 0.5f).coerceIn(10f, 15f).sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (line.hasData) ink else muted,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- 2×2
+
+@Composable
+private fun PreviewSmall(state: WidgetRenderState, ink: Color, muted: Color, widthDp: Float, heightDp: Float, fx: FxClock) {
+    val m = WidgetGeometry.tile(widthDp, heightDp)
+    val line = state.lines.firstOrNull()
+    if (line == null) {
+        Box(Modifier.fillMaxSize().padding(m.padDp.dp), contentAlignment = Alignment.Center) { EmptyText(muted) }
+        return
+    }
+    Column(Modifier.fillMaxSize().padding(m.padDp.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            // Mirrors widget_tile_ring_progress: inner radius S/2.9, thickness S/8.
+            PreviewRing(line.barFraction, habitColor(line), m.ringDp, fx, innerRatio = 2.9f, thicknessRatio = 8f) {
+                Image(
+                    iconPainter(line, m.iconDp),
+                    contentDescription = null,
+                    modifier = Modifier.size(m.iconDp.dp).align(Alignment.Center),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (line.hasGoal) {
+                BasicText(
+                    "${line.percent ?: 0}%",
+                    style = TextStyle(fontSize = m.percentSp.sp, fontWeight = FontWeight.Bold, color = ink),
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                BasicText(line.title, style = TextStyle(fontSize = m.titleSp.sp, fontWeight = FontWeight.Bold, color = ink), maxLines = 1)
+                BasicText(line.totalText, style = TextStyle(fontSize = m.valueSp.sp, fontWeight = FontWeight.Medium, color = muted), maxLines = 1)
+            }
+            if (state.showActions && line.canAdjust) {
+                Spacer(Modifier.width(6.dp))
+                StepButtonImage(plus = true, enabled = line.canIncrease, sizeDp = m.buttonDp)
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- shared pieces
+
+@Composable
+private fun EmptyText(muted: Color) {
+    BasicText(stringResource(R.string.quick_empty), style = TextStyle(fontSize = 13.sp, color = muted), maxLines = 2)
+}
+
+@Composable
+private fun iconPainter(line: WidgetItemLine, sizeDp: Float): Painter {
+    val context = LocalContext.current
+    val res = WidgetGeometry.iconRes(line.iconKey)
+    if (res != null) return painterResource(res)
+    val custom = remember(line.iconKey, sizeDp) { WidgetGeometry.customIcon(context, line.iconKey, sizeDp) }
+    return if (custom != null) BitmapPainter(custom.asImageBitmap()) else painterResource(R.drawable.ic_widget_logo)
+}
+
+@Composable
+private fun PreviewIcon(line: WidgetItemLine, sizeDp: Float, tint: Color, fx: FxClock) {
+    val haloTint = if (TINT_SUPPORTED) tint else Color.White
+    Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val s = fx.haloScale.value
+                    scaleX = s
+                    scaleY = s
+                }
+                .drawBehind {
+                    drawCircle(
+                        Brush.radialGradient(
+                            0f to haloTint.copy(alpha = 0.55f),
+                            0.5f to haloTint.copy(alpha = 0.20f),
+                            1f to Color.Transparent,
+                        ),
+                    )
+                },
+        )
+        Image(iconPainter(line, sizeDp), contentDescription = line.title, modifier = Modifier.size((sizeDp * 0.86f).dp))
+    }
+}
+
+/** Mirrors widget_ring_progress: inner radius S/2.62, thickness S/11.8, flat ends. */
+@Composable
+private fun PreviewRing(
+    fraction: Float,
+    tint: Color,
+    diameterDp: Float,
+    fx: FxClock,
+    innerRatio: Float = 2.62f,
+    thicknessRatio: Float = 11.8f,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val arcColor = if (TINT_SUPPORTED) tint else DEFAULT_ARC
+    Box(Modifier.size(diameterDp.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension
+            val thickness = s / thicknessRatio
+            val radius = s / innerRatio + thickness / 2f
+            drawCircle(TRACK, radius = radius, style = Stroke(thickness))
+            drawArc(
+                arcColor,
+                startAngle = -90f,
+                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2f, radius * 2f),
+                style = Stroke(thickness),
+            )
+        }
+        if (fraction > 0.001f) Glint(fx)
+        content()
+    }
+}
+
+@Composable
+private fun BoxScope.Glint(fx: FxClock) {
+    Image(
+        painter = painterResource(R.drawable.widget_fx_glint_arc),
+        contentDescription = null,
+        modifier = Modifier
+            .matchParentSize()
+            .graphicsLayer { rotationZ = fx.glintDeg.value },
+    )
+}
+
+/** Mirrors widget_bar_progress + widget_fx_sheen. */
+@Composable
+private fun PreviewBar(fraction: Float, tint: Color, widthDp: Float, fx: FxClock) {
+    val base = if (TINT_SUPPORTED) tint else DEFAULT_ARC
+    val fillDp = widthDp * fraction.coerceIn(0f, 1f)
+    Box(
+        Modifier
+            .width(widthDp.dp)
+            .height(WidgetDashboardChrome.BAR_DP.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(TRACK),
+    ) {
+        if (fillDp > 0.5f) {
+            Box(
+                Modifier
+                    .width(fillDp.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Brush.horizontalGradient(listOf(base.copy(alpha = 0.72f), base, base.copy(alpha = 0.8f))))
+                    .drawBehind {
+                        if (fillDp < 6f) return@drawBehind
+                        val w = size.width * fx.sheen.value
+                        if (w > 1f) {
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    0f to Color.Transparent,
+                                    0.78f to Color.Transparent,
+                                    1f to Color.White.copy(alpha = 0.55f),
+                                    startX = 0f,
+                                    endX = w,
+                                ),
+                                size = size.copy(width = w),
+                            )
+                        }
+                    },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepButtonImage(plus: Boolean, enabled: Boolean, sizeDp: Float) {
+    val res = when {
+        plus && enabled -> R.drawable.widget_btn_plus
+        plus -> R.drawable.widget_btn_plus_off
+        enabled -> R.drawable.widget_btn_minus
+        else -> R.drawable.widget_btn_minus_off
+    }
+    Image(painterResource(res), contentDescription = if (plus) "+" else "−", modifier = Modifier.size(sizeDp.dp))
+}

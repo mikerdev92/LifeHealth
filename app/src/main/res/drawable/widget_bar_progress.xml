@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native goal bar: rounded track and a rounded fill that grows with level (tinted per habit on 12+). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <corners android:radius="3dp" />
+            <solid android:color="#33808080" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <scale android:scaleWidth="100%" android:scaleGravity="left|fill_vertical">
+            <shape android:shape="rectangle">
+                <corners android:radius="3dp" />
+                <gradient android:angle="0" android:startColor="#B8E8A87C" android:centerColor="#FFE8A87C" android:endColor="#CCF6D2B8" />
+            </shape>
+        </scale>
+    </item>
+</layer-list>

@@ -38,8 +38,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,7 +57,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
@@ -88,6 +95,11 @@ import com.health.lifeplus.ui.theme.environmentLabel
 import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
 import com.health.lifeplus.widget.LifePlusWidgetReceiver
+import com.health.lifeplus.widget.normalizeEmergencyNumber
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import com.health.lifeplus.widget.WidgetLayoutSize
 import com.health.lifeplus.widget.WidgetSurfaceStyle
 
@@ -134,8 +146,16 @@ fun WidgetDesignerScreen(
             LifeText(stringResource(R.string.widget_preview), LifePlusType.section)
             WidgetPreviewCard(state)
 
-            LifeText(stringResource(R.string.widget_layout), LifePlusType.section)
-                SizeChoiceRow(selected = state.layoutSize, onSelect = viewModel::setLayout)
+                LifeText(stringResource(R.string.widget_layout), LifePlusType.section)
+                FullWidthChoices(
+                    listOf(
+                        WidgetLayoutSize.LARGE to "4×4",
+                        WidgetLayoutSize.MEDIUM to "4×2",
+                        WidgetLayoutSize.SMALL to "2×2",
+                    ).map { (size, label) ->
+                        WidthChoice(label, state.layoutSize == size) { viewModel.setLayout(size) }
+                    },
+                )
 
                 LifeText(stringResource(R.string.widget_style), LifePlusType.section)
                 FullWidthChoices(
@@ -170,6 +190,15 @@ fun WidgetDesignerScreen(
                             viewModel.setShowActions(!state.showActions)
                         },
                     ),
+                )
+
+                LifeText(stringResource(R.string.widget_emergency), LifePlusType.section)
+                EmergencyCallEditor(
+                    enabled = state.emergencyEnabled,
+                    numbers = state.emergencyNumbers,
+                    onToggle = { viewModel.setEmergencyEnabled(!state.emergencyEnabled) },
+                    onAdd = viewModel::addEmergencyNumber,
+                    onRemove = viewModel::removeEmergencyNumber,
                 )
 
                 LifeText(stringResource(R.string.widget_profile), LifePlusType.section)
@@ -369,76 +398,6 @@ private fun DragHandle(modifier: Modifier = Modifier) {
         repeat(3) { row ->
             repeat(2) { col ->
                 drawCircle(color, radius, Offset(startX + col * gapX, startY + row * gapY))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SizeChoiceRow(
-    selected: WidgetLayoutSize,
-    onSelect: (WidgetLayoutSize) -> Unit,
-) {
-    val colors = LocalLifePlusColors.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WidgetLayoutSize.entries.forEach { size ->
-            val on = size == selected
-            GlossyButtonSurface(
-                onClick = { onSelect(size) },
-                modifier = Modifier.weight(1f),
-                filled = on,
-                minHeight = 78.dp,
-                contentPadding = PaddingValues(vertical = 8.dp),
-                contentDescription = sizeLabel(size),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    SizeGlyph(size = size, selected = on)
-                    LifeText(
-                        sizeLabel(size),
-                        LifePlusType.caption,
-                        color = glossyButtonInk(on),
-                        maxLines = 1,
-                    )
-                    LifeText(
-                        when (size) {
-                            WidgetLayoutSize.SMALL -> "2×2"
-                            WidgetLayoutSize.MEDIUM -> "2×4"
-                            WidgetLayoutSize.LARGE -> "4×4"
-                        },
-                        LifePlusType.caption,
-                        color = if (on) glossyButtonInk(true) else colors.muted,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SizeGlyph(size: WidgetLayoutSize, selected: Boolean) {
-    val colors = LocalLifePlusColors.current
-    val tint = if (selected) colors.onSun else colors.sun
-    val columns = if (size == WidgetLayoutSize.SMALL) 2 else 2
-    val rows = when (size) {
-        WidgetLayoutSize.SMALL -> 2
-        WidgetLayoutSize.MEDIUM -> 3
-        WidgetLayoutSize.LARGE -> 4
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        repeat(rows) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                repeat(columns) {
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(tint.copy(alpha = 0.85f)),
-                    )
-                }
             }
         }
     }
@@ -774,114 +733,133 @@ private fun ShimmerProgress(
 @Composable
 private fun WidgetPreviewCard(state: WidgetDesignerState) {
     val colors = LocalLifePlusColors.current
-    val height = when (state.layoutSize) {
-        WidgetLayoutSize.SMALL -> 210.dp
-        WidgetLayoutSize.MEDIUM -> 340.dp
-        WidgetLayoutSize.LARGE -> 470.dp
-    }
-    val dark = state.environment.usesDarkTheme
-    val ink = if (dark) Color(0xFFF7F4FF) else Color(0xFF241A14)
-    val muted = ink.copy(alpha = 0.72f)
-    val accent = previewAccent(state.environment.palette)
-    val dateLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
-    val timeLabel = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
-    val veil = if (dark) Color.Black else Color.White
-    val veilAlpha = when (state.style) {
-        WidgetSurfaceStyle.GLASS -> 0.22f
-        WidgetSurfaceStyle.SOFT -> 0.4f
-        WidgetSurfaceStyle.SOLID -> 0.72f
-    } * (state.opacityPercent / 100f)
     val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(shape)
-            .border(1.dp, colors.glassBorder, shape),
-    ) {
-        Image(
-            painter = painterResource(environmentBackgroundRes(state.environment)),
-            contentDescription = themeLabel(state.environment),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+    // Built once per setting/data change; the preview animates without rebuilding it.
+    val renderState = remember(state) {
+        com.health.lifeplus.widget.WidgetRenderState(
+            locked = false,
+            lines = state.lines,
+            layoutSize = state.layoutSize,
+            style = state.style,
+            opacityPercent = state.opacityPercent,
+            environment = state.environment,
+            showProgress = state.showProgress,
+            showDate = state.showDate,
+            showActions = state.showActions,
+            emergencyEnabled = state.emergencyEnabled,
+            emergencyNumbers = state.emergencyNumbers,
+            dateLabel = "",
+            timeLabel = "",
         )
-        Box(Modifier.fillMaxSize().background(veil.copy(alpha = veilAlpha)))
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-        ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                LifeText(stringResource(R.string.app_name), LifePlusType.section, color = ink)
-                if (state.showDate) {
-                    LifeText(dateLabel, LifePlusType.caption, color = muted)
-                }
-            }
-            if (state.showDate) {
-                LifeText(timeLabel, LifePlusType.label, color = ink)
-            }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Preview the chosen home size; on the Home screen the layout follows the real widget size.
+        val (w, h) = com.health.lifeplus.widget.WidgetGeometry.previewSize(state.layoutSize, maxWidth.value)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            WidgetLivePreview(renderState, widthDp = w, heightDp = h)
         }
-        val previewItems = state.items.filter { it.selected }.take(
-            when (state.layoutSize) {
-                WidgetLayoutSize.SMALL -> 2
-                WidgetLayoutSize.MEDIUM -> 4
-                WidgetLayoutSize.LARGE -> 6
-            },
-        )
-        if (previewItems.isEmpty()) {
-            LifeText(
-                stringResource(R.string.quick_empty),
-                LifePlusType.caption,
-                color = muted,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        } else {
-            previewItems.forEachIndexed { index, item ->
-                Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    val ratio = listOf(0.5f, 0.5f, 0.6f, 0.48f, 0.92f, 0.83f)[index % 6]
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        HabitOrb(
-                            iconKey = item.iconKey,
-                            tint = itemColor(item.colorKey),
-                            diameter = 46.dp,
-                        )
-                        Column(Modifier.weight(1f)) {
-                            LifeText(item.title, LifePlusType.label, color = ink, maxLines = 1)
-                            LifeText(previewDetail(item, ratio), LifePlusType.caption, color = muted, maxLines = 1)
-                            if (state.showProgress && item.goal != null && item.goal > 0.0) {
-                                ShimmerProgress(
-                                    ratio = ratio,
-                                    accent = accent,
-                                    track = muted.copy(alpha = 0.22f),
-                                    modifier = Modifier.padding(top = 5.dp),
-                                )
-                            }
-                        }
-                        if (state.showActions) {
-                            PreviewStepButton("−", ink)
-                            PreviewStepButton("+", ink)
-                        }
-                    }
-                }
-            }
-        }
-        LifeText(
-            stringResource(
-                R.string.widget_preview_size,
-                sizeLabel(state.layoutSize),
-                styleLabel(state.style),
-            ) + " · ${state.opacityPercent}%",
-            LifePlusType.caption,
-            color = muted,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
+
+@Composable
+private fun EmergencyCallEditor(
+    enabled: Boolean,
+    numbers: List<String>,
+    onToggle: () -> Unit,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    var draft by remember { mutableStateOf("") }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(18.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CheckRow(
+            label = stringResource(R.string.widget_emergency_toggle),
+            checked = enabled,
+            radio = false,
+            onClick = onToggle,
+        )
+        if (enabled) {
+            LifeText(
+                stringResource(R.string.widget_emergency_hint),
+                LifePlusType.caption,
+                muted = true,
+            )
+            numbers.forEach { number ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    LifeText(number, LifePlusType.body, modifier = Modifier.weight(1f))
+                    LifeText(
+                        stringResource(R.string.widget_remove),
+                        LifePlusType.caption,
+                        color = Color(0xFFD23B3B),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onRemove(number) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { draft = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' } },
+                    singleLine = true,
+                    textStyle = TextStyle(color = colors.ink, fontSize = LifePlusType.body.fontSize),
+                    cursorBrush = SolidColor(colors.ink),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.glass)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    decorationBox = { inner ->
+                        Box {
+                            if (draft.isEmpty()) {
+                                LifeText(
+                                    stringResource(R.string.widget_emergency_number),
+                                    LifePlusType.caption,
+                                    muted = true,
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+                GlossyButtonSurface(
+                    onClick = {
+                        if (normalizeEmergencyNumber(draft).count(Char::isDigit) >= 3) {
+                            onAdd(draft)
+                            draft = ""
+                        }
+                    },
+                    filled = true,
+                    minHeight = 40.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentDescription = stringResource(R.string.widget_emergency_add),
+                ) {
+                    LifeText(
+                        stringResource(R.string.widget_emergency_add),
+                        LifePlusType.caption,
+                        color = glossyButtonInk(true),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun previewDetail(item: DesignerItem, ratio: Float): String {
@@ -905,13 +883,6 @@ private fun previewAccent(palette: com.health.lifeplus.data.preferences.LifePale
 private fun themeLabel(environment: AppEnvironment): String = when (environment) {
     AppEnvironment.BOY -> "Guy"
     else -> environmentLabel(environment)
-}
-
-@Composable
-private fun sizeLabel(size: WidgetLayoutSize): String = when (size) {
-    WidgetLayoutSize.SMALL -> stringResource(R.string.widget_size_small)
-    WidgetLayoutSize.MEDIUM -> stringResource(R.string.widget_size_medium)
-    WidgetLayoutSize.LARGE -> stringResource(R.string.widget_size_large)
 }
 
 @Composable

@@ -1,40 +1,19 @@
 package com.health.lifeplus.widget
 
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
-/** Short-lived display overrides so the home widget can animate progress after −/+. */
+/**
+ * Data-change signal for home widgets. The running Glance composition observes [version]
+ * and reloads its state from Room when it changes. It is bumped only when data or
+ * settings change, never on a timer: motion comes from launcher-driven effects (WidgetFx).
+ */
 object WidgetAnimStore {
-    data class Pulse(
-        val displayPercent: Int,
-        val untilEpochMs: Long,
-    )
-
-    private val pulses = ConcurrentHashMap<Long, Pulse>()
-
-    @Volatile
-    var generation: Long = 0L
-        private set
+    private val _version = MutableStateFlow(0L)
+    val version: StateFlow<Long> = _version
 
     fun bump() {
-        generation = System.currentTimeMillis()
+        _version.update { it + 1L }
     }
-
-    fun setPulse(itemId: Long, percent: Int, durationMs: Long = 700L) {
-        pulses[itemId] = Pulse(
-            displayPercent = percent.coerceIn(0, 100),
-            untilEpochMs = System.currentTimeMillis() + durationMs,
-        )
-        bump()
-    }
-
-    fun displayPercent(itemId: Long, realPercent: Int?): Int? {
-        val pulse = pulses[itemId] ?: return realPercent
-        if (System.currentTimeMillis() > pulse.untilEpochMs) {
-            pulses.remove(itemId, pulse)
-            return realPercent
-        }
-        return pulse.displayPercent
-    }
-
-    fun shinePhase(): Int = ((System.currentTimeMillis() / 450L) % 5L).toInt()
 }

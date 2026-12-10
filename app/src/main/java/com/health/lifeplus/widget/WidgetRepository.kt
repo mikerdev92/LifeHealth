@@ -5,11 +5,15 @@ import com.health.lifeplus.data.DashboardRepository
 import com.health.lifeplus.data.DeviceClock
 import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.local.LifePlusDatabase
+import com.health.lifeplus.data.local.WidgetInstanceEntity
 import com.health.lifeplus.data.preferences.AppEnvironment
 import com.health.lifeplus.data.preferences.PreferencesRepository
+import com.health.lifeplus.domain.AutoTrackedBuiltIns
+import com.health.lifeplus.domain.GoalSpec
+import com.health.lifeplus.domain.canApplyDelta
 import com.health.lifeplus.domain.dayTotal
-import com.health.lifeplus.domain.formatMinutes
-import com.health.lifeplus.domain.formatPlain
+import com.health.lifeplus.domain.formatLiveLine
+import com.health.lifeplus.domain.goalSnapshot
 import com.health.lifeplus.domain.model.Aggregation
 import com.health.lifeplus.domain.model.GoalType
 import com.health.lifeplus.domain.model.ItemType
@@ -18,18 +22,27 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
 data class WidgetItemLine(
     val itemId: Long,
     val title: String,
     val iconKey: String,
+    val category: String,
+    val colorKey: String,
     val totalText: String,
     val goalText: String?,
     val percent: Int?,
+    val hasData: Boolean,
+    val hasGoal: Boolean,
+    val barFraction: Float,
+    val aboveGoal: Boolean,
     val step: Double,
     val canAdjust: Boolean,
+    val canDecrease: Boolean,
+    val canIncrease: Boolean,
+    /** Goal met today (null when there is no goal or no data). */
+    val met: Boolean? = null,
 )
 
 data class WidgetRenderState(
@@ -42,6 +55,8 @@ data class WidgetRenderState(
     val showProgress: Boolean,
     val showDate: Boolean,
     val showActions: Boolean,
+    val emergencyEnabled: Boolean = false,
+    val emergencyNumbers: List<String> = emptyList(),
     val dateLabel: String,
     val timeLabel: String,
     val progressPhase: Float = 0f,
@@ -66,41 +81,76 @@ class WidgetRepository @Inject constructor(
         return !prefs.widgetUnlocked()
     }
 
-    suspend fun loadConfig(appWidgetId: Int): WidgetConfig {
-        val stored = database.widgetInstances().get(appWidgetId)
-            ?: database.widgetInstances().get(WIDGET_DESIGNER_TEMPLATE_ID)
-        return stored?.toConfig() ?: WidgetConfig()
+    /**
+     * The profile whose data and design a widget shows: its fixed profile when the widget is
+     * pinned to one that still exists, otherwise the active profile.
+     */
+    private suspend fun widgetProfileId(binding: WidgetInstanceEntity?): Long {
+        val fixed = binding?.toConfig()?.takeIf { it.profileMode == "fixed" }?.profileId
+        if (fixed != null && database.profiles().get(fixed) != null) return fixed
+        return activeProfileId()
     }
 
-    suspend fun saveDesignerConfig(config: WidgetConfig) {
-        database.widgetInstances().upsert(config.toEntity(WIDGET_DESIGNER_TEMPLATE_ID))
-        database.widgetInstances().all().forEach { entity ->
-            if (entity.appWidgetId != WIDGET_DESIGNER_TEMPLATE_ID) {
-                val next = if (config.profileMode == "fixed") {
-                    config
-                } else {
-                    config.copy(profileMode = "active", profileId = null)
-                }
-                database.widgetInstances().upsert(next.toEntity(entity.appWidgetId))
-            }
+    /** Widget design saved for one profile (items, theme, style, switches, emergency numbers). */
+    suspend fun loadProfileConfig(profileId: Long): WidgetConfig {
+        val dao = database.widgetInstances()
+        val stored = dao.get(profileTemplateId(profileId))
+            // First open after the per-profile update: start from the old shared design.
+            ?: dao.get(WIDGET_DESIGNER_TEMPLATE_ID)
+        return (stored?.toConfig() ?: WidgetConfig()).copy(profileMode = "active", profileId = null)
+    }
+
+    /** Designer draft for [profileId], including how placed widgets pick their profile. */
+    suspend fun loadDesignerConfig(profileId: Long): WidgetConfig {
+        val design = loadProfileConfig(profileId)
+        val binding = placedBindings().firstOrNull()?.toConfig()
+        return if (binding?.profileMode == "fixed" && binding.profileId != null) {
+            design.copy(profileMode = "fixed", profileId = binding.profileId)
+        } else {
+            design
+        }
+    }
+
+    /** Effective config a placed widget renders with: its profile's design plus its binding. */
+    suspend fun loadConfig(appWidgetId: Int): WidgetConfig {
+        val binding = database.widgetInstances().get(appWidgetId)?.takeIf { appWidgetId >= 0 }
+        val profileId = widgetProfileId(binding)
+        val design = loadProfileConfig(profileId)
+        val bound = binding?.toConfig()
+        return if (bound?.profileMode == "fixed" && bound.profileId == profileId) {
+            design.copy(profileMode = "fixed", profileId = profileId)
+        } else {
+            design
+        }
+    }
+
+    suspend fun saveDesignerConfig(profileId: Long, config: WidgetConfig) {
+        val dao = database.widgetInstances()
+        dao.upsert(config.copy(profileMode = "active", profileId = null).toEntity(profileTemplateId(profileId)))
+        // Placed widgets keep only their binding; the design itself stays with the profile.
+        val binding = if (config.profileMode == "fixed") {
+            WidgetConfig(profileMode = "fixed", profileId = config.profileId ?: profileId)
+        } else {
+            WidgetConfig()
+        }
+        placedBindings().forEach { entity ->
+            dao.upsert(binding.toEntity(entity.appWidgetId))
         }
         refreshLifePlusWidgets(context)
+        runCatching { WidgetPickerPreview.publish(context) }
     }
+
+    private suspend fun placedBindings(): List<WidgetInstanceEntity> =
+        database.widgetInstances().all().filter { it.appWidgetId >= 0 }
 
     suspend fun provisionInstanceForWidget(appWidgetId: Int) {
         if (database.widgetInstances().get(appWidgetId) != null) return
-        val template = database.widgetInstances().get(WIDGET_DESIGNER_TEMPLATE_ID)
-        val base = template?.toConfig() ?: WidgetConfig()
-        val profileId = when {
-            base.profileMode == "fixed" && base.profileId != null -> base.profileId
-            else -> activeProfileId()
-        }
-        database.widgetInstances().upsert(
-            base.copy(
-                profileMode = if (base.profileMode == "fixed") "fixed" else "active",
-                profileId = if (base.profileMode == "fixed") profileId else null,
-            ).toEntity(appWidgetId),
-        )
+        // New widgets follow the same profile rule as the ones already placed.
+        val binding = placedBindings().firstOrNull()?.toConfig()
+            ?.takeIf { it.profileMode == "fixed" && it.profileId != null }
+            ?.let { WidgetConfig(profileMode = "fixed", profileId = it.profileId) }
+            ?: WidgetConfig()
+        database.widgetInstances().upsert(binding.toEntity(appWidgetId))
     }
 
     suspend fun deleteInstance(appWidgetId: Int) {
@@ -110,28 +160,13 @@ class WidgetRepository @Inject constructor(
 
     suspend fun renderState(appWidgetId: Int): WidgetRenderState {
         val locked = isWidgetLocked()
+        val binding = database.widgetInstances().get(appWidgetId)?.takeIf { appWidgetId >= 0 }
+        val profileId = widgetProfileId(binding)
         val config = loadConfig(appWidgetId)
-        val profileId = when {
-            config.profileMode == "fixed" && config.profileId != null -> config.profileId
-            else -> activeProfileId()
-        }
-        val pageSize = lineLimit(config.layoutSize)
-        val allLines = if (locked) {
-            emptyList()
-        } else {
-            widgetLines(profileId, config.itemIds, limit = 64)
-        }
-        val pageCount = maxOf(1, (allLines.size + pageSize - 1) / pageSize)
-        val pageIndex = if (locked || allLines.isEmpty()) {
-            0
-        } else {
-            WidgetPageStore.page(context, appWidgetId).coerceIn(0, pageCount - 1)
-        }
-        val lines = if (locked) {
-            emptyList()
-        } else {
-            allLines.drop(pageIndex * pageSize).take(pageSize)
-        }
+        // All selected items; the widget shows as many as its height fits (rows never shrink).
+        val lines = if (locked) emptyList() else widgetLines(profileId, config.itemIds, limit = MAX_WIDGET_LINES)
+        val pageIndex = 0
+        val pageCount = 1
         val now = java.time.LocalTime.now()
         val dateLabel = clock.today().format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
         val timeLabel = now.format(DateTimeFormatter.ofPattern("h:mm:ss a", Locale.getDefault()))
@@ -147,10 +182,12 @@ class WidgetRepository @Inject constructor(
             showProgress = config.showProgress,
             showDate = config.showDate,
             showActions = config.showActions,
+            emergencyEnabled = config.emergencyEnabled,
+            emergencyNumbers = config.emergencyNumbers,
             dateLabel = dateLabel,
             timeLabel = timeLabel,
             progressPhase = phase,
-            tickEpochMs = nowMs xor WidgetAnimStore.generation,
+            tickEpochMs = nowMs,
             pageIndex = pageIndex,
             pageCount = pageCount,
         )
@@ -167,68 +204,67 @@ class WidgetRepository @Inject constructor(
             enabled
         } else {
             itemIds.mapNotNull { id -> enabled.find { it.id == id } }
+                // A design copied from another profile has foreign item ids: show this profile's items.
+                .ifEmpty { enabled }
         }
         return selected.take(limit).map { item ->
             val records = database.records().forItemDay(profileId, date, item.id)
             val total = dayTotal(records.map { it.value }, Aggregation.valueOf(item.aggregation))
             val isDuration = item.type == ItemType.DURATION.name
-            val goal = item.goal
-            val currentLabel = if (isDuration) {
-                formatMinutes(if (total.hasData) total.total else 0.0)
+            val goalType = runCatching { GoalType.valueOf(item.goalType) }.getOrDefault(GoalType.NONE)
+            val hasGoal = goalType != GoalType.NONE && item.goal != null
+            val snapshot = goalSnapshot(total, GoalSpec(goalType, item.goal, item.goalMax))
+            val locale = Locale.getDefault()
+            val text = if (!total.hasData) {
+                context.getString(com.health.lifeplus.R.string.no_data)
             } else {
-                formatPlain(if (total.hasData) total.total else 0.0, item.decimals, Locale.getDefault())
+                formatLiveLine(
+                    shown = total.total,
+                    goal = item.goal,
+                    hasGoal = hasGoal,
+                    duration = isDuration,
+                    grouped = item.groupedNumbers,
+                    decimals = item.decimals,
+                    unitLabel = item.unitLabel,
+                    locale = locale,
+                )
             }
-            val goalLabel = goal?.let {
-                if (isDuration) formatMinutes(it) else formatPlain(it, item.decimals, Locale.getDefault())
-            }
-            val text = when {
-                goalLabel != null && !isDuration -> "$currentLabel / $goalLabel ${item.unitLabel}".trim()
-                goalLabel != null -> "$currentLabel / $goalLabel"
-                total.hasData -> if (isDuration) currentLabel else "$currentLabel ${item.unitLabel}".trim()
-                else -> context.getString(com.health.lifeplus.R.string.no_data)
-            }
-            val percent = if (
-                goal != null &&
-                item.goalType != GoalType.NONE.name &&
-                goal > 0.0
-            ) {
-                ((total.total / goal) * 100.0).roundToInt().coerceAtLeast(0)
+            val bar = if (!hasGoal || !total.hasData || snapshot.fraction == null) {
+                0f
             } else {
-                null
+                snapshot.fraction.coerceIn(0.0, 1.0).toFloat()
             }
+            val percent = snapshot.fraction?.let { (it * 100.0).toInt().coerceAtLeast(0) }
+            val auto = item.builtInKey in AutoTrackedBuiltIns
+            val canAdjust = !auto && !isDuration
             WidgetItemLine(
                 itemId = item.id,
                 title = item.title,
                 iconKey = item.iconKey,
+                category = item.category,
+                colorKey = item.colorKey,
                 totalText = text,
-                goalText = goalLabel,
-                percent = WidgetAnimStore.displayPercent(item.id, percent),
+                goalText = null,
+                percent = percent,
+                hasData = total.hasData,
+                hasGoal = hasGoal,
+                barFraction = bar,
+                met = snapshot.met,
+                aboveGoal = snapshot.aboveGoal,
                 step = item.step,
-                // Count habits always step from the widget; duration stays app/session based.
-                canAdjust = item.type != ItemType.DURATION.name,
+                canAdjust = canAdjust,
+                canDecrease = canAdjust && canApplyDelta(total, -item.step, item.minValue, item.maxValue),
+                canIncrease = canAdjust && canApplyDelta(total, item.step, item.minValue, item.maxValue),
             )
         }
     }
 
     suspend fun applyStep(profileId: Long, itemId: Long, direction: Int): Boolean {
         if (isWidgetLocked()) return false
-        dashboardRepository.applyStep(profileId, itemId, clock.today(), direction)
-        val lines = widgetLines(profileId, listOf(itemId), limit = 1)
-        val percent = lines.firstOrNull()?.percent
-        if (percent != null) {
-            WidgetAnimStore.setPulse(itemId, percent.coerceIn(0, 100))
-        } else {
-            WidgetAnimStore.bump()
-        }
+        val undo = dashboardRepository.applyStep(profileId, itemId, clock.today(), direction)
         refreshLifePlusWidgetsNow(context)
-        WidgetClock.schedule(context)
-        WidgetTicker.start(context)
-        return true
+        return undo != null
     }
 }
 
-private fun lineLimit(size: WidgetLayoutSize): Int = when (size) {
-    WidgetLayoutSize.SMALL -> 2
-    WidgetLayoutSize.MEDIUM -> 5
-    WidgetLayoutSize.LARGE -> 8
-}
+private const val MAX_WIDGET_LINES = 16

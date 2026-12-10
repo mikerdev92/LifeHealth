@@ -3,7 +3,13 @@ package com.health.lifeplus.widget
 import com.health.lifeplus.data.local.WidgetInstanceEntity
 import com.health.lifeplus.data.preferences.AppEnvironment
 
+/** Legacy shared design (before widget settings were per profile); read only as a fallback. */
 const val WIDGET_DESIGNER_TEMPLATE_ID = -1
+
+private const val PROFILE_TEMPLATE_BASE = 1_000
+
+/** Row id holding one profile's widget design. Real appWidgetIds are never negative. */
+fun profileTemplateId(profileId: Long): Int = -(PROFILE_TEMPLATE_BASE + profileId.toInt())
 
 enum class WidgetLayoutSize {
     SMALL,
@@ -28,6 +34,8 @@ data class WidgetConfig(
     val showProgress: Boolean = true,
     val showDate: Boolean = true,
     val showActions: Boolean = true,
+    val emergencyEnabled: Boolean = false,
+    val emergencyNumbers: List<String> = emptyList(),
 )
 
 fun WidgetInstanceEntity.toConfig(): WidgetConfig {
@@ -42,6 +50,12 @@ fun WidgetInstanceEntity.toConfig(): WidgetConfig {
     val showProgress = parts.getOrNull(3)?.toIntOrNull() != 0
     val showDate = parts.getOrNull(4)?.toIntOrNull() != 0
     val showActions = parts.getOrNull(5)?.toIntOrNull() != 0
+    val emergencyEnabled = parts.getOrNull(6)?.toIntOrNull() == 1
+    val emergencyNumbers = parts.getOrNull(7)
+        ?.split(';')
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
     val ids = itemIdsCsv.split(',').mapNotNull { it.trim().toLongOrNull() }
     val fixedProfile = profileId ?: profileMode.removePrefix("fixed:").toLongOrNull()
     return WidgetConfig(
@@ -55,6 +69,8 @@ fun WidgetInstanceEntity.toConfig(): WidgetConfig {
         showProgress = showProgress,
         showDate = showDate,
         showActions = showActions,
+        emergencyEnabled = emergencyEnabled,
+        emergencyNumbers = emergencyNumbers,
     )
 }
 
@@ -64,10 +80,16 @@ fun WidgetConfig.toEntity(appWidgetId: Int): WidgetInstanceEntity {
     } else {
         "active"
     }
+    val numbers = emergencyNumbers
+        .map { it.trim().replace(":", "").replace(";", "") }
+        .filter { it.isNotEmpty() }
+        .joinToString(";")
     val flags = listOf(
         if (showProgress) 1 else 0,
         if (showDate) 1 else 0,
         if (showActions) 1 else 0,
+        if (emergencyEnabled) 1 else 0,
+        numbers,
     ).joinToString(":")
     return WidgetInstanceEntity(
         appWidgetId = appWidgetId,
@@ -78,6 +100,13 @@ fun WidgetConfig.toEntity(appWidgetId: Int): WidgetInstanceEntity {
         style = "${style.name.lowercase()}:${layoutSize.name.lowercase()}:" +
             "${opacityPercent.coerceIn(40, 100)}:$flags",
     )
+}
+
+fun normalizeEmergencyNumber(raw: String): String {
+    val trimmed = raw.trim()
+    val plus = trimmed.startsWith("+")
+    val digits = trimmed.filter { it.isDigit() }
+    return if (plus && digits.isNotEmpty()) "+$digits" else digits
 }
 
 fun storedWidgetEnvironment(value: String?): AppEnvironment {

@@ -262,7 +262,10 @@
     <string name="session_confirm_accept">Keep</string>
     <string name="session_confirm_reject">Discard</string>
     <string name="widget_locked">Widget locked</string>
-    <string name="widget_locked_hint">Open LifeHealth to unlock</string>
+    <string name="widget_locked_hint">Tap to unlock</string>
+    <string name="widget_today_progress">Today\'s progress</string>
+    <string name="widget_goals_count">%1$d of %2$d goals</string>
+    <string name="widget_locked_short">Locked</string>
     <string name="widget_designer_title">Widget designer</string>
     <string name="widget_preview">Preview</string>
     <string name="widget_layout">Layout size</string>
@@ -273,6 +276,13 @@
     <string name="widget_toggle_progress">Progress bars</string>
     <string name="widget_toggle_date">Show date</string>
     <string name="widget_toggle_actions">Quick + / −</string>
+    <string name="widget_emergency">Emergency call</string>
+    <string name="widget_emergency_toggle">Show emergency call</string>
+    <string name="widget_emergency_hint">Add a phone number. The red button in the widget header opens the dialer.</string>
+    <string name="widget_emergency_number">Phone number</string>
+    <string name="widget_emergency_add">Add number</string>
+    <string name="widget_emergency_empty">Add an emergency number in widget settings.</string>
+    <string name="widget_emergency_pick">Call</string>
     <string name="widget_profile">Profile for widget</string>
     <string name="widget_profile_active">Follow active profile</string>
     <string name="widget_profile_fixed">Lock to current profile</string>
@@ -287,7 +297,7 @@
     <string name="widget_saving">Saving…</string>
     <string name="widget_saved">Saved. Existing home screen widgets will update.</string>
     <string name="widget_how_title">Add to Home screen</string>
-    <string name="widget_how_body">Long-press your Home screen, choose Widgets, then pick LifeHealth. New widgets use these designer settings. You can also resize them on the Home screen.</string>
+    <string name="widget_how_body">Long-press your Home screen, choose Widgets, then pick LifeHealth. The size is the one you choose here: 2×2, 4×2, or 4×4.</string>
     <string name="widget_add_home">Add widget to Home screen</string>
     <string name="widget_size_small">Small</string>
     <string name="widget_size_medium">Medium</string>

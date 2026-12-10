@@ -4,7 +4,7 @@ import android.app.Application
 import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.widget.WidgetClock
 import com.health.lifeplus.widget.WidgetLiveRefresh
-import com.health.lifeplus.widget.WidgetTicker
+import com.health.lifeplus.widget.WidgetPickerPreview
 import com.health.lifeplus.work.WorkScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -25,9 +25,9 @@ class LifePlusApplication : Application() {
         WorkScheduler.schedule(this)
         widgetLiveRefresh.start()
         WidgetClock.schedule(this)
-        WidgetTicker.start(this)
         appScope.launch {
             preferencesRepository.migrateLegacyGlobalSettingsIfNeeded()
+            runCatching { WidgetPickerPreview.publish(this@LifePlusApplication) }
         }
     }
 }

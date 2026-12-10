@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Short luminous arc that sits on the progress ring (ring radius 42.35, stroke 8.5 of 100). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,7.65 A42.35,42.35 0 0,1 85.6,27.1"
+        android:strokeColor="#33FFFFFF"
+        android:strokeWidth="11"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M58,8.4 A42.35,42.35 0 0,1 77.2,17.6"
+        android:strokeColor="#C8FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+</vector>

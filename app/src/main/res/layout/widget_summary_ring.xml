@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4×2 "Today's progress" ring: native ring, launcher-animated glint, three scaled labels. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ProgressBar
+        android:id="@+id/widget_summary_progress"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="false"
+        android:indeterminateOnly="false"
+        android:progressDrawable="@drawable/widget_summary_ring_progress"
+        android:max="1000"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+    <ProgressBar
+        android:id="@+id/widget_summary_glint"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateOnly="true"
+        android:indeterminateDrawable="@drawable/widget_fx_glint"
+        android:indeterminateBehavior="repeat"
+        android:indeterminateDuration="2400"
+        android:interpolator="@android:anim/linear_interpolator"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_summary_caption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/widget_summary_percent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textSize="24sp" />
+
+        <TextView
+            android:id="@+id/widget_summary_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textSize="10sp" />
+    </LinearLayout>
+</FrameLayout>

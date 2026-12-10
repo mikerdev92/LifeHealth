@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Always-on widget effect, animated by the launcher (no app redraws). See WidgetFx. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ProgressBar
+        android:id="@+id/widget_fx_glint"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateOnly="true"
+        android:indeterminateDrawable="@drawable/widget_fx_glint"
+        android:indeterminateBehavior="repeat"
+        android:indeterminateDuration="2400"
+        android:interpolator="@android:anim/linear_interpolator"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:maxWidth="2000dp"
+        android:maxHeight="2000dp"
+        android:importantForAccessibility="no" />
+</FrameLayout>

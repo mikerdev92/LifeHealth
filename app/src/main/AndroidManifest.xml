@@ -37,6 +37,20 @@
                 android:resource="@xml/habit_icon_paths" />
         </provider>
         <activity
+            android:name=".widget.EmergencyCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Unlock screen for the locked widget: own task, never opens the dashboard. -->
+        <activity
+            android:name=".widget.WidgetUnlockActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="false"
+            android:taskAffinity="com.health.lifeplus.widgetunlock"
+            android:theme="@style/Theme.LifePlus" />
+        <activity
             android:name=".widget.WidgetConfigureActivity"
             android:exported="true"
             android:theme="@style/Theme.LifePlus">

@@ -27,13 +27,9 @@ class WidgetPageAction : ActionCallback {
             repo.renderState(appWidgetId).pageCount
         }
         WidgetPageStore.move(appContext, appWidgetId, direction, pageCount)
-        WidgetAnimStore.bump()
         withContext(Dispatchers.Main) {
-            runCatching { LifePlusWidget().update(appContext, glanceId) }
             runCatching { refreshLifePlusWidgetsNow(appContext) }
         }
-        WidgetTicker.start(appContext)
-        WidgetClock.schedule(appContext)
     }
 
     companion object {

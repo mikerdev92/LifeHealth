@@ -29,8 +29,6 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 widgetRepository.applyStep(profileId, itemId, direction)
             }
             runCatching { refreshLifePlusWidgetsNow(appContext) }
-            WidgetTicker.start(appContext)
-            WidgetClock.schedule(appContext)
             pending.finish()
         }
     }

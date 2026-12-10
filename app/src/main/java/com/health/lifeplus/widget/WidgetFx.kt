@@ -1,0 +1,157 @@
+package com.health.lifeplus.widget
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.os.Build
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import com.health.lifeplus.R
+
+/**
+ * Native widget pieces, shared by every widget size.
+ *
+ * Effects: each is an indeterminate ProgressBar whose drawable is driven by level
+ * (rotate / scale), so the launcher animates it at display frame rate with no app
+ * redraws, alarms or wake-ups. Progress rings and bars are determinate ProgressBars
+ * and text is native TextViews: rows carry no bitmaps, which keeps a scrolling list
+ * small enough for the launcher. The Widget Designer preview draws the same shapes
+ * with the same timings in Compose.
+ *
+ * Launchers pause these animations while the Home screen is hidden and when the system
+ * "remove animations" setting is on (reduced motion is respected automatically).
+ * Per-habit tint needs Android 12+; older versions show the warm default color.
+ */
+object WidgetFx {
+    /** One full orbit of the ring glint. */
+    const val GLINT_MS = 2_400
+
+    /** One breath (grow + shrink) of the icon halo. Matches indeterminateDuration × 2 for "cycle". */
+    const val HALO_MS = 1_600
+
+    /** One sweep of the bar sheen. */
+    const val SHEEN_MS = 2_600
+
+    /** Smallest halo size during a breath (scale drawable 35% → 65% of full). */
+    const val HALO_MIN_SCALE = 0.65f
+
+    private const val MAX_PROGRESS = 1_000
+
+    private val tintSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    fun sheen(context: Context): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_fx_sheen)
+
+    /** Icon halo, tinted to the habit color where RemoteViews allows it (Android 12+). */
+    fun halo(context: Context, tint: Int): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_fx_halo).apply {
+            if (tintSupported) {
+                setColorStateList(R.id.widget_fx_halo, "setIndeterminateTintList", ColorStateList.valueOf(tint))
+            }
+        }
+
+    /** Habit ring with optional centered percent label and orbiting glint. */
+    fun ring(
+        context: Context,
+        fraction: Float,
+        tint: Int,
+        label: String?,
+        labelColor: Int,
+        labelSp: Float = 11f,
+    ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_ring).apply {
+        setProgressBar(R.id.widget_ring_progress, MAX_PROGRESS, progressOf(fraction), false)
+        if (tintSupported) {
+            setColorStateList(R.id.widget_ring_progress, "setProgressTintList", ColorStateList.valueOf(tint))
+        }
+        setViewVisibility(R.id.widget_ring_glint, if (fraction > 0.001f) View.VISIBLE else View.GONE)
+        if (label == null) {
+            setViewVisibility(R.id.widget_ring_label, View.GONE)
+        } else {
+            setTextViewText(R.id.widget_ring_label, label)
+            setTextColor(R.id.widget_ring_label, labelColor)
+            setTextViewTextSize(R.id.widget_ring_label, TypedValue.COMPLEX_UNIT_SP, labelSp)
+        }
+    }
+
+    /** 2×2 tile ring with the habit icon centered inside it (resource icon, or a small bitmap). */
+    fun tileRing(
+        context: Context,
+        fraction: Float,
+        tint: Int,
+        iconRes: Int?,
+        iconBitmap: android.graphics.Bitmap?,
+        sizeDp: Float,
+    ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_tile_ring).apply {
+        setProgressBar(R.id.widget_tile_progress, MAX_PROGRESS, progressOf(fraction), false)
+        if (tintSupported) {
+            setColorStateList(R.id.widget_tile_progress, "setProgressTintList", ColorStateList.valueOf(tint))
+        }
+        setViewVisibility(R.id.widget_tile_glint, if (fraction > 0.001f) View.VISIBLE else View.GONE)
+        when {
+            iconRes != null -> setImageViewResource(R.id.widget_tile_icon, iconRes)
+            iconBitmap != null -> setImageViewBitmap(R.id.widget_tile_icon, iconBitmap)
+            else -> setImageViewResource(R.id.widget_tile_icon, R.drawable.ic_widget_logo)
+        }
+        val inset = (sizeDp * TILE_ICON_INSET * context.resources.displayMetrics.density).toInt()
+        setViewPadding(R.id.widget_tile_icon, inset, inset, inset, inset)
+    }
+
+    /** Icon inset inside the tile ring, as a fraction of the ring size (fits within the hole). */
+    const val TILE_ICON_INSET = 0.18f
+
+    fun bar(context: Context, fraction: Float, tint: Int): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_bar).apply {
+            setProgressBar(R.id.widget_bar_progress, MAX_PROGRESS, progressOf(fraction), false)
+            if (tintSupported) {
+                setColorStateList(R.id.widget_bar_progress, "setProgressTintList", ColorStateList.valueOf(tint))
+            }
+        }
+
+    fun rowText(
+        context: Context,
+        title: String,
+        value: String,
+        titleColor: Int,
+        valueColor: Int,
+        titleSp: Float,
+        valueSp: Float,
+    ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_row_text).apply {
+        setTextViewText(R.id.widget_row_title, title)
+        setTextViewText(R.id.widget_row_value, value)
+        setTextColor(R.id.widget_row_title, titleColor)
+        setTextColor(R.id.widget_row_value, valueColor)
+        setTextViewTextSize(R.id.widget_row_title, TypedValue.COMPLEX_UNIT_SP, titleSp)
+        setTextViewTextSize(R.id.widget_row_value, TypedValue.COMPLEX_UNIT_SP, valueSp)
+    }
+
+    /** 4×2 "Today's progress" ring; label sizes scale with the ring so they always fit. */
+    fun summaryRing(
+        context: Context,
+        summary: WidgetGoalSummary,
+        diameterDp: Float,
+        ink: Int,
+        muted: Int,
+    ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_summary_ring).apply {
+        setProgressBar(R.id.widget_summary_progress, MAX_PROGRESS, progressOf(summary.percent / 100f), false)
+        setViewVisibility(R.id.widget_summary_glint, if (summary.percent > 0) View.VISIBLE else View.GONE)
+        val scale = (diameterDp / 120f).coerceIn(0.55f, 1.4f)
+        setTextViewText(R.id.widget_summary_caption, context.getString(R.string.widget_today_progress))
+        setTextViewText(
+            R.id.widget_summary_percent,
+            if (summary.totalCount == 0) "—" else "${summary.percent}%",
+        )
+        setTextViewText(
+            R.id.widget_summary_count,
+            context.getString(R.string.widget_goals_count, summary.metCount, summary.totalCount),
+        )
+        setTextColor(R.id.widget_summary_caption, muted)
+        setTextColor(R.id.widget_summary_percent, ink)
+        setTextColor(R.id.widget_summary_count, muted)
+        setTextViewTextSize(R.id.widget_summary_caption, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+        setTextViewTextSize(R.id.widget_summary_percent, TypedValue.COMPLEX_UNIT_SP, 24f * scale)
+        setTextViewTextSize(R.id.widget_summary_count, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+    }
+
+    private fun progressOf(fraction: Float): Int =
+        (fraction.coerceIn(0f, 1f) * MAX_PROGRESS).toInt()
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Level-driven scale (cycle 0..10000..0): the glow behind each icon breathes between 65% and 100%. -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/widget_fx_halo_shape"
+    android:scaleGravity="center"
+    android:scaleWidth="35%"
+    android:scaleHeight="35%" />

@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Glossy widget step button as a vector: no bitmap is sent to the launcher. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="84dp"
-    android:height="84dp"
-    android:viewportWidth="84"
-    android:viewportHeight="84">
-    <path
-        android:fillColor="#FFF2B35A"
-        android:pathData="M42,2c22.09,0 40,17.91 40,40s-17.91,40 -40,40S2,64.09 2,42 19.91,2 42,2z" />
-    <path
-        android:fillColor="#FFFFE7B5"
-        android:fillAlpha="0.55"
-        android:pathData="M42,6c19.88,0 36,16.12 36,36 0,3.3 -0.45,6.49 -1.28,9.51C71.9,34.2 58.1,22 42,22S12.1,34.2 7.28,51.51C6.45,48.49 6,45.3 6,42 6,22.12 22.12,6 42,6z" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M42,4c20.99,0 38,17.01 38,38s-17.01,38 -38,38S4,62.99 4,42 21.01,4 42,4z"
-        android:strokeWidth="3"
-        android:strokeColor="#E6FFFFFF" />
-    <path
-        android:fillColor="#3A261C"
-        android:pathData="M39,26h6c1.66,0 3,1.34 3,3v10h10c1.66,0 3,1.34 3,3v6c0,1.66 -1.34,3 -3,3H48v10c0,1.66 -1.34,3 -3,3h-6c-1.66,0 -3,-1.34 -3,-3V51H26c-1.66,0 -3,-1.34 -3,-3v-6c0,-1.66 1.34,-3 3,-3h10V29c0,-1.66 1.34,-3 3,-3z" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="40dp"
+    android:height="40dp"
+    android:alpha="1.0"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path  android:strokeColor="#B3FFC56A" android:strokeWidth="2"
+        android:pathData="M50,1.5a48.5,48.5 0 1,0 0.01,0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="50" android:startY="0" android:endX="50" android:endY="100"><item android:offset="0" android:color="#FFFFE7B5"/><item android:offset="0.5" android:color="#FFFFC56A"/><item android:offset="1" android:color="#FFE09030"/></gradient></aapt:attr></path>
+    <path android:pathData="M50,1.5a48.5,48.5 0 1,0 0.01,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="34" android:centerY="26" android:gradientRadius="75">
+                <item android:offset="0" android:color="#73FFFFFF"/>
+                <item android:offset="0.55" android:color="#0DFFFFFF"/>
+                <item android:offset="1" android:color="#00FFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF3A261C" android:pathData="M21,43.6h58a6.4,6.4 0 0,1 0,12.8h-58a6.4,6.4 0 0,1 0,-12.8z M43.6,21a6.4,6.4 0 0,1 12.8,0v58a6.4,6.4 0 0,1 -12.8,0z"/>
 </vector>
