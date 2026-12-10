@@ -4,6 +4,29 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
+import com.health.lifeplus.ui.theme.isDarkUi
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -107,9 +130,9 @@ fun LifePlusShell(
                 .align(Alignment.BottomCenter)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 12.dp)
                 .navigationBarsPadding()
-                .padding(bottom = 10.dp),
+                .padding(bottom = 18.dp),
         )
         DashboardOverlays(state, onEvent)
         PhoneAccessPromptOverlay()
@@ -123,6 +146,54 @@ fun LifePlusShell(
     }
 }
 
+private val BarHeight = 60.dp
+private val CenterButton = 54.dp
+/** Gap between the center button and the curved notch edge below it. */
+private val NotchGap = 6.dp
+/** How far the button's center sits below the bar's top edge. */
+private val CenterDrop = 14.dp
+private val NotchRadius = CenterButton / 2 + NotchGap
+/** Room above the bar for the part of the button that rises over it. */
+private val TopRoom = CenterButton / 2 - CenterDrop + 2.dp
+/** Small rounding where the notch meets the bar's top edge. */
+private val NotchShoulder = 8.dp
+
+/**
+ * Rounded bar whose top edge dips in a round notch (cradle) under the center button,
+ * so the bar's border runs below the button, never over it.
+ */
+private class NotchedBarShape(
+    private val corner: Dp,
+    private val barTop: Dp,
+    private val notchRadius: Dp,
+    private val notchCenterY: Dp,
+    private val shoulder: Dp,
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val r = with(density) { corner.toPx() }
+        val top = with(density) { barTop.toPx() }
+        val nr = with(density) { notchRadius.toPx() }
+        val cy = with(density) { notchCenterY.toPx() }
+        val sh = with(density) { shoulder.toPx() }
+        val cx = size.width / 2f
+        val bar = Path().apply {
+            addRoundRect(RoundRect(0f, top, size.width, size.height, CornerRadius(r, r)))
+        }
+        val notch = Path().apply {
+            addOval(Rect(Offset(cx, cy), nr))
+            // Soften the two shoulders: widen the cut just at the top edge.
+            val dy = cy - top
+            val half = kotlin.math.sqrt((nr * nr - dy * dy).coerceAtLeast(0f))
+            moveTo(cx - half - sh, top - 1f)
+            quadraticTo(cx - half, top, cx - half + sh * 0.2f, top + sh * 0.9f)
+            lineTo(cx + half - sh * 0.2f, top + sh * 0.9f)
+            quadraticTo(cx + half, top, cx + half + sh, top - 1f)
+            close()
+        }
+        return Outline.Generic(Path.combine(PathOperation.Difference, bar, notch))
+    }
+}
+
 @Composable
 private fun LifeBottomBar(
     selected: ShellTab?,
@@ -130,31 +201,74 @@ private fun LifeBottomBar(
     onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .height(80.dp)
-            .glassSurface(28.dp)
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        val quickAddLabel = stringResource(R.string.quick_add)
-        TabButton("home", stringResource(R.string.tab_today), selected == ShellTab.Today) {
-            onSelect(ShellTab.Today)
-        }
-        TabButton("stats", stringResource(R.string.tab_stats), selected == ShellTab.Stats) {
-            onSelect(ShellTab.Stats)
-        }
-        ShiningQuickAddButton(
-            onClick = onQuickAdd,
-            contentDescription = quickAddLabel,
-            diameter = 46.dp,
+    val colors = LocalLifePlusColors.current
+    val dark = colors.isDarkUi()
+    val shape = remember {
+        NotchedBarShape(
+            corner = 24.dp,
+            barTop = TopRoom,
+            notchRadius = NotchRadius,
+            notchCenterY = TopRoom + CenterDrop,
+            shoulder = NotchShoulder,
         )
-        TabButton("spark", stringResource(R.string.tab_insights), selected == ShellTab.Insights) {
-            onSelect(ShellTab.Insights)
+    }
+    val fill = if (dark) {
+        Brush.verticalGradient(listOf(colors.glass.copy(alpha = 1f), colors.skyBottom.copy(alpha = 1f)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF3E6)))
+    }
+    val rim = Brush.verticalGradient(
+        listOf(colors.sun.copy(alpha = 0.8f), colors.sun.copy(alpha = 0.3f)),
+    )
+    Box(modifier.height(BarHeight + TopRoom)) {
+        // Bar body with a notch under the center button: one outline, one border.
+        Box(
+            Modifier
+                .matchParentSize()
+                .shadow(10.dp, shape, ambientColor = colors.sun.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.18f))
+                .clip(shape)
+                .background(fill)
+                .border(1.2.dp, rim, shape),
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(BarHeight)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TabButton("home", stringResource(R.string.tab_today), selected == ShellTab.Today, Modifier.weight(1f)) {
+                onSelect(ShellTab.Today)
+            }
+            TabButton("stats", stringResource(R.string.tab_stats), selected == ShellTab.Stats, Modifier.weight(1f)) {
+                onSelect(ShellTab.Stats)
+            }
+            Spacer(Modifier.width(NotchRadius * 2 + 4.dp))
+            TabButton("spark", stringResource(R.string.tab_insights), selected == ShellTab.Insights, Modifier.weight(1f)) {
+                onSelect(ShellTab.Insights)
+            }
+            TabButton("person", stringResource(R.string.tab_me), selected == ShellTab.Me, Modifier.weight(1f)) {
+                onSelect(ShellTab.Me)
+            }
         }
-        TabButton("person", stringResource(R.string.tab_me), selected == ShellTab.Me) {
-            onSelect(ShellTab.Me)
+        // Center button resting in the notch, with its own round border ring.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = TopRoom + CenterDrop - CenterButton / 2)
+                .size(CenterButton)
+                .shadow(8.dp, CircleShape, ambientColor = colors.sun.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f))
+                .clip(CircleShape)
+                .background(if (dark) Color(0xFF2A2236) else Color.White)
+                .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), colors.sun)), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            ShiningQuickAddButton(
+                onClick = onQuickAdd,
+                contentDescription = stringResource(R.string.quick_add),
+                diameter = CenterButton - 4.dp,
+            )
         }
     }
 }
@@ -164,6 +278,7 @@ private fun TabButton(
     icon: String,
     label: String,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val colors = LocalLifePlusColors.current
@@ -172,7 +287,7 @@ private fun TabButton(
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val plump by animateFloatAsState(
-        targetValue = if (hovered || pressed) 1.12f else 1f,
+        targetValue = if (hovered || pressed) 1.12f else if (selected) 1.06f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -180,8 +295,7 @@ private fun TabButton(
         label = "tabPlump",
     )
     Column(
-        modifier = Modifier
-            .heightIn(min = 56.dp)
+        modifier = modifier
             .graphicsLayer {
                 scaleX = plump
                 scaleY = plump
@@ -196,15 +310,20 @@ private fun TabButton(
             .semantics {
                 this.selected = selected
                 contentDescription = label
-            }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         BrandIcon(
             key = icon,
-            modifier = Modifier.size(if (selected) 40.dp else 36.dp),
+            modifier = Modifier
+                .size(28.dp)
+                .graphicsLayer { alpha = if (selected) 1f else 0.78f },
         )
-        LifeText(label, LifePlusType.caption, color = tint, maxLines = 1)
+        LifeText(
+            label,
+            if (selected) LifePlusType.value.copy(fontSize = 11.sp) else LifePlusType.caption.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = tint,
+            maxLines = 1,
+        )
     }
 }

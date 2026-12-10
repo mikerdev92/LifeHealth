@@ -61,7 +61,6 @@ import com.health.lifeplus.domain.StatsPeriod
 import com.health.lifeplus.domain.TrendLabel
 import com.health.lifeplus.domain.model.GoalType
 import com.health.lifeplus.domain.bucketDayPoints
-import com.health.lifeplus.domain.buildStatsAdvice
 import com.health.lifeplus.domain.categoryDisplayTitle
 import com.health.lifeplus.domain.formatMagnitude
 import com.health.lifeplus.domain.formatMinutes
@@ -79,7 +78,6 @@ import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
-import com.health.lifeplus.ui.theme.labelAccent
 import com.health.lifeplus.ui.theme.readableMuted
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -130,7 +128,7 @@ fun StatsScreen(
                 .fillMaxWidth()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = DashboardBarClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "header") { StatsHeader(onOpenMe) }
             item(key = "controls") {
@@ -204,15 +202,15 @@ private fun StatsFilters(
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(26.dp)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .glassSurface(20.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             StatsCategoryChip(
                 label = stringResource(R.string.category_all),
@@ -229,7 +227,7 @@ private fun StatsFilters(
         }
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             PeriodChip(
                 label = stringResource(R.string.chart_bar),
@@ -294,12 +292,12 @@ private fun StatsCategoryChip(
     val shape = RoundedCornerShape(20.dp)
     Box(
         Modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 28.dp)
             .clip(shape)
             .background(if (selected) colors.sun else Color.Transparent)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 11.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         LifeText(
@@ -336,13 +334,13 @@ private fun StatsControls(
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(26.dp)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .glassSurface(20.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             PeriodChip(
                 label = stringResource(R.string.period_day),
@@ -410,7 +408,7 @@ private fun StatsControls(
                             setTitle(context.getString(R.string.period_from))
                         }.show()
                     }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 LifeText(rangeLabel, LifePlusType.label)
@@ -435,12 +433,12 @@ private fun PeriodChip(
     val shape = RoundedCornerShape(20.dp)
     Box(
         modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 28.dp)
             .clip(shape)
             .background(if (selected) colors.sun else Color.Transparent)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         LifeText(
@@ -455,7 +453,7 @@ private fun PeriodChip(
 private fun NavChevron(label: String, description: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(40.dp)
+            .size(30.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
@@ -487,45 +485,18 @@ private fun HabitStatsCard(
             if (stats.item.duration) formatMinutes(it.toDouble()) else formatCompact(it.toDouble(), stats.item.decimals),
         )
     }
-    val minText = stats.minimum?.let { formatChartValue(it, stats.item) } ?: "—"
-    val maxText = stats.maximum?.let { formatChartValue(it, stats.item) } ?: "—"
-    val advice = remember(stats, today) { buildStatsAdvice(stats, today) }
     val denied = phoneAccess.deniedFor(stats.item.builtInKey)
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(if (LocalLifePlusColors.current.isDarkUi()) Color(0xFF241E36) else Color.White)
-            .padding(14.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
             .riseIn(entranceIndex.coerceAtMost(6)),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LifeText(
-                categoryDisplayTitle(stats.item.category),
-                LifePlusType.label,
-                color = colors.labelAccent(),
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
-            LifeText(
-                "${stringResource(R.string.stats_min)} $minText",
-                LifePlusType.caption,
-                muted = true,
-            )
-            LifeText(
-                "${stringResource(R.string.stats_max)} $maxText",
-                LifePlusType.caption,
-                muted = true,
-                modifier = Modifier.padding(start = 10.dp),
-            )
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            HabitOrb(stats.item.iconKey, tint, diameter = 52.dp)
+            HabitOrb(stats.item.iconKey, tint, diameter = 40.dp)
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LifeText(stats.item.title, LifePlusType.section, modifier = Modifier.weight(1f))
@@ -558,11 +529,6 @@ private fun HabitStatsCard(
                 goalLabel = goalLabel,
             )
         }
-        LifeText(
-            advice.message,
-            LifePlusType.caption,
-            color = if (advice.positive) colors.positive else Color(0xFFC45C3A),
-        )
     }
 }
 

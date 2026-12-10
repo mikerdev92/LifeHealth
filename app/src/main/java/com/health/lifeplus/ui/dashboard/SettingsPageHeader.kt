@@ -7,6 +7,23 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.health.lifeplus.data.preferences.AppEnvironment
+import com.health.lifeplus.ui.theme.LocalAppEnvironment
+import com.health.lifeplus.ui.theme.titleLook
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.health.lifeplus.ui.theme.isDarkUi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +34,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -46,36 +66,111 @@ fun SettingsPageHeader(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    showLogo: Boolean = false,
 ) {
-    val colors = LocalLifePlusColors.current
+    // Settings pages: just the page name, with a plain back arrow on the left (no logo, no description).
     Row(
         modifier
             .fillMaxWidth()
             .riseIn(0)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ShiningSproutLogo(Modifier.size(58.dp))
-        Column(Modifier.weight(1f)) {
-            LifeText(
-                title,
-                LifePlusType.section,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (!subtitle.isNullOrBlank()) {
-                LifeText(
-                    subtitle,
-                    LifePlusType.caption,
-                    color = colors.readableMuted(),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
         if (onBack != null) {
             PageBackIcon(onBack)
         }
+        if (showLogo) {
+            ShiningSproutLogo(Modifier.size(52.dp))
+        }
+        FancyPageTitle(
+            title,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+        )
+    }
+}
+
+/**
+ * Page name: bold display type filled with a slowly drifting sunset gradient,
+ * a soft warm glow behind the letters and a short gradient accent underline.
+ */
+@Composable
+fun FancyPageTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    startSp: Float = 22f,
+    environment: AppEnvironment? = null,
+) {
+    val colors = LocalLifePlusColors.current
+    val dark = environment?.usesDarkTheme ?: colors.isDarkUi()
+    val motion = rememberMotionEnabled()
+    val transition = rememberInfiniteTransition(label = "titleFlow")
+    val flow by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4_200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "titleFlowX",
+    )
+    val shift = if (motion) flow else 0.3f
+    val look = titleLook(environment ?: LocalAppEnvironment.current, dark)
+    val palette = look.colors
+    val span = 520f
+    val brush = Brush.linearGradient(
+        colors = palette,
+        start = Offset(-span * shift, 0f),
+        end = Offset(span - span * shift + span * 0.6f, 40f),
+        tileMode = TileMode.Mirror,
+    )
+    Column(modifier) {
+        // Start at 22sp and step down until the whole name fits on one line.
+        var fontSize by remember(title, startSp) { mutableStateOf(startSp) }
+        val base = LifePlusType.title.copy(
+            fontSize = fontSize.sp,
+            lineHeight = (fontSize + 8f).sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.2.sp,
+        )
+        Box {
+            // Contrast outline behind the letters so the gradient reads on every background.
+            BasicText(
+                text = title,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                style = base.copy(
+                    color = look.outline,
+                    drawStyle = Stroke(width = 5f, join = StrokeJoin.Round),
+                    shadow = Shadow(color = look.glow, offset = Offset(0f, 2f), blurRadius = 12f),
+                ),
+            )
+            BasicText(
+                text = title,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                onTextLayout = { layout ->
+                    if (layout.hasVisualOverflow && fontSize > 12f) fontSize -= 1f
+                },
+                style = base.copy(brush = brush),
+            )
+        }
+        Box(
+            Modifier
+                .padding(top = 2.dp)
+                .width((44f * startSp / 22f).dp)
+                .height((4f * startSp / 22f).coerceAtLeast(3f).dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(palette[1], palette[2], palette[2].copy(alpha = 0f)),
+                    ),
+                ),
+        )
     }
 }
 
@@ -133,7 +228,7 @@ fun ShiningSproutLogo(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_art_sprout),
+            painter = painterResource(R.drawable.ic_app_logo),
             contentDescription = stringResource(R.string.app_name),
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),

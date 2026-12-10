@@ -1,11 +1,15 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.RingFlame
+import androidx.compose.ui.graphics.lerp
+import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,7 +158,7 @@ fun TodayScreen(
                 RingRow(
                     items = state.items.filter { it.hasGoal },
                     selectedDate = state.selectedDate,
-                    modifier = Modifier.graphicsLayer { alpha = 0.82f },
+
                 )
                 SummaryRow(state)
                 state.steps?.let { StepsCard(it, state.selectedDate) }
@@ -188,15 +192,19 @@ fun LifePlusPageHeader(
     Row(modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
         ShiningSproutLogo(Modifier.size(58.dp))
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            LifeText(title, LifePlusType.section, modifier = Modifier.semantics { heading() })
-            LifeText(subtitle, LifePlusType.caption, muted = true)
+            FancyPageTitle(title, modifier = Modifier.semantics { heading() })
+            LifeText(subtitle, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 2.dp))
         }
         if (onOpenSettings != null) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onOpenSettings)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onOpenSettings,
+                    )
                     .semantics { contentDescription = settingsDescription },
                 contentAlignment = Alignment.Center,
             ) {
@@ -216,25 +224,23 @@ fun PageBackIcon(
 ) {
     val colors = LocalLifePlusColors.current
     val label = stringResource(R.string.back)
-    val dark = colors.isDarkUi()
     Box(
         modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(
-                if (dark) Color.White.copy(alpha = 0.14f)
-                else Color.Black.copy(alpha = 0.10f),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onBack,
             )
-            .border(
-                width = 1.dp,
-                color = if (dark) Color.White.copy(alpha = 0.28f) else colors.ink.copy(alpha = 0.18f),
-                shape = CircleShape,
-            )
-            .clickable(onClick = onBack)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        LifeText("‹", LifePlusType.title, color = colors.ink)
+        androidx.compose.foundation.Image(
+            painter = painterResource(R.drawable.ic_arrow_back),
+            contentDescription = null,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(colors.ink),
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 
@@ -391,6 +397,10 @@ private fun TotalGoalsCard(
             fraction = if (overview.status == GoalPaceStatus.Empty) 0f else overview.percent / 100f,
             color = statusColor,
             centerAlpha = 0.5f,
+            gradient = goalsRingGradient(),
+            gradientAbsolute = true,
+            plump = true,
+            plumpKey = "total-goals|$selectedDate",
             modifier = Modifier.size(88.dp),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -412,11 +422,20 @@ private fun TotalGoalsCard(
             Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            LifeText(
-                stringResource(R.string.total_goals_title),
-                LifePlusType.section,
-                color = LocalLifePlusColors.current.ink,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(goalsStatusArt(overview.status)),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(26.dp),
+                )
+                LifeText(
+                    stringResource(R.string.total_goals_title),
+                    LifePlusType.section,
+                    color = LocalLifePlusColors.current.ink,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
             LifeText(
                 statusLabel,
                 LifePlusType.label,
@@ -433,13 +452,41 @@ private fun TotalGoalsCard(
                     color = LocalLifePlusColors.current.readableMuted(),
                 )
             }
-            LifeText(
-                tip,
-                LifePlusType.caption,
-                color = statusColor,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Top) {
+                Image(
+                    painter = painterResource(R.drawable.ic_art_star),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.padding(top = 1.dp).size(14.dp),
+                )
+                LifeText(
+                    tip,
+                    LifePlusType.caption,
+                    color = statusColor,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
         }
+    }
+}
+
+@DrawableRes
+private fun goalsStatusArt(status: GoalPaceStatus): Int = when (status) {
+    GoalPaceStatus.Critical -> R.drawable.ic_habit_calories_fire
+    GoalPaceStatus.Behind -> R.drawable.ic_art_clock
+    GoalPaceStatus.OnTrack -> R.drawable.ic_art_check
+    GoalPaceStatus.Complete -> R.drawable.ic_habit_star_achievement
+    GoalPaceStatus.Empty -> R.drawable.ic_art_sprout
+}
+
+/** Red → amber → green along the full circle: the arc's tip shows how far today has come. */
+@Composable
+private fun goalsRingGradient(): List<Color> {
+    val dark = LocalLifePlusColors.current.isDarkUi()
+    return if (dark) {
+        listOf(Color(0xFFFF6E6E), Color(0xFFFF9E57), Color(0xFFFFD36B), Color(0xFF9BE08A), Color(0xFF5FD3A0))
+    } else {
+        listOf(Color(0xFFD32F2F), Color(0xFFF57C00), Color(0xFFF9B233), Color(0xFF7CB342), Color(0xFF2E7D32))
     }
 }
 
@@ -824,27 +871,39 @@ private fun OverviewRing(item: PresentedItem, selectedDate: LocalDate) {
         stringResource(R.string.ring_percent, label, percent)
     }
     Column(
-        modifier = Modifier.width(76.dp).semantics { contentDescription = spoken },
+        modifier = Modifier.width(104.dp).semantics { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HabitOrb(iconKey = item.iconKey, tint = tint, diameter = 36.dp)
+        val ringColor = if (item.aboveGoal) itemColor("coral") else tint
         GlowProgressRing(
             fraction = if (percent == null) 0f else item.barFraction,
-            color = if (item.aboveGoal) itemColor("coral") else tint,
+            color = ringColor,
             centerAlpha = 0.55f,
-            modifier = Modifier.padding(top = 8.dp).size(68.dp),
-        ) {
-            if (percent == null) {
-                LifeText("—", LifePlusType.label, color = LocalLifePlusColors.current.muted)
+            gradient = if (item.aboveGoal) {
+                listOf(Color(0xFFFFB74D), Color(0xFFFF7043), Color(0xFFE53935))
             } else {
-                CountUpText(
-                    target = percent.toDouble(),
-                    ready = true,
-                    replayKey = "ring-${item.id}|$selectedDate",
-                    style = LifePlusType.label,
-                    color = LocalLifePlusColors.current.ink,
-                    format = { "${it.roundToInt()}%" },
-                )
+                listOf(lerp(tint, Color.White, 0.45f), tint)
+            },
+            plump = true,
+            plumpKey = "ring-${item.id}|$selectedDate",
+            flame = if (item.aboveGoal) RingFlame.Burning else RingFlame.Warm,
+            strokeRatio = 0.07f,
+            modifier = Modifier.size(100.dp),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                HabitOrb(iconKey = item.iconKey, tint = tint, diameter = 38.dp)
+                if (percent == null) {
+                    LifeText("—", LifePlusType.label, color = LocalLifePlusColors.current.muted)
+                } else {
+                    CountUpText(
+                        target = percent.toDouble(),
+                        ready = true,
+                        replayKey = "ring-${item.id}|$selectedDate",
+                        style = LifePlusType.label,
+                        color = LocalLifePlusColors.current.ink,
+                        format = { "${it.roundToInt()}%" },
+                    )
+                }
             }
         }
         LifeText(label, LifePlusType.caption, muted = true, maxLines = 1, modifier = Modifier.padding(top = 6.dp))

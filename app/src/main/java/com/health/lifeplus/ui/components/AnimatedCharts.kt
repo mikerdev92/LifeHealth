@@ -7,6 +7,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -55,7 +56,7 @@ data class ChartPoint(
 )
 
 private val ChartSlotWidth = 48.dp
-private val ChartHeight = 210.dp
+private val ChartHeight = 150.dp
 private val YAxisWidth = 36.dp
 private const val VisibleSlotsBeforeScroll = 7
 
@@ -112,10 +113,20 @@ private fun ScrollableSeriesChart(
     val muted = LocalLifePlusColors.current.muted
     val track = LocalLifePlusColors.current.track
     val progress = remember { Animatable(0f) }
+    // Bars "plump" once they reach their value: overshoot a little, then wobble back.
+    val plump = remember { Animatable(1f) }
     LaunchedEffect(points, goal) {
         progress.snapTo(0f)
-        if (motion) progress.animateTo(1f, tween(700, easing = EaseOutCubic))
-        else progress.snapTo(1f)
+        plump.snapTo(1f)
+        if (motion) {
+            progress.animateTo(1f, tween(700, easing = EaseOutCubic))
+            if (mode == SeriesMode.BAR) {
+                plump.animateTo(1.14f, tween(130, easing = EaseOutCubic))
+                plump.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = 280f))
+            }
+        } else {
+            progress.snapTo(1f)
+        }
     }
     val infinite = rememberInfiniteTransition(label = "chartShine")
     val shineRaw by infinite.animateFloat(
@@ -210,6 +221,7 @@ private fun ScrollableSeriesChart(
                         color = color,
                         top = top,
                         progress = progress.value,
+                        plump = plump.value,
                         shine = shine,
                         selectedIndex = selected,
                         plot = plot,
@@ -235,15 +247,17 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBars(
     color: Color,
     top: Float,
     progress: Float,
+    plump: Float = 1f,
     shine: Float,
     selectedIndex: Int?,
     plot: PlotRect,
 ) {
     val slot = plot.width / max(points.size, 1)
-    val barWidth = slot * 0.52f
+    val swell = (plump - 1f)
+    val barWidth = (slot * 0.52f * (1f + swell * 2.2f)).coerceAtMost(slot * 0.9f)
     points.forEachIndexed { index, point ->
         val value = point.value ?: return@forEachIndexed
-        val h = plot.height * (value / top).coerceIn(0f, 1f) * progress
+        val h = plot.height * (value / top).coerceIn(0f, 1f) * progress * (1f + swell * 0.6f)
         if (h <= 0.5f) return@forEachIndexed
         val left = plot.left + slot * index + (slot - barWidth) / 2f
         val topY = plot.bottom - h
@@ -512,14 +526,14 @@ private data class PlotRect(val left: Float, val top: Float, val width: Float, v
 }
 
 private fun viewportPlot(width: Float, height: Float, yAxis: Float): PlotRect {
-    val top = height * 0.12f
-    val bottomPad = height * 0.22f
+    val top = height * 0.08f
+    val bottomPad = height * 0.16f
     return PlotRect(yAxis, top, width - yAxis - 4f, height - top - bottomPad)
 }
 
 private fun seriesPlot(width: Float, height: Float): PlotRect {
-    val top = height * 0.12f
-    val bottomPad = height * 0.22f
+    val top = height * 0.08f
+    val bottomPad = height * 0.16f
     return PlotRect(0f, top, width, height - top - bottomPad)
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -56,6 +57,7 @@ import com.health.lifeplus.ui.components.DashboardIconButton
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.onboarding.NumberWheelPicker
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.itemColor
@@ -226,7 +228,9 @@ private fun QuickAddBody(item: PresentedItem, onEvent: (TodayEvent) -> Unit) {
         }
     }
     Row(
-        Modifier.padding(top = 12.dp),
+        Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -234,32 +238,66 @@ private fun QuickAddBody(item: PresentedItem, onEvent: (TodayEvent) -> Unit) {
             label = "− ${item.stepText}",
             filled = false,
             onClick = { if (item.canDecrease) onEvent(TodayEvent.Decrease(item.id)) },
+            modifier = Modifier.weight(1f),
         )
         CompactChip(
             label = "+ ${item.stepText}",
             filled = true,
             onClick = { if (item.canIncrease) onEvent(TodayEvent.Increase(item.id)) },
+            modifier = Modifier.weight(1f),
         )
     }
     LifeText(stringResource(R.string.amount), LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 12.dp))
-    BasicTextField(
-        value = amount,
-        onValueChange = { amount = sanitizeAmount(it, item.decimals) },
-        textStyle = LifePlusType.body.copy(color = colors.ink),
-        cursorBrush = SolidColor(colors.sun),
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (item.decimals == 0) KeyboardType.Number else KeyboardType.Decimal,
-            imeAction = ImeAction.Done,
-        ),
-        modifier = Modifier
+    val wheelMax = remember(item.id, item.goalValue) {
+        ((item.goalValue ?: 0.0) * 3).toInt().coerceIn(500, 5000)
+    }
+    val wheelValues = remember(wheelMax) { (0..wheelMax).toList() }
+    val wheelSelected = amount.toDoubleOrNull()?.toInt()?.coerceIn(0, wheelMax) ?: 0
+    Row(
+        Modifier
             .padding(top = 6.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.22f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    )
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.55f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BasicTextField(
+            value = amount,
+            onValueChange = { amount = sanitizeAmount(it, item.decimals) },
+            textStyle = LifePlusType.body.copy(color = colors.ink),
+            cursorBrush = SolidColor(colors.sun),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (item.decimals == 0) KeyboardType.Number else KeyboardType.Decimal,
+                imeAction = ImeAction.Done,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.8f))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (amount.isEmpty()) LifeText("0", LifePlusType.body, muted = true)
+                    inner()
+                }
+            },
+        )
+        NumberWheelPicker(
+            values = wheelValues,
+            selected = wheelSelected,
+            onSelected = { amount = it.toString() },
+            modifier = Modifier.width(88.dp),
+            visibleCount = 3,
+            itemHeight = 32.dp,
+            valueColor = colors.ink,
+            bandColor = colors.sun.copy(alpha = 0.28f),
+            captionColor = colors.muted,
+        )
+    }
     val parsed = parseAmount(amount)
     CompactChip(
         label = stringResource(R.string.add_amount),

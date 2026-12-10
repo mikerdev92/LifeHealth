@@ -552,6 +552,7 @@ private fun MeSettingsHub(
             SettingsPageHeader(
                 title = stringResource(R.string.settings_title),
                 subtitle = stringResource(R.string.settings_intro),
+                showLogo = true,
             )
             MeRow(
                 icon = "person",

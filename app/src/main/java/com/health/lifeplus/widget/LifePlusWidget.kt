@@ -285,10 +285,12 @@ class LifePlusWidget : GlanceAppWidget() {
                     )
                     Spacer(GlanceModifier.width(10.dp))
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = ctx.getString(R.string.app_name),
-                            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ColorProvider(ink)),
-                            maxLines = 1,
+                        val title = WidgetTitleBitmap.render(ctx, ctx.getString(R.string.app_name), state.environment)
+                        Image(
+                            provider = ImageProvider(title.bitmap),
+                            contentDescription = ctx.getString(R.string.app_name),
+                            modifier = GlanceModifier.width(title.widthDp.dp).height(title.heightDp.dp),
+                            contentScale = ContentScale.Fit,
                         )
                         if (state.showDate) {
                             AndroidRemoteViews(

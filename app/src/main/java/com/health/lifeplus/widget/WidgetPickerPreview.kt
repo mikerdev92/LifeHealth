@@ -172,7 +172,9 @@ object WidgetPickerPreview {
         val titleY = y + dp(18f)
         val emergencySize = dp(36f)
         val rightInset = if (state.emergencyEnabled) emergencySize + dp(8f) else 0f
-        canvas.drawText(context.getString(R.string.app_name), textLeft, titleY, titlePaint)
+        val fancyTitle = WidgetTitleBitmap.render(context, context.getString(R.string.app_name), state.environment)
+        canvas.drawBitmap(fancyTitle.bitmap, textLeft - dp(3f), titleY - fancyTitle.bitmap.height + dp(7f), null)
+        fancyTitle.bitmap.recycle()
         if (state.showDate) {
             val dateY = titleY + dp(18f)
             valuePaint.textSize = sp(context, 12f)

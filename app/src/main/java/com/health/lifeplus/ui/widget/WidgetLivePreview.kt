@@ -212,10 +212,10 @@ private fun PreviewHeader(state: WidgetRenderState, ink: Color, muted: Color) {
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            BasicText(
+            com.health.lifeplus.ui.dashboard.FancyPageTitle(
                 stringResource(R.string.app_name),
-                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink),
-                maxLines = 1,
+                startSp = 14f,
+                environment = state.environment,
             )
             if (state.showDate) PreviewClock(ink, muted)
         }
