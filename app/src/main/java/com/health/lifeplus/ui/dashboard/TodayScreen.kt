@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -622,12 +623,13 @@ private fun ItemRow(
         initialValue = 0.92f,
         targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = LinearEasing),
+            animation = tween(1400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "iconPulseScale",
     )
-    val overPulse = if (item.aboveGoal && motion) pulseAnim else 1f
+    // Read inside graphicsLayer only: the pulse redraws the icon without recomposing the row.
+    val overPulse = { if (item.aboveGoal && motion) pulseAnim else 1f }
     val iconDiameter = 56.dp
     val stepGap = 14.dp
     val stepDiameter = (iconDiameter - stepGap) / 2 * 1.25f
@@ -638,9 +640,10 @@ private fun ItemRow(
             tint = if (item.aboveGoal) alert else tint,
             diameter = iconDiameter,
             modifier = Modifier.graphicsLayer {
-                scaleX = overPulse
-                scaleY = overPulse
-                alpha = if (item.aboveGoal) 0.82f + 0.18f * ((overPulse - 0.92f) / 0.16f) else 1f
+                val p = overPulse()
+                scaleX = p
+                scaleY = p
+                alpha = if (item.aboveGoal) 0.82f + 0.18f * ((p - 0.92f) / 0.16f) else 1f
             },
         )
         Column(

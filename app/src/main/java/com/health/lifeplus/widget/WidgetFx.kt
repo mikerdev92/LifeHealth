@@ -24,8 +24,8 @@ import com.health.lifeplus.data.preferences.AmbientEffect
  * Per-habit tint needs Android 12+; older versions show the warm default color.
  */
 object WidgetFx {
-    /** One full orbit of the ring glint. */
-    const val GLINT_MS = 2_400
+    /** One pass of the light along a ring's filled arc (plus a short rest). */
+    const val GLINT_MS = WidgetRingShine.CYCLE_MS
 
     /** One breath (grow + shrink) of the icon halo. Matches indeterminateDuration × 2 for "cycle". */
     const val HALO_MS = 1_600
@@ -105,7 +105,7 @@ object WidgetFx {
         if (tintSupported) {
             setColorStateList(R.id.widget_ring_progress, "setProgressTintList", ColorStateList.valueOf(tint))
         }
-        setViewVisibility(R.id.widget_ring_glint, if (fraction > 0.001f) View.VISIBLE else View.GONE)
+        shine(context, R.id.widget_ring_glint, WidgetRingShine.RING, fraction)
         if (label == null) {
             setViewVisibility(R.id.widget_ring_label, View.GONE)
         } else {
@@ -128,7 +128,7 @@ object WidgetFx {
         if (tintSupported) {
             setColorStateList(R.id.widget_tile_progress, "setProgressTintList", ColorStateList.valueOf(tint))
         }
-        setViewVisibility(R.id.widget_tile_glint, if (fraction > 0.001f) View.VISIBLE else View.GONE)
+        shine(context, R.id.widget_tile_glint, WidgetRingShine.TILE, fraction)
         when {
             iconRes != null -> setImageViewResource(R.id.widget_tile_icon, iconRes)
             iconBitmap != null -> setImageViewBitmap(R.id.widget_tile_icon, iconBitmap)
@@ -175,7 +175,7 @@ object WidgetFx {
         muted: Int,
     ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_summary_ring).apply {
         setProgressBar(R.id.widget_summary_progress, MAX_PROGRESS, progressOf(summary.percent / 100f), false)
-        setViewVisibility(R.id.widget_summary_glint, if (summary.percent > 0) View.VISIBLE else View.GONE)
+        shine(context, R.id.widget_summary_glint, WidgetRingShine.SUMMARY, summary.percent / 100f)
         val scale = (diameterDp / 120f).coerceIn(0.55f, 1.4f)
         setTextViewText(R.id.widget_summary_caption, context.getString(R.string.widget_today_progress))
         setTextViewText(
@@ -192,6 +192,18 @@ object WidgetFx {
         setTextViewTextSize(R.id.widget_summary_caption, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
         setTextViewTextSize(R.id.widget_summary_percent, TypedValue.COMPLEX_UNIT_SP, 24f * scale)
         setTextViewTextSize(R.id.widget_summary_count, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+    }
+
+    /** Puts the light that travels only along the filled arc into [containerId]. */
+    private fun RemoteViews.shine(context: Context, containerId: Int, layouts: IntArray, fraction: Float) {
+        removeAllViews(containerId)
+        val layout = WidgetRingShine.layoutFor(layouts, fraction)
+        if (layout == null) {
+            setViewVisibility(containerId, View.GONE)
+        } else {
+            setViewVisibility(containerId, View.VISIBLE)
+            addView(containerId, RemoteViews(context.packageName, layout))
+        }
     }
 
     private fun progressOf(fraction: Float): Int =

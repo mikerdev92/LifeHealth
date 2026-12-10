@@ -1,6 +1,7 @@
 package com.health.lifeplus.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -64,31 +65,34 @@ fun ShiningQuickAddButton(
         label = "quickAddPress",
     )
     val transition = rememberInfiniteTransition(label = "quickAddShine")
-    val shine by transition.animateFloat(
+    // States are read only in the layer / draw lambdas below, so each frame just redraws
+    // the button: no recomposition, no jank.
+    val shine = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_200, easing = LinearEasing),
+            // Sweep across in the first ~55%, then rest off the button before the next pass.
+            animation = tween(durationMillis = 2_800, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "quickAddSweep",
     )
-    val pulse by transition.animateFloat(
+    val pulse = transition.animateFloat(
         initialValue = 0.97f,
         targetValue = 1.04f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_600, easing = LinearEasing),
+            // Eased so the breath slows into each turn instead of snapping direction.
+            animation = tween(durationMillis = 1_600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "quickAddPulse",
     )
-    val scale = press * punch.value * (if (motion) pulse else 1f)
-    val sweep = if (motion) shine else 0.3f
 
     Box(
         modifier
             .size(diameter)
             .graphicsLayer {
+                val scale = press * punch.value * (if (motion) pulse.value else 1f)
                 scaleX = scale
                 scaleY = scale
             }
@@ -106,14 +110,16 @@ fun ShiningQuickAddButton(
             .border(1.2.dp, Color.White.copy(alpha = 0.55f), CircleShape)
             .drawWithContent {
                 drawContent()
-                val band = size.width * 0.38f
+                val band = size.width * 0.42f
+                val sweep = if (motion) (shine.value / 0.55f).coerceAtMost(1f) else 0.3f
+                if (sweep >= 1f) return@drawWithContent
                 val x = -band + (size.width + band * 2f) * sweep
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(
                             Color.Transparent,
                             Color.White.copy(alpha = 0.12f),
-                            Color.White.copy(alpha = 0.7f),
+                            Color.White.copy(alpha = 0.85f),
                             Color.White.copy(alpha = 0.12f),
                             Color.Transparent,
                         ),

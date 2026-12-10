@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -111,21 +112,14 @@ fun FancyPageTitle(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4_200, easing = LinearEasing),
+            animation = tween(durationMillis = 4_200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "titleFlowX",
     )
-    val shift = if (motion) flow else 0.3f
     val look = titleLook(environment ?: LocalAppEnvironment.current, dark)
     val palette = look.colors
     val span = 520f
-    val brush = Brush.linearGradient(
-        colors = palette,
-        start = Offset(-span * shift, 0f),
-        end = Offset(span - span * shift + span * 0.6f, 40f),
-        tileMode = TileMode.Mirror,
-    )
     Column(modifier) {
         // Start at 22sp and step down until the whole name fits on one line.
         var fontSize by remember(title, startSp) { mutableStateOf(startSp) }
@@ -156,7 +150,24 @@ fun FancyPageTitle(
                 onTextLayout = { layout ->
                     if (layout.hasVisualOverflow && fontSize > 12f) fontSize -= 1f
                 },
-                style = base.copy(brush = brush),
+                // Plain glyphs, then the moving gradient painted onto them (SrcIn) while drawing:
+                // the text is never re-laid-out or recomposed per frame.
+                style = base.copy(color = Color.Black),
+                modifier = Modifier
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val shift = if (motion) flow else 0.3f
+                        drawRect(
+                            Brush.linearGradient(
+                                colors = palette,
+                                start = Offset(-span * shift, 0f),
+                                end = Offset(span - span * shift + span * 0.6f, 40f),
+                                tileMode = TileMode.Mirror,
+                            ),
+                            blendMode = BlendMode.SrcIn,
+                        )
+                    },
             )
         }
         Box(
@@ -191,25 +202,26 @@ fun ShiningSproutLogo(modifier: Modifier = Modifier) {
         initialValue = 0.96f,
         targetValue = 1.05f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_800, easing = LinearEasing),
+            animation = tween(durationMillis = 1_800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "logoPulse",
     )
-    val scale = if (motion) pulse else 1f
-    val sweep = if (motion) shine else 0.35f
+    // Read only while drawing (lambdas), so each frame redraws without recomposing.
+    val scale = { if (motion) pulse else 1f }
+    val sweep = { if (motion) shine else 0.35f }
 
     Box(
         modifier
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale()
+                scaleY = scale()
                 compositingStrategy = CompositingStrategy.Offscreen
             }
             .drawWithContent {
                 drawContent()
                 val band = size.width * 0.42f
-                val x = -band + (size.width + band * 2f) * sweep
+                val x = -band + (size.width + band * 2f) * sweep()
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(

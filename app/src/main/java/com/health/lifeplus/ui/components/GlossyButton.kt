@@ -86,7 +86,8 @@ fun GlossyButtonSurface(
         ),
         label = "glossSweep",
     )
-    val sweep = if (motion && enabled) shine else 0.2f
+    // Read only while drawing, so the sweep redraws without recomposing the button.
+    val sweep = { if (motion && enabled) shine else 0.2f }
     val accent = colors.sun
     val fill = if (filled) {
         Brush.verticalGradient(
@@ -142,7 +143,7 @@ fun GlossyButtonSurface(
                 )
                 drawContent()
                 val band = size.width * 0.36f
-                val x = -band + (size.width + band * 2f) * sweep
+                val x = -band + (size.width + band * 2f) * sweep()
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(

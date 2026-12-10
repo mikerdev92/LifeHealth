@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -404,7 +405,7 @@ private fun PreviewMedium(state: WidgetRenderState, ink: Color, muted: Color, wi
                     )
                 }
             }
-            if (summary.percent > 0) Glint(fx)
+            Glint(fx, summary.percent / 100f, innerRatio = 2.6f, thicknessRatio = 9f)
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 BasicText(
                     stringResource(R.string.widget_today_progress),
@@ -562,20 +563,40 @@ private fun PreviewRing(
                 style = Stroke(thickness),
             )
         }
-        if (fraction > 0.001f) Glint(fx)
+        Glint(fx, fraction, innerRatio, thicknessRatio)
         content()
     }
 }
 
+/**
+ * Mirrors the generated widget_shine_* vectors: a light that runs only along the filled arc
+ * (rounded down to 5%), head over the first 70% of the cycle, tail a window behind.
+ */
 @Composable
-private fun BoxScope.Glint(fx: FxClock) {
-    Image(
-        painter = painterResource(R.drawable.widget_fx_glint_arc),
-        contentDescription = null,
-        modifier = Modifier
-            .matchParentSize()
-            .graphicsLayer { rotationZ = fx.glintDeg.value },
-    )
+private fun BoxScope.Glint(fx: FxClock, fraction: Float, innerRatio: Float, thicknessRatio: Float) {
+    val steps = com.health.lifeplus.widget.WidgetRingShine.STEPS
+    val step = (fraction.coerceIn(0f, 1f) * steps + 0.001f).toInt()
+    if (step <= 0) return
+    val arcDeg = 360f * step / steps
+    val window = (40f / arcDeg).coerceIn(0.18f, 0.6f)
+    Canvas(Modifier.matchParentSize()) {
+        val t = fx.glintDeg.value / 360f
+        val headEnd = 0.70f
+        val end = (t / headEnd).coerceIn(0f, 1f)
+        val tailStart = headEnd * window
+        val tailEnd = minOf(0.98f, headEnd + headEnd * window)
+        val start = ((t - tailStart) / (tailEnd - tailStart)).coerceIn(0f, 1f)
+        if (end - start <= 0.001f) return@Canvas
+        val s = size.minDimension
+        val thickness = s / thicknessRatio
+        val radius = s / innerRatio + thickness / 2f
+        val topLeft = Offset(center.x - radius, center.y - radius)
+        val arcSize = Size(radius * 2f, radius * 2f)
+        val from = -90f + arcDeg * start
+        val sweep = arcDeg * (end - start)
+        drawArc(Color.White.copy(alpha = 0.33f), from, sweep, false, topLeft, arcSize, style = Stroke(thickness * 1.25f, cap = StrokeCap.Round))
+        drawArc(Color.White.copy(alpha = 0.94f), from, sweep, false, topLeft, arcSize, style = Stroke(thickness * 0.5f, cap = StrokeCap.Round))
+    }
 }
 
 /** Mirrors widget_bar_progress + widget_fx_sheen. */

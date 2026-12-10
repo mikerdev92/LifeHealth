@@ -25,6 +25,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -76,7 +79,6 @@ fun AnimatedProgressBar(
             animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
         )
     }
-    val fill = (fractionAnim.value * fillProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
     val finished = fillProgress >= 0.995f && targetFill > 0.001f
     var celebrateDone by rememberSaveable(replayKey) { mutableStateOf(false) }
     val shineAnim = remember(replayKey) { Animatable(0f) }
@@ -110,7 +112,8 @@ fun AnimatedProgressBar(
     }
 
     val infinite = rememberInfiniteTransition(label = "barLoop")
-    val flow by infinite.animateFloat(
+    // Looping states are read only inside the Canvas below: each frame just redraws the bar.
+    val flow = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -119,18 +122,16 @@ fun AnimatedProgressBar(
         ),
         label = "lightFlow",
     )
-    val pulse by infinite.animateFloat(
+    val pulse = infinite.animateFloat(
         initialValue = 0.82f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = LinearEasing),
+            animation = tween(1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "overPulse",
     )
 
-    val shine = shineAnim.value
-    val burst = burstAnim.value
     Box(
         modifier
             .height(6.dp)
@@ -139,6 +140,9 @@ fun AnimatedProgressBar(
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            val fill = (fractionAnim.value * fillProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            val shine = shineAnim.value
+            val burst = burstAnim.value
             val barTop = 0f
             val barHeight = size.height
             val radius = CornerRadius(barHeight / 2f, barHeight / 2f)
@@ -151,7 +155,7 @@ fun AnimatedProgressBar(
             )
             if (fill <= 0.001f) return@Canvas
             val fillWidth = size.width * fill
-            val pulseAlpha = if (mode == ProgressMode.Over && motion && finished) pulse else 1f
+            val pulseAlpha = if (mode == ProgressMode.Over && motion && finished) pulse.value else 1f
             drawRoundRect(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
@@ -165,22 +169,43 @@ fun AnimatedProgressBar(
                 size = Size(fillWidth, barHeight),
                 cornerRadius = radius,
             )
-            if (mode != ProgressMode.Over && motion && fill > 0.05f) {
-                val band = fillWidth * 0.30f
-                val x = -band + (fillWidth + band) * flow
+            // Glossy highlight on the top half and the shine, both kept inside the rounded fill.
+            val fillPath = Path().apply {
+                addRoundRect(RoundRect(0f, barTop, fillWidth, barTop + barHeight, radius))
+            }
+            clipPath(fillPath) {
                 drawRect(
-                    brush = Brush.horizontalGradient(
-                        colorStops = arrayOf(
-                            0f to Color.Transparent,
-                            0.45f to Color.White.copy(alpha = 0.26f),
-                            1f to Color.Transparent,
-                        ),
-                        startX = x,
-                        endX = x + band,
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                        startY = barTop,
+                        endY = barTop + barHeight * 0.6f,
                     ),
                     topLeft = barOffset,
-                    size = Size(fillWidth, barHeight),
+                    size = Size(fillWidth, barHeight * 0.6f),
                 )
+                if (motion && fillWidth > 6.dp.toPx()) {
+                    // Light runs along the filled part in the first 70% of the loop, then rests.
+                    val t = (flow.value / 0.7f).coerceAtMost(1f)
+                    if (t < 1f) {
+                        val band = (fillWidth * 0.35f).coerceIn(18.dp.toPx(), 70.dp.toPx())
+                        val eased = FastOutSlowInEasing.transform(t)
+                        val x = -band + (fillWidth + band) * eased
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Transparent,
+                                    0.7f to Color.White.copy(alpha = 0.55f),
+                                    0.85f to Color.White.copy(alpha = 0.95f),
+                                    1f to Color.Transparent,
+                                ),
+                                startX = x,
+                                endX = x + band,
+                            ),
+                            topLeft = barOffset,
+                            size = Size(fillWidth, barHeight),
+                        )
+                    }
+                }
             }
             if (shine in 0.001f..0.999f && fillWidth > 0f) {
                 val band = fillWidth * 0.44f
