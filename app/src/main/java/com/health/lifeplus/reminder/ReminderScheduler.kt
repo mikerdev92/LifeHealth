@@ -21,6 +21,10 @@ class ReminderScheduler @Inject constructor(
 ) {
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
+    /** Whether reminders can ring on the exact minute (Android 12+ needs the user's OK). */
+    fun exactAllowed(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+
     fun schedule(reminder: ReminderEntity) {
         cancel(reminder.id)
         if (!reminder.enabled) return

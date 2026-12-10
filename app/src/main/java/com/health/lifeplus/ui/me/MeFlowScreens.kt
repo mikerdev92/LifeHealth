@@ -240,6 +240,14 @@ class MeSettingsViewModel @Inject constructor(
         scheduler.schedule(updated)
     }
 
+    /** Whether Android lets reminders fire on the exact minute ("Alarms & reminders"). */
+    fun exactAlarmsAllowed(): Boolean = scheduler.exactAllowed()
+
+    /** Re-arm all reminders (e.g. after exact timing was just allowed). */
+    fun rescheduleReminders() = viewModelScope.launch {
+        scheduler.rescheduleAll(remindersRepository.all())
+    }
+
     fun deleteReminder(profileId: Long, id: Long) = viewModelScope.launch {
         scheduler.cancel(id)
         remindersRepository.delete(profileId, id)
@@ -1015,6 +1023,41 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
     var selectedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val linkedId = selectedItemId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
+    val context = LocalContext.current
+    // What can stop reminders from appearing; re-checked whenever the screen resumes.
+    var notificationsOn by remember { mutableStateOf(reminderNotificationsOn(context)) }
+    var exactOn by remember { mutableStateOf(viewModel.exactAlarmsAllowed()) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                notificationsOn = reminderNotificationsOn(context)
+                val exact = viewModel.exactAlarmsAllowed()
+                if (exact && !exactOn) viewModel.rescheduleReminders()
+                exactOn = exact
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val requestNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> notificationsOn = granted && reminderNotificationsOn(context) }
+    val askNotifications = {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            context.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+            )
+        }
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
@@ -1032,6 +1075,23 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
                 subtitle = stringResource(R.string.me_reminders_body),
                 onBack = onBack,
             )
+            if (!notificationsOn || !exactOn) {
+                ReminderStatusCard(
+                    notificationsOn = notificationsOn,
+                    exactOn = exactOn,
+                    onAllowNotifications = askNotifications,
+                    onAllowExact = {
+                        if (android.os.Build.VERSION.SDK_INT >= 31) {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                        .setData(android.net.Uri.parse("package:${context.packageName}")),
+                                )
+                            }
+                        }
+                    },
+                )
+            }
             Column(
                 Modifier.fillMaxWidth().glassSurface(22.dp).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1094,6 +1154,7 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
                     filled = true,
                     onClick = {
                         if (label.isNotBlank()) {
+                            if (!notificationsOn) askNotifications()
                             viewModel.addReminder(
                                 profileId,
                                 label.trim(),
@@ -1108,6 +1169,46 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+        }
+    }
+}
+
+private fun reminderNotificationsOn(context: android.content.Context): Boolean =
+    androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+/** Explains what is blocking reminders and opens the right system setting. */
+@Composable
+private fun ReminderStatusCard(
+    notificationsOn: Boolean,
+    exactOn: Boolean,
+    onAllowNotifications: () -> Unit,
+    onAllowExact: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(22.dp)
+            .border(1.dp, Color(0xFFE8892E).copy(alpha = 0.7f), androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (!notificationsOn) {
+            LifeText(stringResource(R.string.reminder_notifications_off), LifePlusType.body)
+            CompactChip(
+                label = stringResource(R.string.reminder_allow_notifications),
+                filled = true,
+                onClick = onAllowNotifications,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (!exactOn) {
+            LifeText(stringResource(R.string.reminder_exact_off), LifePlusType.body, muted = notificationsOn.not())
+            CompactChip(
+                label = stringResource(R.string.reminder_allow_exact),
+                filled = notificationsOn,
+                onClick = onAllowExact,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

@@ -100,8 +100,14 @@
     <string name="settings_title">Settings</string>
     <string name="settings_intro">Appearance, reminders, privacy, and backup.</string>
     <string name="item_row">%1$s, %2$s</string>
-    <string name="celebrate_title">Celebrate!</string>
-    <string name="celebrate_body">You reached these goals today</string>
+    <plurals name="celebrate_kicker">
+        <item quantity="one">Goal complete</item>
+        <item quantity="other">%d goals complete</item>
+    </plurals>
+    <plurals name="celebrate_line">
+        <item quantity="one">You did it. Nice work today!</item>
+        <item quantity="other">You did them all. Nice work today!</item>
+    </plurals>
     <string name="celebrate_spoken">Celebrate. Goals reached: %1$s</string>
     <string name="add_habits">Add Habits</string>
     <string name="habits_manage_body">Create groups, add habits, and edit goals and icons. Changes stay on this device.</string>
@@ -180,6 +186,7 @@
     <string name="appearance_access">Access Settings</string>
     <string name="access_call">Call</string>
     <string name="access_message">Message</string>
+    <string name="access_screen_on">Screen-on</string>
     <string name="access_steps">Step Counter</string>
     <string name="access_notifications">Notifications</string>
     <string name="me_reminders">Reminders</string>
@@ -433,4 +440,8 @@
     <string name="ambient_petals">Petals</string>
     <string name="ambient_off">Off</string>
     <string name="stats_loading_more">Loading more…</string>
+    <string name="reminder_notifications_off">Notifications are off for LifeHealth, so reminders can\'t appear.</string>
+    <string name="reminder_allow_notifications">Allow notifications</string>
+    <string name="reminder_exact_off">Reminders may arrive late. Allow exact timing so they ring on the minute.</string>
+    <string name="reminder_allow_exact">Allow exact timing</string>
 </resources>

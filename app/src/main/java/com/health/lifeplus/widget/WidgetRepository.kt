@@ -57,6 +57,9 @@ data class WidgetRenderState(
     val showActions: Boolean,
     val emergencyEnabled: Boolean = false,
     val emergencyNumbers: List<String> = emptyList(),
+    /** Living background effect (the profile's choice, Auto resolved for this widget's scene). */
+    val ambientEffect: com.health.lifeplus.data.preferences.AmbientEffect =
+        com.health.lifeplus.data.preferences.AmbientEffect.OFF,
     val dateLabel: String,
     val timeLabel: String,
     val progressPhase: Float = 0f,
@@ -172,13 +175,16 @@ class WidgetRepository @Inject constructor(
         val timeLabel = now.format(DateTimeFormatter.ofPattern("h:mm:ss a", Locale.getDefault()))
         val nowMs = System.currentTimeMillis()
         val phase = ((nowMs % 2_600L) / 2_600f).coerceIn(0f, 1f)
+        val environment = storedWidgetEnvironment(config.palette)
+        val ambient = preferences.preferencesForProfile(profileId).ambientEffect.resolve(environment)
         return WidgetRenderState(
             locked = locked,
             lines = lines,
             layoutSize = config.layoutSize,
             style = config.style,
             opacityPercent = config.opacityPercent,
-            environment = storedWidgetEnvironment(config.palette),
+            environment = environment,
+            ambientEffect = ambient,
             showProgress = config.showProgress,
             showDate = config.showDate,
             showActions = config.showActions,

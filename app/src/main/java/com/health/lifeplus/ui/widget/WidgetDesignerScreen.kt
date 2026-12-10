@@ -734,8 +734,9 @@ private fun ShimmerProgress(
 private fun WidgetPreviewCard(state: WidgetDesignerState) {
     val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(22.dp)
+    val ambientChoice = com.health.lifeplus.ui.theme.LocalAmbientChoice.current
     // Built once per setting/data change; the preview animates without rebuilding it.
-    val renderState = remember(state) {
+    val renderState = remember(state, ambientChoice) {
         com.health.lifeplus.widget.WidgetRenderState(
             locked = false,
             lines = state.lines,
@@ -743,6 +744,7 @@ private fun WidgetPreviewCard(state: WidgetDesignerState) {
             style = state.style,
             opacityPercent = state.opacityPercent,
             environment = state.environment,
+            ambientEffect = ambientChoice.resolve(state.environment),
             showProgress = state.showProgress,
             showDate = state.showDate,
             showActions = state.showActions,

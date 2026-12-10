@@ -111,8 +111,8 @@ class PreferencesRepository @Inject constructor(
         return stored.ifEmpty { TrackingCategoryOrder }
     }
 
-    private fun mergeUserPreferences(prefs: Preferences): UserPreferences {
-        val activeId = prefs[Keys.ActiveProfileId]
+    private fun mergeUserPreferences(prefs: Preferences, profileOverride: Long? = null): UserPreferences {
+        val activeId = profileOverride ?: prefs[Keys.ActiveProfileId]
         val profile = if (activeId != null && activeId > 0L) {
             readProfileSettings(prefs, activeId)
         } else {
@@ -148,6 +148,13 @@ class PreferencesRepository @Inject constructor(
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { mergeUserPreferences(it) }
+
+    /**
+     * Settings as they apply to [profileId] (quiet hours, skip-when-met, ...), whichever
+     * profile is open. Reminders belong to a profile and must follow its own settings.
+     */
+    suspend fun preferencesForProfile(profileId: Long): UserPreferences =
+        mergeUserPreferences(context.dataStore.data.first(), profileOverride = profileId)
 
     fun observeCustomHabitGroups(profileId: Long): Flow<Set<String>> =
         context.dataStore.data.map { readProfileSettings(it, profileId).customHabitGroups }

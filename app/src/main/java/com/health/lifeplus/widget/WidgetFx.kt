@@ -7,6 +7,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.health.lifeplus.R
+import com.health.lifeplus.data.preferences.AmbientEffect
 
 /**
  * Native widget pieces, shared by every widget size.
@@ -57,6 +58,24 @@ object WidgetFx {
             )
             setContentDescription(R.id.widget_fire_glyph, if (plus) "+" else "−")
         }
+
+    /**
+     * Living background (snow, rain, shine, wind, petals + drifting glow) for the widget:
+     * one animated vector that the launcher runs on its render thread. [wide] picks the
+     * 2:1 version for the 4×2 layout so particles stay round. Null when the effect is off.
+     */
+    fun atmosphere(context: Context, effect: AmbientEffect, wide: Boolean): RemoteViews? =
+        atmosphereLayout(effect, wide)?.let { RemoteViews(context.packageName, it) }
+
+    /** Layout for [atmosphere]; the designer preview inflates the very same one. */
+    fun atmosphereLayout(effect: AmbientEffect, wide: Boolean): Int? = when (effect) {
+        AmbientEffect.SNOW -> if (wide) R.layout.widget_atmos_snow_wide else R.layout.widget_atmos_snow
+        AmbientEffect.RAIN -> if (wide) R.layout.widget_atmos_rain_wide else R.layout.widget_atmos_rain
+        AmbientEffect.SHINE -> if (wide) R.layout.widget_atmos_shine_wide else R.layout.widget_atmos_shine
+        AmbientEffect.WIND -> if (wide) R.layout.widget_atmos_wind_wide else R.layout.widget_atmos_wind
+        AmbientEffect.PETALS -> if (wide) R.layout.widget_atmos_petals_wide else R.layout.widget_atmos_petals
+        AmbientEffect.AUTO, AmbientEffect.OFF -> null
+    }
 
     private const val MAX_PROGRESS = 1_000
 

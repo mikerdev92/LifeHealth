@@ -7,6 +7,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -26,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +69,7 @@ fun GoalCelebrateOverlay(
     goals: List<CelebratedGoal>,
     motion: Boolean,
     modifier: Modifier = Modifier,
+    onDismiss: () -> Unit = {},
 ) {
     if (!visible || goals.isEmpty()) return
     BackHandler(enabled = true) { /* block back until overlay ends */ }
@@ -115,7 +119,8 @@ fun GoalCelebrateOverlay(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = {},
+                // Ignore taps during the first moment so a habit tap doesn't close it at once.
+                onClick = { if (enter.value >= 1f) onDismiss() },
             )
             .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
@@ -123,12 +128,13 @@ fun GoalCelebrateOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = 0.34f + 0.28f * enter.value }
+                .graphicsLayer { alpha = 0.45f + 0.55f * enter.value }
                 .background(
-                    Brush.radialGradient(
-                        0f to Color(0x88FFC56A),
-                        0.42f to Color(0x66120E0C),
-                        1f to Color(0xAA120E0C),
+                    // Dark, warm dim over the whole screen so white text always reads.
+                    Brush.verticalGradient(
+                        0f to Color(0xE60B0806),
+                        0.5f to Color(0xD91A120B),
+                        1f to Color(0xE60B0806),
                     ),
                 ),
         )
@@ -152,57 +158,71 @@ fun GoalCelebrateOverlay(
                 }
             }
         }
+        // No card: the message sits right on the dimmed screen, lit by a soft glow.
+        val textShadow = Shadow(color = Color(0xCC000000), offset = Offset(0f, 2f), blurRadius = 12f)
         Column(
             modifier = Modifier
                 .graphicsLayer {
                     alpha = enter.value
-                    scaleX = 0.9f + 0.1f * enter.value
-                    scaleY = 0.9f + 0.1f * enter.value
+                    translationY = (1f - enter.value) * 24.dp.toPx()
                 }
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 28.dp)
+                .widthIn(max = 420.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             LifeText(
-                stringResource(R.string.celebrate_title),
-                LifePlusType.display.copy(
-                    fontSize = 42.sp,
+                pluralStringResource(R.plurals.celebrate_kicker, goals.size, goals.size).uppercase(),
+                LifePlusType.label.copy(
                     fontWeight = FontWeight.Bold,
+                    letterSpacing = 3.sp,
                     textAlign = TextAlign.Center,
-                    shadow = Shadow(
-                        color = Color(0xAAFFC56A),
-                        blurRadius = 28f,
-                    ),
+                    shadow = Shadow(color = Color(0x99FF9A3C), blurRadius = 14f),
                 ),
-                color = colors.sun,
-            )
-            LifeText(
-                stringResource(R.string.celebrate_body),
-                LifePlusType.section.copy(textAlign = TextAlign.Center),
-                color = Color.White,
+                color = Color(0xFFFFD27A),
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 22.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                val single = goals.size == 1
                 goals.forEach { goal ->
+                    val tint = itemColor(goal.colorKey)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        HabitOrb(
-                            iconKey = goal.iconKey,
-                            tint = itemColor(goal.colorKey),
-                            diameter = 48.dp,
-                        )
+                        Box(
+                            Modifier
+                                .size(if (single) 132.dp else 92.dp)
+                                .background(
+                                    Brush.radialGradient(
+                                        0f to tint.copy(alpha = 0.55f),
+                                        0.45f to tint.copy(alpha = 0.22f),
+                                        1f to Color.Transparent,
+                                    ),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            HabitOrb(
+                                iconKey = goal.iconKey,
+                                tint = tint,
+                                diameter = if (single) 76.dp else 54.dp,
+                            )
+                        }
                         LifeText(
                             goal.title,
-                            LifePlusType.label.copy(
-                                shadow = Shadow(color = Color.Black, blurRadius = 10f),
-                            ),
+                            (if (single) LifePlusType.display.copy(fontSize = 32.sp) else LifePlusType.section)
+                                .copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, shadow = textShadow),
                             color = Color.White,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
             }
+            LifeText(
+                pluralStringResource(R.plurals.celebrate_line, goals.size),
+                LifePlusType.body.copy(textAlign = TextAlign.Center, shadow = textShadow),
+                color = Color.White.copy(alpha = 0.86f),
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
     }
 }

@@ -13,6 +13,9 @@ val LocalAppEnvironment = staticCompositionLocalOf { AppEnvironment.LIGHT }
 /** The living background effect to draw (already resolved from AUTO). */
 val LocalAmbientEffect = staticCompositionLocalOf { AmbientEffect.SHINE }
 
+/** The profile's own choice (may be AUTO), e.g. for the widget preview's own scene. */
+val LocalAmbientChoice = staticCompositionLocalOf { AmbientEffect.AUTO }
+
 @Composable
 @Suppress("UNUSED_PARAMETER")
 fun LifePlusTheme(
@@ -30,6 +33,7 @@ fun LifePlusTheme(
         LocalLifePlusColors provides colors,
         LocalAppEnvironment provides environment,
         LocalAmbientEffect provides ambientEffect.resolve(environment),
+        LocalAmbientChoice provides ambientEffect,
     ) {
         content()
     }

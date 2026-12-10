@@ -54,10 +54,17 @@ class GoalCelebrateViewModel @Inject constructor(
                 playJob?.cancel()
                 playJob = viewModelScope.launch {
                     ui.value = GoalCelebrateUi(visible = true, goals = newly)
-                    delay(if (motion) 1900L else 1100L)
+                    // Long enough to read the goal names; a tap closes it sooner (dismiss()).
+                    delay(if (motion) 3600L else 3000L)
                     ui.update { it.copy(visible = false, goals = emptyList()) }
                 }
             }
         }
+    }
+
+    /** Tap on the celebration closes it early. */
+    fun dismiss() {
+        playJob?.cancel()
+        ui.update { it.copy(visible = false, goals = emptyList()) }
     }
 }

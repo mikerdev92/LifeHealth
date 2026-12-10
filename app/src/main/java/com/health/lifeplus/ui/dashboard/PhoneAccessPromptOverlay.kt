@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +42,7 @@ import com.health.lifeplus.R
 import com.health.lifeplus.ui.components.DashboardIconButton
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.me.AccessSwitchRow
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 
@@ -101,7 +100,12 @@ fun PhoneAccessPromptOverlay(
             PhoneAccessPromptSheet(
                 access = state.access,
                 onAllowCallsSms = {
-                    permissionLauncher.launch(
+                    if (state.access.calls && state.access.messages) {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(android.net.Uri.fromParts("package", context.packageName, null)),
+                        )
+                    } else permissionLauncher.launch(
                         arrayOf(
                             Manifest.permission.READ_CALL_LOG,
                             Manifest.permission.READ_SMS,
@@ -159,24 +163,28 @@ private fun PhoneAccessPromptSheet(
                 diameter = 32.dp,
             )
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        // Same switches as Appearance → Access.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .glassSurface(22.dp)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
-            if (!access.calls || !access.messages) {
-                CompactChip(
-                    label = stringResource(R.string.stats_phone_allow_calls),
-                    filled = true,
-                    onClick = onAllowCallsSms,
-                )
-            }
-            if (!access.screen) {
-                CompactChip(
-                    label = stringResource(R.string.stats_phone_allow_usage),
-                    filled = true,
-                    onClick = onAllowUsage,
-                )
-            }
+            AccessSwitchRow(
+                label = stringResource(R.string.access_call),
+                checked = access.calls,
+                onCheckedChange = { onAllowCallsSms() },
+            )
+            AccessSwitchRow(
+                label = stringResource(R.string.access_message),
+                checked = access.messages,
+                onCheckedChange = { onAllowCallsSms() },
+            )
+            AccessSwitchRow(
+                label = stringResource(R.string.access_screen_on),
+                checked = access.screen,
+                onCheckedChange = { onAllowUsage() },
+            )
         }
     }
 }

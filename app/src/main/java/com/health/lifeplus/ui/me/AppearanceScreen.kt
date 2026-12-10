@@ -322,7 +322,7 @@ private fun EnvironmentPicker(
 }
 
 @Composable
-private fun AccessSwitchRow(
+internal fun AccessSwitchRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,

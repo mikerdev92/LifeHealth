@@ -155,6 +155,16 @@ fun WidgetLivePreview(state: WidgetRenderState, widthDp: Float, heightDp: Float,
     Box(modifier.size(widthDp.dp, heightDp.dp).clip(RoundedCornerShape(22.dp))) {
         Image(background, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(veil)) {
+            // The widget's own living layer (same animated vector, same layout).
+            val atmosLayout = WidgetFx.atmosphereLayout(state.ambientEffect, bucket == WidgetLayoutSize.MEDIUM)
+            if (atmosLayout != null) {
+                androidx.compose.runtime.key(atmosLayout) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { ctx -> android.view.LayoutInflater.from(ctx).inflate(atmosLayout, null, false) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
             when (bucket) {
                 WidgetLayoutSize.LARGE -> PreviewLarge(state, theme, palette.ink, palette.muted, widthDp, fx)
                 WidgetLayoutSize.MEDIUM -> PreviewMedium(state, palette.ink, palette.muted, widthDp, heightDp, fx)

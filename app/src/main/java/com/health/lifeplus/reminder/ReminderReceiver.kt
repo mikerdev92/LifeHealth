@@ -111,5 +111,17 @@ class ReminderReceiver : BroadcastReceiver() {
         const val EXTRA_REMINDER_ID = "reminder_id"
         const val EXTRA_SNOOZE = "snooze_delivery"
         private const val CHANNEL_ID = "lifeplus_reminders"
+
+        /** Creates the reminders channel up front (same channel showNotification uses). */
+        fun ensureChannel(context: Context) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.me_reminders),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
+            )
+        }
     }
 }

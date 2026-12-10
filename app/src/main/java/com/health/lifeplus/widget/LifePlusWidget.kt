@@ -130,6 +130,14 @@ class LifePlusWidget : GlanceAppWidget() {
                 contentScale = ContentScale.Crop,
             )
             Box(modifier = GlanceModifier.fillMaxSize().background(ColorProvider(bg))) {
+                // Living layer behind the content (launcher-animated; see WidgetFx.atmosphere).
+                WidgetFx.atmosphere(
+                    context = context,
+                    effect = state.ambientEffect,
+                    wide = bucket == WidgetLayoutSize.MEDIUM,
+                )?.let { atmosphere ->
+                    AndroidRemoteViews(remoteViews = atmosphere, modifier = GlanceModifier.fillMaxSize())
+                }
                 when (bucket) {
                     WidgetLayoutSize.LARGE -> LargeBody(state, colors.ink, colors.muted)
                     WidgetLayoutSize.MEDIUM -> MediumBody(state, colors.ink, colors.muted, widthDp, heightDp)
@@ -175,6 +183,14 @@ class LifePlusWidget : GlanceAppWidget() {
                 modifier = GlanceModifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
+            // The living layer carries no habit data, so it stays on while locked.
+            WidgetFx.atmosphere(
+                context = ctx,
+                effect = state.ambientEffect,
+                wide = WidgetGeometry.bucket(w, h) == WidgetLayoutSize.MEDIUM,
+            )?.let { atmosphere ->
+                AndroidRemoteViews(remoteViews = atmosphere, modifier = GlanceModifier.fillMaxSize())
+            }
             Box(
                 modifier = GlanceModifier.fillMaxSize().background(ColorProvider(frost)).padding(8.dp),
                 contentAlignment = Alignment.Center,

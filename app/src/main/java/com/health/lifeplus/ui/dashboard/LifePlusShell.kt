@@ -118,6 +118,7 @@ fun LifePlusShell(
             visible = celebrate.visible,
             goals = celebrate.goals,
             motion = motion,
+            onDismiss = celebrateViewModel::dismiss,
         )
     }
 }

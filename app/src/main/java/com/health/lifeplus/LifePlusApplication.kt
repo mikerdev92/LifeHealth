@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 class LifePlusApplication : Application() {
     @Inject lateinit var widgetLiveRefresh: WidgetLiveRefresh
     @Inject lateinit var preferencesRepository: PreferencesRepository
+    @Inject lateinit var remindersRepository: com.health.lifeplus.data.RemindersRepository
+    @Inject lateinit var reminderScheduler: com.health.lifeplus.reminder.ReminderScheduler
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -28,6 +30,12 @@ class LifePlusApplication : Application() {
         appScope.launch {
             preferencesRepository.migrateLegacyGlobalSettingsIfNeeded()
             runCatching { WidgetPickerPreview.publish(this@LifePlusApplication) }
+            // Safety net: alarms can be dropped (force-stop, some launchers/OEMs).
+            // Re-arming is idempotent and cheap: one alarm per reminder.
+            runCatching {
+                com.health.lifeplus.reminder.ReminderReceiver.ensureChannel(this@LifePlusApplication)
+                reminderScheduler.rescheduleAll(remindersRepository.all())
+            }
         }
     }
 }

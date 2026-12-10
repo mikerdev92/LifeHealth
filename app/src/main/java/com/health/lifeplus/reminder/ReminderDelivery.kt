@@ -25,6 +25,14 @@ object ReminderDelivery {
         }
     }
 
+    /** When the current quiet period ends (local time), for holding a reminder until then. */
+    fun quietHoursEndMillis(prefs: UserPreferences, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): Long {
+        val end = LocalTime.of(prefs.quietHoursEndMinute / 60, prefs.quietHoursEndMinute % 60)
+        var at = now.with(end).withSecond(0).withNano(0)
+        if (!at.isAfter(now)) at = at.plusDays(1)
+        return at.toInstant().toEpochMilli()
+    }
+
     fun goalMetSkip(
         prefs: UserPreferences,
         item: TrackingItemEntity?,
