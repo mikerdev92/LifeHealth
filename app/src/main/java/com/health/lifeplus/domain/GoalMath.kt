@@ -71,6 +71,46 @@ fun goalSnapshot(total: DayTotal, spec: GoalSpec): GoalSnapshot {
     }
 }
 
+/**
+ * How much of one day's goal was achieved, 0..1. Going past the goal never counts extra
+ * (capped at 1). For a limit or range, going over lowers the score (goal / total).
+ * Null when the day has no record or there is no goal, so it is left out of averages.
+ */
+fun dayCompletion(total: DayTotal, spec: GoalSpec): Double? {
+    val goal = spec.goal
+    if (!total.hasData || spec.type == GoalType.NONE || goal == null) return null
+    val value = total.total
+    fun over(limit: Double) = when {
+        value <= limit + GOAL_EPSILON -> 1.0
+        value <= GOAL_EPSILON -> 1.0
+        else -> limit / value
+    }
+    val raw = when (spec.type) {
+        GoalType.MINIMUM -> if (goal <= GOAL_EPSILON) 1.0 else value / goal
+        GoalType.MAXIMUM -> over(goal)
+        GoalType.RANGE -> {
+            val max = spec.goalMax ?: goal
+            if (value + GOAL_EPSILON < goal) (if (goal <= GOAL_EPSILON) 1.0 else value / goal) else over(max)
+        }
+        GoalType.NONE -> return null
+    }
+    return raw.coerceIn(0.0, 1.0)
+}
+
+/**
+ * One day's completion % as amount ÷ goal (the same fraction as Today's progress bar,
+ * e.g. 1 of 4 → 0.25), capped at 1. 0 for a day without a record; null without a goal.
+ */
+fun dayFraction(total: DayTotal, spec: GoalSpec): Double? {
+    if (spec.type == GoalType.NONE || spec.goal == null) return null
+    if (!total.hasData) return 0.0
+    return (goalSnapshot(total, spec).fraction ?: 0.0).coerceIn(0.0, 1.0)
+}
+
+/** Average of each logged day's completion, e.g. 66 % and 100 % → 83 %. Null with no logged day. */
+fun averageCompletion(points: List<DayPoint>): Double? =
+    points.mapNotNull { it.completion }.takeIf { it.isNotEmpty() }?.average()
+
 fun canApplyDelta(total: DayTotal, delta: Double, min: Double, max: Double?): Boolean {
     if (!delta.isFinite()) return false
     val current = if (total.hasData) total.total else 0.0
@@ -114,9 +154,5 @@ fun formatMinutes(minutes: Double): String {
     val total = round(minutes).toInt().coerceAtLeast(0)
     val hours = total / 60
     val remain = total % 60
-    return when {
-        hours > 0 && remain > 0 -> "$hours h $remain m"
-        hours > 0 -> "$hours h"
-        else -> "$remain m"
-    }
+    return Labels.duration(hours, remain)
 }

@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.domain.BalanceRange
 import com.health.lifeplus.ui.components.glossyButtonInk
 import com.health.lifeplus.ui.components.rememberLiquidPress
 import com.health.lifeplus.ui.components.liquidButton
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -101,8 +103,12 @@ fun StatsScreen(
     onOpenMe: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
     phoneAccessViewModel: PhoneAccessPromptViewModel = hiltViewModel(),
+    balanceViewModel: HabitBalanceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val balanceRange by balanceViewModel.range.collectAsStateWithLifecycle()
+    val balance by balanceViewModel.balance.collectAsStateWithLifecycle()
+    var byHabits by rememberSaveable { mutableStateOf(false) }
     val phoneAccess by phoneAccessViewModel.uiState.collectAsStateWithLifecycle()
     val locale = Locale.getDefault()
     val listState = rememberLazyListState()
@@ -140,6 +146,17 @@ fun StatsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "header") { StatsHeader(onOpenMe) }
+            item(key = "mode") {
+                StatsModeSwitch(byHabits = byHabits, onByHabits = { byHabits = it })
+            }
+            if (byHabits) {
+                // By habits: which habits you keep up over 7 / 15 / 30 days (polygon).
+                item(key = "balanceRange") {
+                    BalanceRangeChips(selected = balanceRange, onSelect = balanceViewModel::select)
+                }
+                item(key = "balance") { HabitBalanceCard(balance) }
+                return@LazyColumn
+            }
             item(key = "controls") {
                 StatsControls(
                     frequency = state.frequency,
@@ -410,7 +427,7 @@ private fun StatsControls(
                                     to.dayOfMonth,
                                 ).apply {
                                     datePicker.maxDate = System.currentTimeMillis()
-                                    setTitle(context.getString(R.string.period_to))
+                                    setTitle(com.health.lifeplus.data.text.AppText.string(context, R.string.period_to))
                                 }.show()
                             },
                             from.year,
@@ -418,7 +435,7 @@ private fun StatsControls(
                             from.dayOfMonth,
                         ).apply {
                             datePicker.maxDate = System.currentTimeMillis()
-                            setTitle(context.getString(R.string.period_from))
+                            setTitle(com.health.lifeplus.data.text.AppText.string(context, R.string.period_from))
                         }.show()
                     }
                     .padding(vertical = 5.dp),
@@ -430,6 +447,51 @@ private fun StatsControls(
                 label = "›",
                 description = nextDesc,
                 onClick = { onShift(1) },
+            )
+        }
+    }
+}
+
+/** Top switch on Stats: charts by date (Daily / Weekly / Monthly) or the habit balance. */
+@Composable
+private fun StatsModeSwitch(byHabits: Boolean, onByHabits: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(20.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        PeriodChip(
+            label = stringResource(R.string.stats_by_date),
+            selected = !byHabits,
+            onClick = { onByHabits(false) },
+            modifier = Modifier.weight(1f),
+        )
+        PeriodChip(
+            label = stringResource(R.string.stats_by_habits),
+            selected = byHabits,
+            onClick = { onByHabits(true) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun BalanceRangeChips(selected: BalanceRange, onSelect: (BalanceRange) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glassSurface(20.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        BalanceRange.entries.forEach { range ->
+            PeriodChip(
+                label = stringResource(R.string.stats_balance_days, range.days),
+                selected = selected == range,
+                onClick = { onSelect(range) },
+                modifier = Modifier.weight(1f),
             )
         }
     }

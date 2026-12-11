@@ -57,7 +57,7 @@ fun LiquidToggle(
                     Modifier
                 },
             )
-            .semantics { stateDescription = if (checked) "On" else "Off" }
+            .semantics { stateDescription = if (checked) com.health.lifeplus.domain.Labels.text("on", "On") else com.health.lifeplus.domain.Labels.text("off", "Off") }
             .padding(inset),
         contentAlignment = Alignment.CenterStart,
     ) {

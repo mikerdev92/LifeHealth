@@ -22,6 +22,8 @@ data class DayPoint(
     val hasData: Boolean,
     val total: Double,
     val met: Boolean?,
+    /** Share of the day's goal achieved (0..1, capped); null without a record or goal. */
+    val completion: Double? = null,
 )
 
 data class ItemPeriodStats(
@@ -39,7 +41,7 @@ data class ItemPeriodStats(
     val trendReason: TrendReason,
 )
 
-/** Why a trend label was chosen; the sentence for each lives in health_content.json (insights.trendReason). */
+/** Why a trend label was chosen; the sentence for each lives in the text database (insights.trendReason). */
 enum class TrendReason(val key: String) {
     NO_RECORDS("noRecords"),
     NOT_ENOUGH_DAYS("notEnoughDays"),
@@ -123,15 +125,14 @@ fun buildPeriodStats(
         val points = days.map { day ->
             val dayValues = itemDays[day].orEmpty()
             val total = dayTotal(dayValues, item.aggregation)
-            val goal = goalSnapshot(
-                total,
-                GoalSpec(item.goalType, item.goal, item.goalMax),
-            )
+            val spec = GoalSpec(item.goalType, item.goal, item.goalMax)
+            val goal = goalSnapshot(total, spec)
             DayPoint(
                 date = day,
                 hasData = total.hasData,
                 total = total.total,
                 met = goal.met,
+                completion = dayCompletion(total, spec),
             )
         }
         val prevPoints = prevDays.map { day ->
@@ -284,6 +285,7 @@ fun bucketDayPoints(
                 withData.any { it.met == false } -> false
                 else -> null
             },
+            completion = averageCompletion(withData),
         )
     }
 }

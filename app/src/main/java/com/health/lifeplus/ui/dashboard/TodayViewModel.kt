@@ -304,7 +304,7 @@ class TodayViewModel @Inject constructor(
             },
             undoKind = overlay.undoKind,
             sessionConfirms = pendingSessions.map { session ->
-                val title = snapshot.items.find { it.id == session.itemId }?.title ?: "Session"
+                val title = snapshot.items.find { it.id == session.itemId }?.title ?: com.health.lifeplus.domain.Labels.text("session", "Session")
                 SessionConfirmUi(sessionId = session.id, itemTitle = title)
             },
             sessionMessage = overlay.sessionMessage,

@@ -171,7 +171,7 @@ private fun ScrollableSeriesChart(
                 )
                 // Goal label sits on the goal line (center of visible plot).
                 drawContext.canvas.nativeCanvas.drawText(
-                    goalLabel ?: "Goal",
+                    goalLabel ?: com.health.lifeplus.domain.Labels.text("goal", "Goal"),
                     plot.left + plot.width * 0.5f,
                     y - 5.dp.toPx(),
                     android.graphics.Paint().apply {

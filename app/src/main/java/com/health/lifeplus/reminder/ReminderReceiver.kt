@@ -77,7 +77,7 @@ class ReminderReceiver : BroadcastReceiver() {
     private fun showNotification(context: Context, reminder: com.health.lifeplus.data.local.ReminderEntity, hideDetails: Boolean) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         ensureChannel(context)
-        val text = if (hideDetails) context.getString(R.string.reminder_generic) else reminder.label
+        val text = if (hideDetails) com.health.lifeplus.data.text.AppText.string(context, R.string.reminder_generic) else reminder.label
         val logIntent = Intent(context, ReminderActionReceiver::class.java).apply {
             action = ReminderActionReceiver.ACTION_LOG
             putExtra(ReminderActionReceiver.EXTRA_REMINDER_ID, reminder.id)
@@ -108,15 +108,15 @@ class ReminderReceiver : BroadcastReceiver() {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reminder)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.ic_app_logo))
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(com.health.lifeplus.data.text.AppText.string(context, R.string.app_name))
             .setContentText(text)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openApp)
             .setAutoCancel(true)
-            .addAction(0, context.getString(R.string.reminder_action_log), logPending)
-            .addAction(0, context.getString(R.string.reminder_action_snooze), snoozePending)
+            .addAction(0, com.health.lifeplus.data.text.AppText.string(context, R.string.reminder_action_log), logPending)
+            .addAction(0, com.health.lifeplus.data.text.AppText.string(context, R.string.reminder_action_snooze), snoozePending)
             .build()
         manager.notify(notificationId(reminder.id), notification)
     }
@@ -141,7 +141,7 @@ class ReminderReceiver : BroadcastReceiver() {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    context.getString(R.string.me_reminders),
+                    com.health.lifeplus.data.text.AppText.string(context, R.string.me_reminders),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
                     enableVibration(true)

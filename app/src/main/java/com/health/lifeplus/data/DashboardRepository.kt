@@ -37,6 +37,7 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
+import com.health.lifeplus.data.text.refreshOnTextChange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -71,7 +72,7 @@ class DashboardRepository @Inject constructor(
     fun observe(profileId: Long, date: LocalDate): Flow<DashboardSnapshot> {
         val key = date.toString()
         return combine(
-            database.items().observeEnabled(profileId),
+            database.items().observeEnabled(profileId).refreshOnTextChange(),
             database.records().observeDay(profileId, key),
             database.notes().observe(profileId, key),
         ) { items, records, note ->
@@ -142,7 +143,7 @@ class DashboardRepository @Inject constructor(
     ): Flow<PeriodBundle> {
         val (prevFrom, _) = previousBounds(from, to)
         return combine(
-            database.items().observeEnabled(profileId),
+            database.items().observeEnabled(profileId).refreshOnTextChange(),
             database.records().observeRange(profileId, prevFrom.toString(), to.toString()),
         ) { items, records ->
             val dated = records.mapNotNull { entity ->
@@ -161,7 +162,7 @@ class DashboardRepository @Inject constructor(
 
     /** Enabled habits for Stats (no records): lets Stats page its cards before loading data. */
     fun observeStatsItems(profileId: Long): Flow<List<DashItem>> =
-        database.items().observeEnabled(profileId).map { list -> list.map { it.toDash() } }
+        database.items().observeEnabled(profileId).refreshOnTextChange().map { list -> list.map { it.toDash() } }
 
     /**
      * Stats for just [items] (one page of cards) over [from]..[to] plus the previous
@@ -190,7 +191,7 @@ class DashboardRepository @Inject constructor(
     }
 
     fun observeItem(itemId: Long): Flow<DashItem?> =
-        database.items().observeById(itemId).map { it?.toDash() }
+        database.items().observeById(itemId).refreshOnTextChange().map { it?.toDash() }
 
     /**
      * One habit's records for the detail analysis. The clock time is kept only where it is the
@@ -343,7 +344,7 @@ class DashboardRepository @Inject constructor(
     private fun TrackingItemEntity.toCatalog() = CatalogHabit(
         id = id,
         builtInKey = builtInKey,
-        title = title,
+        title = com.health.lifeplus.domain.Labels.habitTitle(builtInKey, title),
         iconKey = iconKey,
         colorKey = colorKey,
         category = category,

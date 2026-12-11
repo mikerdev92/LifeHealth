@@ -31,6 +31,7 @@ fun brandIconRes(key: String): Int? =
         "check" -> R.drawable.ic_art_check
         "clock" -> R.drawable.ic_art_clock
         "best_time" -> R.drawable.ic_art_best_time
+        "settings_nav" -> R.drawable.ic_art_settings_nav
         else -> null
     }
 

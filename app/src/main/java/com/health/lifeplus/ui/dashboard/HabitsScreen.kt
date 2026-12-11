@@ -47,6 +47,7 @@ import com.health.lifeplus.ui.components.reorderHandle
 import com.health.lifeplus.ui.components.reorderItem
 import com.health.lifeplus.ui.components.reorderViewport
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.item.ConfirmDialog
 import com.health.lifeplus.ui.theme.LifePlusType
@@ -163,7 +164,7 @@ fun HabitsScreen(
         confirmDeleteHabit?.let { habit ->
             ConfirmDialog(
                 title = stringResource(R.string.habit_delete_confirm_title),
-                body = stringResource(R.string.habit_delete_confirm_named, habit.title),
+                body = stringResource(R.string.habit_delete_confirm_named, com.health.lifeplus.domain.Labels.habitTitle(habit.builtInKey, habit.title)),
                 onDismiss = { confirmDeleteHabit = null },
                 onConfirm = {
                     val id = habit.id
@@ -195,22 +196,30 @@ private fun DraggableCategoryList(
         viewport = viewport,
         onCommit = onReorderGroups,
     )
-    state.displayed(categories).forEach { category ->
+    state.displayed(categories).forEachIndexed { index, category ->
         key(category) {
-            HabitCategoryCard(
-                category = category,
-                habits = habitsByCategory[category].orEmpty(),
-                canDeleteGroup = canDeleteGroup(category),
-                dragging = state.draggingKey == category,
-                viewport = viewport,
-                itemModifier = Modifier.reorderItem(state, category, corner = 22.dp, highlight = highlight),
-                handleModifier = Modifier.reorderHandle(state, category),
-                onAddHabit = { onAddHabit(category) },
-                onEdit = onEdit,
-                onDeleteGroup = { onDeleteGroup(category) },
-                onDeleteHabit = onDeleteHabit,
-                onReorderHabits = onReorderHabits,
-            )
+            // Groups off screen are not built; the drag position lives on the outer box so a
+            // group keeps its place (and height) in the list while it is not drawn.
+            OnScreen(
+                modifier = Modifier.reorderItem(state, category, corner = 22.dp, highlight = highlight),
+                placeholderHeight = (110 + 56 * habitsByCategory[category].orEmpty().size).dp,
+                eager = index < 3 || state.draggingKey == category,
+            ) {
+                HabitCategoryCard(
+                    category = category,
+                    habits = habitsByCategory[category].orEmpty(),
+                    canDeleteGroup = canDeleteGroup(category),
+                    dragging = state.draggingKey == category,
+                    viewport = viewport,
+                    itemModifier = Modifier,
+                    handleModifier = Modifier.reorderHandle(state, category),
+                    onAddHabit = { onAddHabit(category) },
+                    onEdit = onEdit,
+                    onDeleteGroup = { onDeleteGroup(category) },
+                    onDeleteHabit = onDeleteHabit,
+                    onReorderHabits = onReorderHabits,
+                )
+            }
         }
     }
 }
@@ -344,7 +353,7 @@ private fun HabitEditRow(
         DragHandle(handleModifier, active = dragging)
         HabitOrb(iconKey = habit.iconKey, tint = tint, diameter = 32.dp)
         Column(Modifier.padding(start = 6.dp).weight(1f)) {
-            LifeText(habit.title, LifePlusType.label)
+            LifeText(com.health.lifeplus.domain.Labels.habitTitle(habit.builtInKey, habit.title), LifePlusType.label)
             LifeText(
                 stringResource(
                     when {

@@ -6,8 +6,11 @@ import com.health.lifeplus.R
 data class HabitIconOption(
     val key: String,
     @DrawableRes val resId: Int,
-    val label: String,
-)
+    private val englishLabel: String,
+) {
+    /** Name from the text database (`label.icon.<key>`). */
+    val label: String get() = Labels.text("icon.$key", englishLabel)
+}
 
 /** Icons from Details/icons, selectable when creating or editing a habit. */
 val HabitIconOptions: List<HabitIconOption> = listOf(

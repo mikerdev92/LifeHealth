@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.OnScreen
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -70,26 +71,29 @@ fun SettingsPageHeader(
     showLogo: Boolean = false,
 ) {
     // Settings pages: just the page name, with a plain back arrow on the left (no logo, no description).
-    Row(
-        modifier
-            .fillMaxWidth()
-            .riseIn(0)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (onBack != null) {
-            PageBackIcon(onBack)
+    // Built and drawn only while on screen, like every other part of the page.
+    OnScreen(modifier, eager = true, placeholderHeight = 56.dp) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .riseIn(0)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (onBack != null) {
+                PageBackIcon(onBack)
+            }
+            if (showLogo) {
+                ShiningSproutLogo(Modifier.size(52.dp))
+            }
+            FancyPageTitle(
+                title,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
         }
-        if (showLogo) {
-            ShiningSproutLogo(Modifier.size(52.dp))
-        }
-        FancyPageTitle(
-            title,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
     }
 }
 

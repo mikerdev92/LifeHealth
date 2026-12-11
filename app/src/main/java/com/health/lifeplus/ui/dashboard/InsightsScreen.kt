@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.OnScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +62,7 @@ fun InsightsScreen(
                 }
             } else {
                 state.findings.forEachIndexed { index, finding ->
-                    InsightCard(finding, index)
+                    OnScreen(placeholderHeight = 96.dp, eager = index < 3) { InsightCard(finding, index) }
                 }
             }
         }

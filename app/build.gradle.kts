@@ -8,6 +8,9 @@ plugins {
 }
 
 android {
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     namespace = "com.health.lifeplus"
     compileSdk = libs.versions.compileSdk.get().toInt()
     compileSdkMinor = 0
@@ -96,6 +99,11 @@ dependencies {
     implementation(libs.androidx.biometric)
 
     testImplementation(libs.junit)
-    // Real org.json for unit tests that read assets/health_content.json (android.jar only has stubs).
-    testImplementation("org.json:json:20240303")
+    // Unit tests read the bundled text database (assets/database/lifeplus_text.db).
+    testImplementation("org.xerial:sqlite-jdbc:3.47.1.0")
+    // Compose UI tests on the JVM (Robolectric): no device or app data involved.
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

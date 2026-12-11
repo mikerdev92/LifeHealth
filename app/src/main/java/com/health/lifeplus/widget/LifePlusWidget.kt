@@ -245,12 +245,12 @@ class LifePlusWidget : GlanceAppWidget() {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_widget_lock),
-                        contentDescription = ctx.getString(R.string.widget_locked),
+                        contentDescription = com.health.lifeplus.data.text.AppText.string(ctx, R.string.widget_locked),
                         modifier = GlanceModifier.size(lockDp.dp),
                     )
                     Spacer(GlanceModifier.height((lockDp * 0.2f).dp))
                     Text(
-                        text = ctx.getString(if (roomy) R.string.widget_locked else R.string.widget_locked_short),
+                        text = com.health.lifeplus.data.text.AppText.string(ctx, if (roomy) R.string.widget_locked else R.string.widget_locked_short),
                         style = TextStyle(
                             fontSize = (if (roomy) 16f else (shortSide * 0.13f).coerceIn(9f, 13f)).sp,
                             fontWeight = FontWeight.Bold,
@@ -261,7 +261,7 @@ class LifePlusWidget : GlanceAppWidget() {
                     )
                     if (roomy) {
                         Text(
-                            text = ctx.getString(R.string.widget_locked_hint),
+                            text = com.health.lifeplus.data.text.AppText.string(ctx, R.string.widget_locked_hint),
                             style = TextStyle(fontSize = 12.sp, color = ColorProvider(muted), textAlign = TextAlign.Center),
                             maxLines = 1,
                             modifier = GlanceModifier.padding(top = 4.dp),
@@ -338,16 +338,16 @@ class LifePlusWidget : GlanceAppWidget() {
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_widget_logo),
-                        contentDescription = ctx.getString(R.string.app_name),
+                        contentDescription = com.health.lifeplus.data.text.AppText.string(ctx, R.string.app_name),
                         modifier = GlanceModifier.size(WidgetGeometry.LOGO_DP.dp),
                         contentScale = ContentScale.Fit,
                     )
                     Spacer(GlanceModifier.width(10.dp))
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        val title = WidgetTitleBitmap.render(ctx, ctx.getString(R.string.app_name), state.environment)
+                        val title = WidgetTitleBitmap.render(ctx, com.health.lifeplus.data.text.AppText.string(ctx, R.string.app_name), state.environment)
                         Image(
                             provider = ImageProvider(title.bitmap),
-                            contentDescription = ctx.getString(R.string.app_name),
+                            contentDescription = com.health.lifeplus.data.text.AppText.string(ctx, R.string.app_name),
                             modifier = GlanceModifier.width(title.widthDp.dp).height(title.heightDp.dp),
                             contentScale = ContentScale.Fit,
                         )
@@ -375,7 +375,7 @@ class LifePlusWidget : GlanceAppWidget() {
                     Spacer(GlanceModifier.width(8.dp))
                     Image(
                         provider = ImageProvider(R.drawable.ic_emergency_call),
-                        contentDescription = ctx.getString(R.string.widget_emergency),
+                        contentDescription = com.health.lifeplus.data.text.AppText.string(ctx, R.string.widget_emergency),
                         modifier = GlanceModifier
                             .size(36.dp)
                             .clickable(
@@ -631,7 +631,7 @@ class LifePlusWidget : GlanceAppWidget() {
     private fun EmptyText(muted: Color) {
         val ctx = LocalContext.current
         Text(
-            text = ctx.getString(R.string.quick_empty),
+            text = com.health.lifeplus.data.text.AppText.string(ctx, R.string.quick_empty),
             style = TextStyle(fontSize = 13.sp, color = ColorProvider(muted)),
             maxLines = 2,
             modifier = GlanceModifier.clickable(actionStartActivity(Intent(ctx, MainActivity::class.java))),

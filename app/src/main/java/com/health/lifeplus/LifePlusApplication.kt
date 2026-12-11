@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 @HiltAndroidApp
 class LifePlusApplication : Application() {
     @Inject lateinit var widgetLiveRefresh: WidgetLiveRefresh
+    @Inject lateinit var textRepository: com.health.lifeplus.data.text.TextRepository
     @Inject lateinit var preferencesRepository: PreferencesRepository
     @Inject lateinit var remindersRepository: com.health.lifeplus.data.RemindersRepository
     @Inject lateinit var reminderScheduler: com.health.lifeplus.reminder.ReminderScheduler
@@ -24,6 +25,8 @@ class LifePlusApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // All screen text lives in SQLite (lifeplus_text.db); load it before anything draws.
+        textRepository.startBlocking()
         WorkScheduler.schedule(this)
         widgetLiveRefresh.start()
         WidgetClock.schedule(this)

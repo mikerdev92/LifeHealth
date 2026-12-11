@@ -15,16 +15,16 @@ val TrackingCategoryOrder = listOf(
 )
 
 fun categoryDisplayTitle(category: String): String = when (category.lowercase()) {
-    "drinks" -> "Drinks"
-    "smoking" -> "Smoking"
-    "meals" -> "Meals"
-    "activity" -> "Physical activity"
-    "sleep" -> "Sleep"
-    "body" -> "Body functions"
-    "care" -> "Personal care"
-    "environment" -> "Environment"
-    "digital" -> "Digital habits"
-    "measurements" -> "Body measurements"
+    "drinks" -> Labels.text("category.drinks", "Drinks")
+    "smoking" -> Labels.text("category.smoking", "Smoking")
+    "meals" -> Labels.text("category.meals", "Meals")
+    "activity" -> Labels.text("category.activity", "Physical activity")
+    "sleep" -> Labels.text("category.sleep", "Sleep")
+    "body" -> Labels.text("category.body", "Body functions")
+    "care" -> Labels.text("category.care", "Personal care")
+    "environment" -> Labels.text("category.environment", "Environment")
+    "digital" -> Labels.text("category.digital", "Digital habits")
+    "measurements" -> Labels.text("category.measurements", "Body measurements")
     else -> category.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }
 

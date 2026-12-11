@@ -1,8 +1,8 @@
 package com.health.lifeplus.domain
 
 /**
- * Editable advice text and health-reference values (assets/health_content.json, plus the
- * user's own copy on the device, which overrides it key by key).
+ * Advice text and health-reference values, built from the text database rows whose keys
+ * start with `insights.`, `habitPage.` or `healthReference.` (see [fromFlat]).
  *
  * Code decides *when* a message applies; the words and numbers all come from here.
  * Paths are dot-separated, e.g. `insights.habits.coffee.overGoal.title`.
@@ -58,6 +58,39 @@ class HealthContent(private val root: Map<String, Any?>) {
 
     companion object {
         val Empty = HealthContent(emptyMap())
+
+        private val sections = listOf("insights.", "habitPage.", "healthReference.")
+
+        /**
+         * Builds the tree from flat database keys: `a.b.c` → nested maps, and numeric
+         * segments become list positions (`good.0`, `good.1` → a list).
+         */
+        fun fromFlat(values: Map<String, String>): HealthContent {
+            val root = LinkedHashMap<String, Any?>()
+            values.keys.filter { k -> sections.any { k.startsWith(it) } }.sorted().forEach { key ->
+                var node: MutableMap<String, Any?> = root
+                val parts = key.split('.')
+                parts.dropLast(1).forEach { part ->
+                    @Suppress("UNCHECKED_CAST")
+                    node = node.getOrPut(part) { LinkedHashMap<String, Any?>() } as? MutableMap<String, Any?> ?: return@forEach
+                }
+                node[parts.last()] = values[key]
+            }
+            @Suppress("UNCHECKED_CAST")
+            return HealthContent(listify(root) as Map<String, Any?>)
+        }
+
+        /** Maps whose keys are all 0..n-1 become lists, in index order. */
+        private fun listify(node: Any?): Any? {
+            if (node !is Map<*, *>) return node
+            val converted = node.mapValues { listify(it.value) }
+            val indices = converted.keys.map { (it as? String)?.toIntOrNull() }
+            return if (converted.isNotEmpty() && indices.all { it != null } && indices.toSet() == (0 until converted.size).toSet()) {
+                converted.entries.sortedBy { (it.key as String).toInt() }.map { it.value }
+            } else {
+                converted
+            }
+        }
 
         private val placeholder = Regex("\\{([A-Za-z0-9_]+)\\}")
 

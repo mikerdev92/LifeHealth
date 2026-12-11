@@ -17,12 +17,12 @@ fun environmentBackgroundRes(environment: AppEnvironment): Int = when (environme
 }
 
 fun environmentLabel(environment: AppEnvironment): String = when (environment) {
-    AppEnvironment.GIRL -> "Girl"
-    AppEnvironment.BOY -> "Boy"
-    AppEnvironment.LIGHT -> "Light"
-    AppEnvironment.DARK -> "Dark"
-    AppEnvironment.SPRING -> "Spring"
-    AppEnvironment.SUMMER -> "Summer"
-    AppEnvironment.AUTUMN -> "Autumn"
-    AppEnvironment.WINTER -> "Winter"
+    AppEnvironment.GIRL -> com.health.lifeplus.domain.Labels.text("environment.GIRL", "Girl")
+    AppEnvironment.BOY -> com.health.lifeplus.domain.Labels.text("environment.BOY", "Boy")
+    AppEnvironment.LIGHT -> com.health.lifeplus.domain.Labels.text("environment.LIGHT", "Light")
+    AppEnvironment.DARK -> com.health.lifeplus.domain.Labels.text("environment.DARK", "Dark")
+    AppEnvironment.SPRING -> com.health.lifeplus.domain.Labels.text("environment.SPRING", "Spring")
+    AppEnvironment.SUMMER -> com.health.lifeplus.domain.Labels.text("environment.SUMMER", "Summer")
+    AppEnvironment.AUTUMN -> com.health.lifeplus.domain.Labels.text("environment.AUTUMN", "Autumn")
+    AppEnvironment.WINTER -> com.health.lifeplus.domain.Labels.text("environment.WINTER", "Winter")
 }

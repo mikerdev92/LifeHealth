@@ -32,7 +32,7 @@ data class ProfileMetrics(
 }
 
 /**
- * Numbers come from `healthReference` in health_content.json (from the reference document),
+ * Numbers come from the `healthReference.*` rows of the text database (from the reference document),
  * so editing that file changes every recommended target. The fallbacks below only apply if
  * a key is missing from the file.
  */
@@ -88,7 +88,11 @@ private fun coffeeCupLimit(age: Int?, weightKg: Double?, content: HealthContent)
 private fun ageBand(content: HealthContent, path: String, age: Int?, fallback: Double): Double {
     if (age == null) return fallback
     val bands = content.objects("$path.bands")
-        .mapNotNull { b -> ((b["maxAge"] as? Number)?.toInt() ?: return@mapNotNull null) to ((b["value"] as? Number)?.toDouble() ?: return@mapNotNull null) }
+        .mapNotNull { b ->
+            val maxAge = b["maxAge"]?.toString()?.toDoubleOrNull()?.toInt() ?: return@mapNotNull null
+            val value = b["value"]?.toString()?.toDoubleOrNull() ?: return@mapNotNull null
+            maxAge to value
+        }
         .sortedBy { it.first }
     return bands.firstOrNull { age <= it.first }?.second ?: bands.lastOrNull()?.second ?: fallback
 }

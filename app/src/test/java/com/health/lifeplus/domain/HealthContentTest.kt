@@ -19,13 +19,8 @@ class HealthContentTest {
     }
 
     @Test
-    fun userOverrideWinsKeyByKey() {
-        val edited = HealthContent(
-            HealthContent.merge(
-                TestContent.raw,
-                mapOf("insights" to mapOf("habits" to mapOf("coffee" to mapOf("overGoal" to mapOf("title" to "Too much coffee!"))))),
-            ),
-        )
+    fun editedRowChangesOnlyThatText() {
+        val edited = HealthContent.fromFlat(TestContent.raw + ("insights.habits.coffee.overGoal.title" to "Too much coffee!"))
         assertEquals("Too much coffee!", edited.text("insights.habits.coffee.overGoal.title"))
         // Untouched sibling keys keep the bundled text.
         assertTrue(edited.text("insights.habits.coffee.overGoal.body").startsWith("This period is above"))
@@ -34,11 +29,8 @@ class HealthContentTest {
     @Test
     fun editedReferenceChangesTargets() {
         val metrics = ProfileMetrics("male", LocalDate.of(1995, 5, 1), 180.0, 80.0, LocalDate.of(2026, 5, 1))
-        val edited = HealthContent(
-            HealthContent.merge(
-                TestContent.raw,
-                mapOf("healthReference" to mapOf("coffee" to mapOf("adultCups" to 3), "water" to mapOf("mlPerKg" to mapOf("male" to 30)))),
-            ),
+        val edited = HealthContent.fromFlat(
+            TestContent.raw + mapOf("healthReference.coffee.adultCups" to "3", "healthReference.water.mlPerKg.male" to "30"),
         )
         assertEquals(4.0, calculateDailyTargets(metrics, content).coffeeCups, 0.0)
         assertEquals(3.0, calculateDailyTargets(metrics, edited).coffeeCups, 0.0)
@@ -77,12 +69,7 @@ class HealthContentTest {
             (0..4).map { DatedRecord(1L, monday.plusDays(it.toLong()), 6.0) },
             StatsPeriod.WEEK, from, to,
         )
-        val edited = HealthContent(
-            HealthContent.merge(
-                TestContent.raw,
-                mapOf("insights" to mapOf("habits" to mapOf("coffee" to mapOf("overGoal" to mapOf("title" to "Edited title"))))),
-            ),
-        )
+        val edited = HealthContent.fromFlat(TestContent.raw + ("insights.habits.coffee.overGoal.title" to "Edited title"))
         assertTrue(buildInsights(bundle, content).any { it.title == "Coffee above your goal" })
         assertTrue(buildInsights(bundle, edited).any { it.title == "Edited title" })
     }
@@ -94,16 +81,36 @@ class HealthContentTest {
             4.0, null, GoalType.MAXIMUM, 0.0, null, 0, false, false,
         )
         val today = LocalDate.of(2026, 12, 11)
-        val edited = HealthContent(
-            HealthContent.merge(
-                TestContent.raw,
-                mapOf("habitPage" to mapOf("habits" to mapOf("coffee" to mapOf("good" to listOf("Edited benefit"))))),
-            ),
+        // A list with one row left: good.0 edited, good.1 / good.2 deleted.
+        val edited = HealthContent.fromFlat(
+            TestContent.raw.filterKeys { !it.startsWith("habitPage.habits.coffee.good.") } +
+                ("habitPage.habits.coffee.good.0" to "Edited benefit"),
         )
         val records = listOf(TimedRecord(today, LocalTime.of(9, 0), 2.0))
         val a = buildHabitAnalysis(coffee, records, AnalysisRange.WEEK, today, Locale.US, edited)
         assertEquals(listOf("Edited benefit"), a.guidance.good)
         assertTrue(a.timing.window.contains("2 PM"))
     }
-}
 
+    @Test
+    fun chineseRowsReplaceEnglishAndKeepPlaceholders() {
+        val zh = HealthContent.fromFlat(TestContent.chinese)
+        assertEquals("咖啡超出目标", zh.text("insights.habits.coffee.overGoal.title"))
+        assertEquals("你已连续 5 天达到步数目标。", zh.text("insights.habits.steps.streak.body", mapOf("streak" to 5)))
+        // Numbers have no Chinese row and fall back to English.
+        assertEquals(4, zh.int("healthReference.coffee.adultCups", -1))
+        assertEquals(3, zh.texts("habitPage.habits.sleep.good").size)
+    }
+
+    @Test
+    fun everyScreenStringHasEnglishAndChineseRows() {
+        val file = listOf("src/main/res/values/strings.xml", "app/src/main/res/values/strings.xml").map { java.io.File(it) }.first { it.exists() }
+        val names = Regex("<(?:string|plurals) name=\"([^\"]+)\"").findAll(file.readText()).map { it.groupValues[1] }.toList()
+        val en = TestContent.raw.keys.map { it.substringBefore('#') }.toSet()
+        val zh = TestContent.rows("zh").keys.map { it.substringBefore('#') }.toSet()
+        names.forEach { name ->
+            assertTrue("missing en ui.$name", "ui.$name" in en)
+            assertTrue("missing zh ui.$name", "ui.$name" in zh)
+        }
+    }
+}

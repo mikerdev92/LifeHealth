@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.me
 
+import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.LiquidToggle
 import android.Manifest
 import android.app.NotificationManager
@@ -121,22 +122,25 @@ fun AppearanceScreen(
         )
 
         SectionTitle(stringResource(R.string.appearance_example_ui))
-        ExampleUiPreview(environment = prefs.environment)
+        OnScreen(eager = true) { ExampleUiPreview(environment = prefs.environment) }
 
         SectionTitle(stringResource(R.string.appearance_environment))
-        EnvironmentPicker(
+        OnScreen(placeholderHeight = 200.dp) { EnvironmentPicker(
             selected = prefs.environment,
             onSelect = viewModel::setEnvironment,
-        )
+        ) }
 
         SectionTitle(stringResource(R.string.appearance_ambient))
-        AmbientEffectPicker(
+        OnScreen(placeholderHeight = 120.dp) { AmbientEffectPicker(
             selected = prefs.ambientEffect,
             onSelect = viewModel::setAmbientEffect,
-        )
+        ) }
+
+        SectionTitle(stringResource(R.string.settings_language))
+        OnScreen(placeholderHeight = 64.dp) { LanguageRow(index = 0, showHeader = false) }
 
         SectionTitle(stringResource(R.string.appearance_access))
-        Column(
+        OnScreen(placeholderHeight = 300.dp) { Column(
             Modifier
                 .fillMaxWidth()
                 .glassSurface(22.dp)
@@ -162,7 +166,7 @@ fun AppearanceScreen(
                 checked = notificationsGranted,
                 onCheckedChange = { openNotificationSettings(context) },
             )
-        }
+        } }
     }
 }
 
@@ -315,7 +319,7 @@ private fun ExampleUiPreview(environment: AppEnvironment) {
             ) {
                 BrandIcon("water", Modifier.size(28.dp))
                 Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                    LifeText("Water", LifePlusType.label)
+                    LifeText(com.health.lifeplus.domain.Labels.habitTitle("water", "Water"), LifePlusType.label)
                     LifeText("4 / 8 cups", LifePlusType.caption, muted = true)
                 }
             }

@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.widget
 
+import com.health.lifeplus.ui.components.OnScreen
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -150,7 +151,7 @@ fun WidgetDesignerScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
             LifeText(stringResource(R.string.widget_preview), LifePlusType.section)
-            WidgetPreviewCard(state)
+            OnScreen(eager = true) { WidgetPreviewCard(state) }
 
                 LifeText(stringResource(R.string.widget_layout), LifePlusType.section)
                 FullWidthChoices(
@@ -171,10 +172,10 @@ fun WidgetDesignerScreen(
                 )
 
                 LifeText(stringResource(R.string.widget_theme), LifePlusType.section)
-                WidgetThemeRow(
+                OnScreen(placeholderHeight = 110.dp) { WidgetThemeRow(
                     selected = state.environment,
                     onSelect = viewModel::setEnvironment,
-                )
+                ) }
 
                 LifeText(stringResource(R.string.widget_opacity), LifePlusType.section)
                 FullWidthChoices(
@@ -184,7 +185,7 @@ fun WidgetDesignerScreen(
                 )
 
                 LifeText(stringResource(R.string.widget_display), LifePlusType.section)
-                MultiCheckGroup(
+                OnScreen(placeholderHeight = 150.dp) { MultiCheckGroup(
                     options = listOf(
                         CheckOption(stringResource(R.string.widget_toggle_progress), state.showProgress) {
                             viewModel.setShowProgress(!state.showProgress)
@@ -196,19 +197,19 @@ fun WidgetDesignerScreen(
                             viewModel.setShowActions(!state.showActions)
                         },
                     ),
-                )
+                ) }
 
                 LifeText(stringResource(R.string.widget_emergency), LifePlusType.section)
-                EmergencyCallEditor(
+                OnScreen(placeholderHeight = 140.dp) { EmergencyCallEditor(
                     enabled = state.emergencyEnabled,
                     numbers = state.emergencyNumbers,
                     onToggle = { viewModel.setEmergencyEnabled(!state.emergencyEnabled) },
                     onAdd = viewModel::addEmergencyNumber,
                     onRemove = viewModel::removeEmergencyNumber,
-                )
+                ) }
 
                 LifeText(stringResource(R.string.widget_profile), LifePlusType.section)
-                RadioCheckGroup(
+                OnScreen(placeholderHeight = 100.dp) { RadioCheckGroup(
                     options = listOf(
                         CheckOption(stringResource(R.string.widget_profile_active), state.followActiveProfile) {
                             viewModel.setFollowActiveProfile(true)
@@ -217,7 +218,7 @@ fun WidgetDesignerScreen(
                             viewModel.setFollowActiveProfile(false)
                         },
                     ),
-                )
+                ) }
 
                 LifeText(stringResource(R.string.widget_items), LifePlusType.section)
                 LifeText(
@@ -353,7 +354,7 @@ private fun WidgetItemRow(
         Column(Modifier.weight(1f)) {
             LifeText(item.title, LifePlusType.label, maxLines = 1)
             LifeText(
-                item.unitLabel.ifBlank {
+                com.health.lifeplus.domain.Labels.unit(item.unitLabel, 2.0).ifBlank {
                     if (item.selected) stringResource(R.string.widget_item_on) else stringResource(R.string.widget_item_off)
                 },
                 LifePlusType.caption,
@@ -851,7 +852,7 @@ private fun previewDetail(item: DesignerItem, ratio: Float): String {
     val current = goal * ratio
     val currentText = if (minutes) formatMinutes(current) else formatPlain(current, 0, Locale.getDefault())
     val goalText = if (minutes) formatMinutes(goal) else formatPlain(goal, 0, Locale.getDefault())
-    return if (minutes) "$currentText / $goalText" else "$currentText / $goalText ${item.unitLabel}".trim()
+    return if (minutes) "$currentText / $goalText" else "$currentText / $goalText ${com.health.lifeplus.domain.Labels.unit(item.unitLabel, goal)}".trim()
 }
 
 private fun previewAccent(palette: com.health.lifeplus.data.preferences.LifePalette): Color = when (palette) {
@@ -863,7 +864,7 @@ private fun previewAccent(palette: com.health.lifeplus.data.preferences.LifePale
 }
 
 private fun themeLabel(environment: AppEnvironment): String = when (environment) {
-    AppEnvironment.BOY -> "Guy"
+    AppEnvironment.BOY -> com.health.lifeplus.domain.Labels.text("widgetTheme.BOY", "Guy")
     else -> environmentLabel(environment)
 }
 

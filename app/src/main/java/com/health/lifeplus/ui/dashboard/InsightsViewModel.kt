@@ -36,7 +36,7 @@ class InsightsViewModel @Inject constructor(
     val uiState: StateFlow<InsightsUiState> = profilesRepository.activeProfileId
         .flatMapLatest { id ->
             val (from, to) = periodBounds(clock.today(), StatsPeriod.WEEK)
-            // Re-render whenever the editable health_content.json changes.
+            // Re-render whenever the text database changes.
             combine(repository.observePeriodStats(id, StatsPeriod.WEEK, from, to), healthContent.content) { bundle, content ->
                 InsightsUiState(loading = false, findings = buildInsights(bundle, content))
             }

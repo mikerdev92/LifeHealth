@@ -29,8 +29,18 @@ class HabitAnalysisTest {
         assertEquals(2, a.missDays)
         assertEquals(3, a.currentStreak)
         assertEquals(3, a.bestStreak)
-        assertEquals(3f / 7f, a.completionRate!!, 0.001f)
+        // (3/8 + 5/8 + 100 % × 3 + 0 % × 2) / 7 = 4 / 7.
+        assertEquals(4f / 7f, a.completionRate!!, 0.001f)
         assertEquals(6.6, a.average!!, 0.001)
+    }
+
+    @Test
+    fun completionAveragesEveryDaysAmountOverGoal() {
+        // Goal 8: 2 of 8 (25 %) yesterday and today → (25 + 25) / 7 = 7 %.
+        val a = buildHabitAnalysis(water(), listOf(rec(-1, 2.0, 9), rec(0, 2.0, 9)), AnalysisRange.WEEK, today, Locale.US, TestContent.bundled)
+        assertEquals(0.5f / 7f, a.completionRate!!, 0.001f)
+        // Friday (today) occurs once in the week: 25 %.
+        assertEquals(0.25f, a.weekdays.first { it.day == java.time.DayOfWeek.FRIDAY }.completion!!, 0.001f)
     }
 
     @Test

@@ -52,7 +52,7 @@ class WidgetUnlockActivity : FragmentActivity() {
         setContent {
             // Start from the already-loaded settings so the pattern pad (or PIN pad) shows at once.
             val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(loaded)
-            LifePlusTheme(
+            com.health.lifeplus.data.text.ProvideAppText { LifePlusTheme(
                 palette = prefs.palette,
                 themeMode = prefs.themeMode,
                 environment = prefs.environment,
@@ -65,7 +65,7 @@ class WidgetUnlockActivity : FragmentActivity() {
                     onPatternEntered = { dots -> prefs.patternHash?.let { pinManager.verifyPattern(dots, it) } == true },
                     onUnlocked = { lifecycleScope.launch { grantAndClose(preferencesRepository.preferences.first()) } },
                 )
-            }
+            } }
         }
     }
 

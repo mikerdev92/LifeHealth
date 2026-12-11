@@ -14,6 +14,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.data.HealthContentRepository
+import com.health.lifeplus.data.text.AppText
+import com.health.lifeplus.data.text.ProvideAppText
+import androidx.compose.runtime.LaunchedEffect
 import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.data.preferences.UserPreferences
 import com.health.lifeplus.ui.AppViewModel
@@ -26,6 +29,7 @@ import javax.inject.Inject
 class MainActivity : FragmentActivity() {
     @Inject lateinit var preferencesRepository: PreferencesRepository
     @Inject lateinit var healthContentRepository: HealthContentRepository
+    private var shownLanguage: String? = null
     private val appViewModel: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,13 +59,22 @@ class MainActivity : FragmentActivity() {
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            LifePlusTheme(
-                palette = prefs.palette,
-                themeMode = prefs.themeMode,
-                environment = prefs.environment,
-                ambientEffect = prefs.ambientEffect,
-            ) {
-                LifePlusApp(viewModel = appViewModel)
+            // Switching language rebuilds the screen so dates and numbers follow it too.
+            val language by AppText.state.collectAsStateWithLifecycle()
+            LaunchedEffect(language.lang) {
+                val previous = shownLanguage
+                shownLanguage = language.lang
+                if (previous != null && previous != language.lang) recreate()
+            }
+            ProvideAppText {
+                LifePlusTheme(
+                    palette = prefs.palette,
+                    themeMode = prefs.themeMode,
+                    environment = prefs.environment,
+                    ambientEffect = prefs.ambientEffect,
+                ) {
+                    LifePlusApp(viewModel = appViewModel)
+                }
             }
         }
     }

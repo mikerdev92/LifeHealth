@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.RingFlame
 import androidx.compose.ui.graphics.lerp
@@ -134,12 +135,14 @@ fun TodayScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             DashboardHeader(onOpenMe)
-            DateStrip(state, onEvent)
+            OnScreen(eager = true, placeholderHeight = 72.dp) { DateStrip(state, onEvent) }
             if (!state.loading) {
-                TotalGoalsCard(
-                    items = state.items,
-                    selectedDate = state.selectedDate,
-                )
+                OnScreen(eager = true, placeholderHeight = 200.dp) {
+                    TotalGoalsCard(
+                        items = state.items,
+                        selectedDate = state.selectedDate,
+                    )
+                }
             }
             SessionConfirmBanner(state, onEvent)
             state.sessionMessage?.let {
@@ -155,18 +158,22 @@ fun TodayScreen(
             if (state.loading) {
                 LoadingCard()
             } else {
-                ItemCard(state, onEvent, phoneAccess.access)
-                OverviewHeader()
-                RingRow(
-                    items = state.items.filter { it.hasGoal },
-                    selectedDate = state.selectedDate,
-
-                )
-                SummaryRow(state)
-                state.steps?.let { StepsCard(it, state.selectedDate) }
-                state.sleep?.let { SleepCard(it, state.selectedDate) }
-                TimelineCard(state, onEvent)
-                NotesCard(state, onEvent)
+                // Each part below is built when it scrolls near the screen and drawn only while visible.
+                OnScreen(eager = true) { ItemCard(state, onEvent, phoneAccess.access) }
+                OnScreen(placeholderHeight = 220.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        OverviewHeader()
+                        RingRow(
+                            items = state.items.filter { it.hasGoal },
+                            selectedDate = state.selectedDate,
+                        )
+                    }
+                }
+                OnScreen { SummaryRow(state) }
+                state.steps?.let { OnScreen { StepsCard(it, state.selectedDate) } }
+                state.sleep?.let { OnScreen { SleepCard(it, state.selectedDate) } }
+                OnScreen(placeholderHeight = 240.dp) { TimelineCard(state, onEvent) }
+                OnScreen { NotesCard(state, onEvent) }
             }
         }
     }
@@ -191,30 +198,33 @@ fun LifePlusPageHeader(
     modifier: Modifier = Modifier,
 ) {
     val settingsDescription = stringResource(R.string.open_settings)
-    Row(modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
-        ShiningSproutLogo(Modifier.size(58.dp))
-        Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            FancyPageTitle(title, modifier = Modifier.semantics { heading() })
-            LifeText(subtitle, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 2.dp))
-        }
-        if (onOpenSettings != null) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onOpenSettings,
-                    )
-                    .semantics { contentDescription = settingsDescription },
-                contentAlignment = Alignment.Center,
-            ) {
-                BrandIcon("settings", Modifier.size(32.dp), contentDescription = null)
+    // Built and drawn only while on screen, like every other part of the page.
+    OnScreen(modifier, eager = true, placeholderHeight = 64.dp) {
+        Row(Modifier.riseIn(0), verticalAlignment = Alignment.CenterVertically) {
+            ShiningSproutLogo(Modifier.size(58.dp))
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                FancyPageTitle(title, modifier = Modifier.semantics { heading() })
+                LifeText(subtitle, LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 2.dp))
             }
-        }
-        if (onBack != null) {
-            PageBackIcon(onBack)
+            if (onOpenSettings != null) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onOpenSettings,
+                        )
+                        .semantics { contentDescription = settingsDescription },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BrandIcon("settings_nav", Modifier.size(24.dp), contentDescription = null)
+                }
+            }
+            if (onBack != null) {
+                PageBackIcon(onBack)
+            }
         }
     }
 }

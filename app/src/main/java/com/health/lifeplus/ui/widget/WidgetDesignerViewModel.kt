@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.widget
 
+import com.health.lifeplus.data.text.refreshOnTextChange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.health.lifeplus.data.DashboardRepository
@@ -67,7 +68,7 @@ class WidgetDesignerViewModel @Inject constructor(
 
     val state: StateFlow<WidgetDesignerState> = combine(
         profilesRepository.activeProfileId.flatMapLatest { profileId ->
-            dashboardRepository.observeCatalog(profileId)
+            dashboardRepository.observeCatalog(profileId).refreshOnTextChange()
         },
         draft,
         saving,
@@ -79,11 +80,11 @@ class WidgetDesignerViewModel @Inject constructor(
         val byId = catalog.filter { it.enabled }.associateBy { it.id }
         val orderedSelected = selectedIds.mapIndexedNotNull { index, id ->
             byId[id]?.let {
-                DesignerItem(it.id, it.title, it.iconKey, it.colorKey, it.unitLabel, it.goal, selected = true, orderIndex = index)
+                DesignerItem(it.id, com.health.lifeplus.domain.Labels.habitTitle(it.builtInKey, it.title), it.iconKey, it.colorKey, it.unitLabel, it.goal, selected = true, orderIndex = index)
             }
         }
         val rest = catalog.filter { it.enabled && it.id !in selectedSet }.map {
-            DesignerItem(it.id, it.title, it.iconKey, it.colorKey, it.unitLabel, it.goal, selected = false, orderIndex = Int.MAX_VALUE)
+            DesignerItem(it.id, com.health.lifeplus.domain.Labels.habitTitle(it.builtInKey, it.title), it.iconKey, it.colorKey, it.unitLabel, it.goal, selected = false, orderIndex = Int.MAX_VALUE)
         }
         WidgetDesignerState(
             layoutSize = config.layoutSize,

@@ -179,14 +179,14 @@ object WidgetFx {
         setProgressBar(R.id.widget_summary_progress, MAX_PROGRESS, progressOf(summary.percent / 100f), false)
         shine(context, R.id.widget_summary_glint, WidgetRingShine.SUMMARY, summary.percent / 100f)
         val scale = (diameterDp / 120f).coerceIn(0.55f, 1.4f)
-        setTextViewText(R.id.widget_summary_caption, context.getString(R.string.widget_today_progress))
+        setTextViewText(R.id.widget_summary_caption, com.health.lifeplus.data.text.AppText.string(context, R.string.widget_today_progress))
         setTextViewText(
             R.id.widget_summary_percent,
             if (summary.totalCount == 0) "—" else "${summary.percent}%",
         )
         setTextViewText(
             R.id.widget_summary_count,
-            context.getString(R.string.widget_goals_count, summary.metCount, summary.totalCount),
+            com.health.lifeplus.data.text.AppText.string(context, R.string.widget_goals_count, summary.metCount, summary.totalCount),
         )
         setTextColor(R.id.widget_summary_caption, muted)
         setTextColor(R.id.widget_summary_percent, ink)

@@ -220,8 +220,8 @@ private fun showBiometric(activity: FragmentActivity, fallbackLabel: String, onU
     runCatching {
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle(activity.getString(R.string.lock_biometric_title))
-                .setSubtitle(activity.getString(R.string.lock_biometric_subtitle))
+                .setTitle(com.health.lifeplus.data.text.AppText.string(activity, R.string.lock_biometric_title))
+                .setSubtitle(com.health.lifeplus.data.text.AppText.string(activity, R.string.lock_biometric_subtitle))
                 .setAllowedAuthenticators(DEVICE_BIOMETRICS)
                 .setConfirmationRequired(false)
                 .setNegativeButtonText(fallbackLabel)

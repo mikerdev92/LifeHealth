@@ -43,7 +43,7 @@ class WidgetConfigureActivity : ComponentActivity() {
         }
         setResult(RESULT_CANCELED)
         setContent {
-            LifePlusTheme {
+            com.health.lifeplus.data.text.ProvideAppText { LifePlusTheme {
                 LaunchedEffect(appWidgetId) {
                     withContext(Dispatchers.IO) {
                         widgetRepository.provisionInstanceForWidget(appWidgetId)
@@ -80,7 +80,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                         }
                     }
                 }
-            }
+            } }
         }
     }
 }

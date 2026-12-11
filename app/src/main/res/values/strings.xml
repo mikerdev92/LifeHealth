@@ -180,7 +180,7 @@
     <string name="me_profile">Profile</string>
     <string name="me_profile_body">Name, units, and personal details will live here.</string>
     <string name="me_appearance">Appearance</string>
-    <string name="me_appearance_body">Choose an environment and manage device access.</string>
+    <string name="me_appearance_body">Choose an environment and language, and manage device access.</string>
     <string name="appearance_example_ui">Example UI</string>
     <string name="appearance_environment">Environment</string>
     <string name="appearance_access">Access Settings</string>
@@ -461,7 +461,7 @@
     <string name="habit_range_month">30 days</string>
     <string name="habit_range_quarter">90 days</string>
     <string name="habit_analysis_completion">Completion</string>
-    <string name="habit_analysis_goal_met">goal met</string>
+    <string name="habit_analysis_goal_met">average</string>
     <string name="habit_analysis_logged">logged</string>
     <string name="habit_analysis_goal_days">Goal met</string>
     <string name="habit_analysis_logged_days">Days logged</string>
@@ -470,7 +470,7 @@
     <string name="habit_analysis_day_one">%1$d day</string>
     <string name="habit_analysis_days">%1$d days</string>
     <string name="habit_analysis_over_days">Over your limit on %1$d logged days.</string>
-    <string name="habit_analysis_missing_note">Days without a record count as not met; they are never treated as zero.</string>
+    <string name="habit_analysis_missing_note">The ring is the average of every day\'s completion. A day\'s completion is amount ÷ goal, e.g. 1 of 4 is 25%; 25% yesterday and 25% today give (25 + 25) ÷ 7 = 7% for 7 days. Past the goal counts as 100%; a day without a record counts as 0%.</string>
     <string name="habit_analysis_trend">Daily trend</string>
     <string name="habit_analysis_trend_weekly">Weekly trend</string>
     <string name="habit_analysis_trend_stable">Steady</string>
@@ -496,4 +496,22 @@
     <string name="habit_analysis_source">General wellbeing information, not medical advice. Sources: %1$s.</string>
     <string name="habit_analysis_reference">Health reference</string>
     <string name="habit_analysis_open">Open analysis for %1$s</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_body">Choose the language for every text in the app.</string>
+    <string name="profile_edit_button">Edit</string>
+    <string name="profile_edit_done">Done</string>
+    <string name="stats_by_date">By date</string>
+    <string name="stats_by_habits">By habits</string>
+    <string name="stats_balance">Habit balance</string>
+    <string name="stats_balance_short">Balance</string>
+    <string name="stats_balance_days">%1$d days</string>
+    <string name="stats_balance_body">Average of each day\'s completion over the last %1$d days. A day\'s completion is amount ÷ goal, e.g. 1 of 4 is 25%%; 25%% yesterday and 25%% today give (25 + 25) ÷ 7 = 7%%. Past the goal counts as 100%%; a day without a record counts as 0%%.</string>
+    <string name="stats_balance_strong">Always done (80%+)</string>
+    <string name="stats_balance_weak">Not doing well (under 50%)</string>
+    <string name="stats_balance_none_strong">No habit has reached 80% yet.</string>
+    <string name="stats_balance_none_weak">Nothing under 50% — nicely balanced.</string>
+    <string name="stats_balance_empty">Turn on habits with goals to see your balance.</string>
+    <string name="stats_balance_no_data">No records</string>
+    <string name="stats_balance_unlogged">No records yet: %1$s</string>
+    <string name="stats_balance_row">Logged %1$d of %2$d days</string>
 </resources>

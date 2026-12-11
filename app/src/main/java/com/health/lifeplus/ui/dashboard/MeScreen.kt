@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.popupCard
 import com.health.lifeplus.ui.components.popupScrim
@@ -282,6 +283,8 @@ private fun ActiveProfileCard(
     onAvatarPath: (String) -> Unit,
     onAvatarClear: () -> Unit,
 ) {
+    var editing by rememberSaveable(profile.id) { mutableStateOf(false) }
+    val edit: (ProfileField) -> (() -> Unit)? = { field -> if (editing) ({ onEditField(field) }) else null }
     Column(
         Modifier
             .fillMaxWidth()
@@ -299,39 +302,47 @@ private fun ActiveProfileCard(
                 onClear = onAvatarClear,
             )
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                ProfileInfoRow(
-                    label = stringResource(R.string.profile_edit_name),
-                    value = profile.name,
-                    onClick = { onEditField(ProfileField.Name) },
-                    emphasize = true,
-                )
+                LifeText(profile.name, LifePlusType.section, maxLines = 1)
                 LifeText(stringResource(R.string.profile_active), LifePlusType.caption, muted = true)
             }
+            EditToggle(editing = editing, onToggle = { editing = !editing })
+        }
+        // The name only gets its own row while editing, so the header stays clean.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = editing,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+        ) {
+            ProfileInfoRow(
+                stringResource(R.string.profile_edit_name),
+                profile.name,
+                onClick = edit(ProfileField.Name),
+            )
         }
         ProfileInfoRow(
             stringResource(R.string.profile_edit_gender),
-            profile.gender?.replaceFirstChar { it.uppercase() } ?: missing,
-            onClick = { onEditField(ProfileField.Gender) },
+            genderLabel(profile.gender) ?: missing,
+            onClick = edit(ProfileField.Gender),
         )
         ProfileInfoRow(
             stringResource(R.string.profile_edit_birth),
             profile.birthDate ?: missing,
-            onClick = { onEditField(ProfileField.Birth) },
+            onClick = edit(ProfileField.Birth),
         )
         ProfileInfoRow(
             stringResource(R.string.profile_edit_height),
-            profile.heightCm?.let { "${formatNumber(it)} cm" } ?: missing,
-            onClick = { onEditField(ProfileField.Height) },
+            profile.heightCm?.let { "${formatNumber(it)} ${stringResource(R.string.profile_create_cm)}" } ?: missing,
+            onClick = edit(ProfileField.Height),
         )
         ProfileInfoRow(
             stringResource(R.string.profile_edit_weight),
-            profile.weightKg?.let { "${formatNumber(it)} kg" } ?: missing,
-            onClick = { onEditField(ProfileField.Weight) },
+            profile.weightKg?.let { "${formatNumber(it)} ${stringResource(R.string.profile_create_kg)}" } ?: missing,
+            onClick = edit(ProfileField.Weight),
         )
         ProfileInfoRow(
             stringResource(R.string.profile_edit_blood),
             profile.bloodGroup ?: missing,
-            onClick = { onEditField(ProfileField.Blood) },
+            onClick = edit(ProfileField.Blood),
         )
     }
 }
@@ -395,7 +406,7 @@ private fun ProfileAvatarEditor(
         if (!granted) {
             Toast.makeText(
                 context,
-                context.getString(R.string.profile_avatar_camera_denied),
+                com.health.lifeplus.data.text.AppText.string(context, R.string.profile_avatar_camera_denied),
                 Toast.LENGTH_SHORT,
             ).show()
             return@rememberLauncherForActivityResult
@@ -506,28 +517,73 @@ private fun ProfileInfoRow(
     onClick: (() -> Unit)? = null,
     emphasize: Boolean = false,
 ) {
-    val rowModifier = if (onClick != null) {
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
-    } else {
-        Modifier.fillMaxWidth()
-    }
-    if (emphasize) {
-        Column(rowModifier) {
-            LifeText(value, LifePlusType.section)
-        }
-    } else {
-        Row(
-            rowModifier,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LifeText(label, LifePlusType.caption, muted = true)
+    // The row itself is not tappable; editing goes through its own Edit button.
+    val colors = LocalLifePlusColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (emphasize) {
+            LifeText(value, LifePlusType.section, modifier = Modifier.weight(1f))
+        } else {
+            LifeText(label, LifePlusType.caption, muted = true, modifier = Modifier.weight(1f))
             LifeText(value, LifePlusType.body)
         }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = onClick != null,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.6f),
+        ) {
+            Box(
+                Modifier
+                    .padding(start = 10.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(colors.ink.copy(alpha = 0.08f))
+                    .clickable { onClick?.invoke() }
+                    .then(Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_edit_pencil),
+                    contentDescription = null,
+                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(colors.ink.copy(alpha = 0.75f)),
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Small pill in the profile card header: "Edit" (pencil) ↔ "Done" (check). */
+@Composable
+private fun EditToggle(editing: Boolean, onToggle: () -> Unit) {
+    val colors = LocalLifePlusColors.current
+    val background by androidx.compose.animation.animateColorAsState(
+        if (editing) colors.positive else colors.ink.copy(alpha = 0.08f),
+        label = "editToggle",
+    )
+    val content = if (editing) Color.White else colors.ink
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(if (editing) R.drawable.ic_check else R.drawable.ic_edit_pencil),
+            contentDescription = null,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(content),
+            modifier = Modifier.size(14.dp),
+        )
+        LifeText(
+            stringResource(if (editing) R.string.profile_edit_done else R.string.profile_edit_button),
+            LifePlusType.caption,
+            color = content,
+            modifier = Modifier.padding(start = 5.dp),
+        )
     }
 }
 
@@ -603,7 +659,7 @@ private fun MeSettingsHub(
                 index = 6,
                 onClick = { onNavigate(SettingsDestination.Backup) },
             )
-            Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp).riseIn(7)) {
+            OnScreen(placeholderHeight = 120.dp) { Column(Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp).riseIn(7)) {
                 LifeText(stringResource(R.string.me_privacy_notice_title), LifePlusType.section)
                 LifeText(
                     stringResource(R.string.me_privacy_notice_body),
@@ -611,7 +667,7 @@ private fun MeSettingsHub(
                     muted = true,
                     modifier = Modifier.padding(top = 6.dp),
                 )
-            }
+            } }
         }
     }
 }
@@ -910,6 +966,16 @@ private fun ProfileSwitchSuccessBanner(
     }
 }
 
+/** Stored gender values are English keys ("male"); show the translated word. */
+@Composable
+private fun genderLabel(gender: String?): String? = when (gender?.lowercase()) {
+    null, "" -> null
+    "female" -> stringResource(R.string.profile_gender_female)
+    "male" -> stringResource(R.string.profile_gender_male)
+    "other" -> stringResource(R.string.profile_gender_other)
+    else -> gender.replaceFirstChar { it.uppercase() }
+}
+
 @Composable
 private fun MeRow(
     icon: String,
@@ -917,7 +983,7 @@ private fun MeRow(
     body: String,
     index: Int,
     onClick: (() -> Unit)? = null,
-) {
+) = OnScreen(placeholderHeight = 88.dp, eager = index < 5) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -979,10 +1045,10 @@ private fun ManageProfilesPage(
                 subtitle = stringResource(R.string.manage_profiles_body),
                 onBack = onBack,
             )
-            profiles.forEach { profile ->
+            profiles.forEachIndexed { profileIndex, profile ->
                 val switchedMessage = stringResource(R.string.me_profile_switched, profile.name)
                 val selected = profile.id == activeId
-                Row(
+                OnScreen(placeholderHeight = 64.dp, eager = profileIndex < 8) { Row(
                     Modifier
                         .fillMaxWidth()
                         .glassSurface(18.dp)
@@ -1016,7 +1082,7 @@ private fun ManageProfilesPage(
                             onClick = { deleteId = profile.id },
                         )
                     }
-                }
+                } }
             }
             if (!canDelete) {
                 LifeText(stringResource(R.string.profile_delete_last), LifePlusType.caption, muted = true)
@@ -1149,7 +1215,7 @@ private fun ManageProfileEditSheet(
                 )
                 ProfileInfoRow(
                     stringResource(R.string.profile_edit_gender),
-                    profile.gender?.replaceFirstChar { it.uppercase() } ?: missing,
+                    genderLabel(profile.gender) ?: missing,
                     onClick = { onEditField(ProfileField.Gender) },
                 )
                 ProfileInfoRow(
@@ -1159,12 +1225,12 @@ private fun ManageProfileEditSheet(
                 )
                 ProfileInfoRow(
                     stringResource(R.string.profile_edit_height),
-                    profile.heightCm?.let { "${formatNumber(it)} cm" } ?: missing,
+                    profile.heightCm?.let { "${formatNumber(it)} ${stringResource(R.string.profile_create_cm)}" } ?: missing,
                     onClick = { onEditField(ProfileField.Height) },
                 )
                 ProfileInfoRow(
                     stringResource(R.string.profile_edit_weight),
-                    profile.weightKg?.let { "${formatNumber(it)} kg" } ?: missing,
+                    profile.weightKg?.let { "${formatNumber(it)} ${stringResource(R.string.profile_create_kg)}" } ?: missing,
                     onClick = { onEditField(ProfileField.Weight) },
                 )
                 ProfileInfoRow(

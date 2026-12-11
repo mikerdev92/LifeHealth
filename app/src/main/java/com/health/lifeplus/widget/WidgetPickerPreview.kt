@@ -173,7 +173,7 @@ object WidgetPickerPreview {
         val titleY = y + dp(18f)
         val emergencySize = dp(36f)
         val rightInset = if (state.emergencyEnabled) emergencySize + dp(8f) else 0f
-        val fancyTitle = WidgetTitleBitmap.renderNew(context, context.getString(R.string.app_name), state.environment)
+        val fancyTitle = WidgetTitleBitmap.renderNew(context, com.health.lifeplus.data.text.AppText.string(context, R.string.app_name), state.environment)
         canvas.drawBitmap(fancyTitle.bitmap, textLeft - dp(3f), titleY - fancyTitle.bitmap.height + dp(7f), null)
         fancyTitle.bitmap.recycle()
         if (state.showDate) {
@@ -234,7 +234,7 @@ object WidgetPickerPreview {
         val footer = 0f
         val lines = state.lines
         if (lines.isEmpty()) {
-            canvas.drawText(context.getString(R.string.quick_empty), pad, y + dp(16f), captionPaint)
+            canvas.drawText(com.health.lifeplus.data.text.AppText.string(context, R.string.quick_empty), pad, y + dp(16f), captionPaint)
         } else {
             val rowWidth = width - pad * 2f
             lines.forEachIndexed { index, line ->

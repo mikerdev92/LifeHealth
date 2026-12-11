@@ -64,7 +64,7 @@ class EditItemViewModel @Inject constructor(
                 _state.value = EditItemUiState(
                     loading = false,
                     isDraft = true,
-                    title = "New habit",
+                    title = com.health.lifeplus.domain.Labels.text("newHabit", "New habit"),
                     goal = "",
                     step = "1",
                     category = category,
@@ -204,7 +204,7 @@ class EditItemViewModel @Inject constructor(
                 itemsRepository.createCustomHabit(
                     profileId = profileId,
                     category = s.category,
-                    title = s.title.trim().ifEmpty { "New habit" },
+                    title = s.title.trim().ifEmpty { com.health.lifeplus.domain.Labels.text("newHabit", "New habit") },
                     iconKey = s.iconKey,
                     colorKey = s.colorKey,
                     step = step,

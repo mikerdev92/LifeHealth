@@ -291,8 +291,9 @@ private fun formatDurationAmount(value: Double, goalMinutes: Double?, locale: Lo
     val short = value < 60.0 && (goalMinutes == null || goalMinutes < 60.0)
     if (short) {
         val current = formatPlain(value, 0, locale)
-        if (goalMinutes == null) return "$current min"
-        return "$current / ${formatPlain(goalMinutes, 0, locale)} min"
+        val min = Labels.unit("min", 2.0)
+        if (goalMinutes == null) return "$current $min"
+        return "$current / ${formatPlain(goalMinutes, 0, locale)} $min"
     }
     val current = formatMinutes(value)
     if (goalMinutes == null) return current
@@ -302,7 +303,7 @@ private fun formatDurationAmount(value: Double, goalMinutes: Double?, locale: Lo
 private fun amountSuffix(duration: Boolean, grouped: Boolean, unitLabel: String): String {
     if (duration || grouped) return ""
     if (unitLabel.isBlank() || unitLabel == "times") return ""
-    return " $unitLabel"
+    return " " + Labels.unit(unitLabel, 2.0)
 }
 
 internal fun entryHeadline(item: DashItem, value: Double, locale: Locale): String {
@@ -323,16 +324,7 @@ fun formatMagnitude(value: Double, item: DashItem, locale: Locale): String {
     return "$number ${pluralUnit(value, item.unitLabel)}"
 }
 
-private fun pluralUnit(value: Double, unit: String): String {
-    val one = abs(value - 1.0) < GOAL_EPSILON
-    if (!one) return unit
-    return when (unit) {
-        "cups" -> "cup"
-        "steps" -> "step"
-        "servings" -> "serving"
-        else -> unit
-    }
-}
+private fun pluralUnit(value: Double, unit: String): String = Labels.unit(unit, value)
 
 private fun formatNoteStamp(note: DashNote, locale: Locale): String {
     val zoned = note.updatedAt.atZone(note.zone)

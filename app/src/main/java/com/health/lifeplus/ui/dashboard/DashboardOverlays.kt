@@ -3,6 +3,29 @@ package com.health.lifeplus.ui.dashboard
 import com.health.lifeplus.ui.components.popupCard
 import com.health.lifeplus.ui.components.popupScrim
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.health.lifeplus.data.text.AppText
+import com.health.lifeplus.domain.formatLiveLine
+import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -57,7 +80,6 @@ import com.health.lifeplus.ui.components.DashboardIconButton
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
-import com.health.lifeplus.ui.onboarding.NumberWheelPicker
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.itemColor
@@ -159,10 +181,9 @@ private fun QuickAddSheet(
                 indication = null,
                 onClick = {},
             )
-            .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+            .padding(vertical = 14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             LifeText(stringResource(R.string.quick_add), LifePlusType.section, modifier = Modifier.weight(1f))
             DashboardIconButton(
                 icon = painterResource(R.drawable.ic_close),
@@ -174,37 +195,98 @@ private fun QuickAddSheet(
             )
         }
         if (manualItems.isEmpty()) {
-            LifeText(stringResource(R.string.quick_empty), LifePlusType.body, muted = true)
+            LifeText(
+                stringResource(R.string.quick_empty),
+                LifePlusType.body,
+                muted = true,
+                modifier = Modifier.padding(horizontal = 14.dp),
+            )
             return
         }
-        Row(
-            modifier = Modifier
-                .padding(top = 10.dp)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        HabitCarousel(
+            items = manualItems,
+            selectedId = selected?.id,
+            onCentered = { id -> if (id != state.quickAddItemId) onEvent(TodayEvent.SelectQuickItem(id)) },
+        )
+        if (selected != null) {
+            QuickAddBody(selected, onEvent)
+        }
+    }
+}
+
+private val OverColor = Color(0xFFE5484D)
+private val CarouselSlot = 92.dp
+private val CarouselOrb = 72.dp
+
+/**
+ * Habit icons in a snapping row. Whichever icon sits in the middle is the selected habit;
+ * scroll or tap an icon to bring it to the middle.
+ */
+@Composable
+private fun HabitCarousel(
+    items: List<PresentedItem>,
+    selectedId: Long?,
+    onCentered: (Long) -> Unit,
+) {
+    val startIndex = remember { items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0) }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val centerIndex by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - center) }?.index ?: startIndex
+        }
+    }
+    LaunchedEffect(items) {
+        snapshotFlow { centerIndex }.distinctUntilChanged().collect { index ->
+            items.getOrNull(index)?.let {
+                if (it.id != selectedId) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCentered(it.id)
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        val side = ((maxWidth - CarouselSlot) / 2).coerceAtLeast(0.dp)
+        LazyRow(
+            state = listState,
+            flingBehavior = rememberSnapFlingBehavior(listState),
+            contentPadding = PaddingValues(horizontal = side),
+            modifier = Modifier.fillMaxWidth().height(CarouselSlot + 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            manualItems.forEach { item ->
-                val active = item.id == selected?.id
+            itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clickable { onEvent(TodayEvent.SelectQuickItem(item.id)) }
+                    Modifier
+                        .width(CarouselSlot)
+                        .graphicsLayer {
+                            // Shrink and fade with distance from the middle.
+                            val info = listState.layoutInfo
+                            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+                            val me = info.visibleItemsInfo.firstOrNull { it.index == index }
+                            val distance = me?.let { abs(it.offset + it.size / 2f - center) / it.size } ?: 2f
+                            val t = (1f - distance.coerceIn(0f, 1.6f) / 1.6f)
+                            val scale = 0.62f + 0.38f * t
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 0.45f + 0.55f * t
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { scope.launch { listState.animateScrollToItem(index) } }
                         .semantics { contentDescription = item.title },
                     contentAlignment = Alignment.Center,
                 ) {
                     HabitOrb(
                         iconKey = item.iconKey,
                         tint = itemColor(item.colorKey),
-                        diameter = 36.dp,
-                        selected = active,
-                        dimWhenUnselected = true,
+                        diameter = CarouselOrb,
+                        selected = index == centerIndex,
                     )
                 }
             }
-        }
-        if (selected != null) {
-            QuickAddBody(selected, onEvent)
         }
     }
 }
@@ -212,106 +294,97 @@ private fun QuickAddSheet(
 @Composable
 private fun QuickAddBody(item: PresentedItem, onEvent: (TodayEvent) -> Unit) {
     val colors = LocalLifePlusColors.current
-    var amount by remember(item.id) { mutableStateOf("") }
-    Row(
-        Modifier.padding(top = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val locale = AppText.current.locale
+    val tint = itemColor(item.colorKey)
+    val line = remember(item, locale) {
+        formatLiveLine(
+            shown = item.total,
+            goal = item.goalValue,
+            hasGoal = item.hasGoal,
+            duration = item.duration,
+            grouped = item.grouped,
+            decimals = item.decimals,
+            unitLabel = item.unitLabel,
+            locale = locale,
+        )
+    }
+    val status = when {
+        !item.hasGoal -> null
+        item.aboveGoal -> stringResource(R.string.above_goal)
+        item.met == true -> stringResource(R.string.total_goals_status_complete)
+        else -> item.percent?.let { "${it.coerceAtMost(999)}%" } ?: stringResource(R.string.no_data)
+    }
+    val statusColor = when {
+        item.aboveGoal -> OverColor
+        item.met == true -> colors.positive
+        else -> colors.muted
+    }
+    val fraction by animateFloatAsState(item.barFraction.coerceIn(0f, 1f), tween(420), label = "quickAddBar")
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HabitOrb(item.iconKey, itemColor(item.colorKey), diameter = 28.dp)
-        Column(Modifier.padding(start = 10.dp)) {
-            LifeText(item.title, LifePlusType.section)
-            LifeText(
-                stringResource(R.string.current_total) + " · " + (item.valueText ?: stringResource(R.string.no_data)),
-                LifePlusType.caption,
-                muted = true,
+        AnimatedContent(
+            targetState = item.title,
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+            label = "quickAddTitle",
+        ) { title -> LifeText(title, LifePlusType.section, maxLines = 1) }
+        Row(
+            Modifier.padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LifeText(line, LifePlusType.label, muted = !item.hasData)
+            if (status != null) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(statusColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    LifeText(status, LifePlusType.caption, color = statusColor, maxLines = 1)
+                }
+            }
+        }
+        if (item.hasGoal) {
+            Box(
+                Modifier
+                    .padding(top = 10.dp)
+                    .fillMaxWidth(0.72f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.ink.copy(alpha = 0.08f)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(if (item.aboveGoal) OverColor else tint),
+                )
+            }
+        }
+        Row(
+            Modifier
+                .padding(top = 16.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompactChip(
+                label = "− ${item.stepText}",
+                filled = false,
+                onClick = { if (item.canDecrease) onEvent(TodayEvent.Decrease(item.id)) },
+                modifier = Modifier.weight(1f),
+            )
+            CompactChip(
+                label = "+ ${item.stepText}",
+                filled = true,
+                onClick = { if (item.canIncrease) onEvent(TodayEvent.Increase(item.id)) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
-    Row(
-        Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CompactChip(
-            label = "− ${item.stepText}",
-            filled = false,
-            onClick = { if (item.canDecrease) onEvent(TodayEvent.Decrease(item.id)) },
-            modifier = Modifier.weight(1f),
-        )
-        CompactChip(
-            label = "+ ${item.stepText}",
-            filled = true,
-            onClick = { if (item.canIncrease) onEvent(TodayEvent.Increase(item.id)) },
-            modifier = Modifier.weight(1f),
-        )
-    }
-    LifeText(stringResource(R.string.amount), LifePlusType.caption, muted = true, modifier = Modifier.padding(top = 12.dp))
-    val wheelMax = remember(item.id, item.goalValue) {
-        ((item.goalValue ?: 0.0) * 3).toInt().coerceIn(500, 5000)
-    }
-    val wheelValues = remember(wheelMax) { (0..wheelMax).toList() }
-    val wheelSelected = amount.toDoubleOrNull()?.toInt()?.coerceIn(0, wheelMax) ?: 0
-    Row(
-        Modifier
-            .padding(top = 6.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            // Ink-tinted wells: dark on light glass, light on dark glass, so the digits read.
-            .background(colors.ink.copy(alpha = 0.06f))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        BasicTextField(
-            value = amount,
-            onValueChange = { amount = sanitizeAmount(it, item.decimals) },
-            textStyle = LifePlusType.body.copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.sun),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (item.decimals == 0) KeyboardType.Number else KeyboardType.Decimal,
-                imeAction = ImeAction.Done,
-            ),
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.ink.copy(alpha = 0.10f))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            decorationBox = { inner ->
-                Box {
-                    if (amount.isEmpty()) LifeText("0", LifePlusType.body, muted = true)
-                    inner()
-                }
-            },
-        )
-        NumberWheelPicker(
-            values = wheelValues,
-            selected = wheelSelected,
-            onSelected = { amount = it.toString() },
-            modifier = Modifier.width(88.dp),
-            visibleCount = 3,
-            itemHeight = 32.dp,
-            valueColor = colors.ink,
-            bandColor = colors.sun.copy(alpha = 0.28f),
-            captionColor = colors.muted,
-        )
-    }
-    val parsed = parseAmount(amount)
-    CompactChip(
-        label = stringResource(R.string.add_amount),
-        filled = true,
-        onClick = {
-            if (parsed != null) {
-                onEvent(TodayEvent.LogAmount(item.id, parsed))
-                amount = ""
-            }
-        },
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth(),
-    )
 }
 
 @Composable

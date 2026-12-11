@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.me
 
+import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.LiquidToggle
 import com.health.lifeplus.ui.components.liquidGlass
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1155,8 +1157,8 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
             if (reminders.isEmpty()) {
                 LifeText(stringResource(R.string.reminder_empty), LifePlusType.body, muted = true)
             }
-            reminders.forEach { reminder ->
-                ReminderRowEditor(
+            reminders.forEachIndexed { reminderIndex, reminder ->
+                key(reminder.id) { OnScreen(placeholderHeight = 180.dp, eager = reminderIndex < 3) { ReminderRowEditor(
                     reminder = reminder,
                     items = items,
                     quietToday = prefs.skipReminderWhenGoalMet &&
@@ -1165,9 +1167,9 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
                     onUpdate = { viewModel.updateReminder(it) },
                     onDelete = { viewModel.deleteReminder(profileId, reminder.id) },
                     onWeekdays = { mask -> viewModel.updateReminderWeekdays(reminder, mask) },
-                )
+                ) } }
             }
-            Column(
+            OnScreen(placeholderHeight = 420.dp) { Column(
                 Modifier.fillMaxWidth().glassSurface(22.dp).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1207,7 +1209,7 @@ fun RemindersScreen(onBack: () -> Unit, viewModel: MeSettingsViewModel = hiltVie
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
+            } }
         }
     }
 }
@@ -1708,15 +1710,15 @@ private fun ImportReplaceDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
 
 private fun backupErrorText(context: android.content.Context, error: Throwable): String {
     return when (error) {
-        is BackupPassphraseException -> context.getString(R.string.backup_bad_passphrase)
+        is BackupPassphraseException -> com.health.lifeplus.data.text.AppText.string(context, R.string.backup_bad_passphrase)
         is BackupFormatException -> when {
             error.message?.contains("No profiles", ignoreCase = true) == true ->
-                context.getString(R.string.backup_none_selected)
+                com.health.lifeplus.data.text.AppText.string(context, R.string.backup_none_selected)
             error.message?.contains("Unsupported", ignoreCase = true) == true ->
-                context.getString(R.string.backup_bad_file)
-            else -> context.getString(R.string.backup_bad_file)
+                com.health.lifeplus.data.text.AppText.string(context, R.string.backup_bad_file)
+            else -> com.health.lifeplus.data.text.AppText.string(context, R.string.backup_bad_file)
         }
-        else -> context.getString(R.string.backup_failed, error.message ?: error.javaClass.simpleName)
+        else -> com.health.lifeplus.data.text.AppText.string(context, R.string.backup_failed, error.message ?: error.javaClass.simpleName)
     }
 }
 
@@ -2024,7 +2026,9 @@ private fun ReminderRowEditor(
 
 @Composable
 private fun WeekdayMaskEditor(mask: Int, onChange: (Int) -> Unit) {
-    val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val days = java.time.DayOfWeek.entries.map {
+        it.getDisplayName(java.time.format.TextStyle.SHORT, com.health.lifeplus.data.text.AppText.current.locale)
+    }
     val all = mask and 0x7F == 0x7F
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // "Every day" ticks or clears all seven (clearing keeps today so it can still ring).

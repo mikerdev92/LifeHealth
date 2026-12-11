@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  * Everything here is a transparent rule over the user's own stored records: no score is
  * invented, missing days are kept apart from recorded zeros, and every finding says why.
  * All wording (verdicts, notes, timing advice, good / not good lists and sources) comes from
- * `habitPage` in health_content.json, so it can be edited without touching code.
+ * the `habitPage.*` rows of the text database, so it can be edited without touching code.
  */
 
 /** One stored record with the clock time it was logged (when that time is meaningful). */
@@ -51,9 +51,11 @@ data class WeekdayStat(
     val loggedDays: Int,
     val metDays: Int,
     val average: Double?,
+    /** Sum of this weekday's daily completion (amount ÷ goal, capped at 100 %). */
+    val completionSum: Double = 0.0,
 ) {
-    /** Share of this weekday's days that met the goal (null until a day was logged). */
-    val completion: Float? get() = if (loggedDays == 0) null else metDays.toFloat() / occurrences.coerceAtLeast(1)
+    /** Average daily completion on this weekday; unlogged days add 0 % (null until a day was logged). */
+    val completion: Float? get() = if (loggedDays == 0) null else (completionSum / occurrences.coerceAtLeast(1)).toFloat()
 }
 
 data class DaypartStat(val part: Daypart, val count: Int, val share: Float)
@@ -110,8 +112,12 @@ data class HabitAnalysis(
 ) {
     val hasGoal: Boolean get() = item.goal != null && item.goalType != GoalType.NONE
 
-    /** Share of days in the range that met the goal (missing days count as not met). */
-    val completionRate: Float? get() = if (!hasGoal) null else metDays.toFloat() / daysInRange.coerceAtLeast(1)
+    /**
+     * Average of every day's completion % (amount ÷ goal, capped at 100 %) over the range,
+     * e.g. 25 % yesterday and 25 % today over 7 days → (25 + 25) / 7 = 7 %. Unlogged days add 0 %.
+     */
+    val completionRate: Float? get() =
+        if (!hasGoal) null else (days.sumOf { it.completion ?: 0.0 } / daysInRange.coerceAtLeast(1)).toFloat()
 
     val loggedRate: Float get() = loggedDays.toFloat() / daysInRange.coerceAtLeast(1)
 
@@ -135,7 +141,7 @@ fun buildHabitAnalysis(
     fun pointsFor(start: LocalDate, end: LocalDate): List<DayPoint> =
         generateSequence(start) { d -> d.plusDays(1).takeIf { !it.isAfter(end) } }.map { day ->
             val total = dayTotal(byDay[day].orEmpty(), item.aggregation)
-            DayPoint(day, total.hasData, total.total, goalSnapshot(total, spec).met)
+            DayPoint(day, total.hasData, total.total, goalSnapshot(total, spec).met, dayFraction(total, spec))
         }.toList()
 
     val days = pointsFor(from, to)
@@ -169,6 +175,7 @@ fun buildHabitAnalysis(
             loggedDays = withData.size,
             metDays = withData.count { it.met == true },
             average = withData.takeIf { it.isNotEmpty() }?.map { it.total }?.average(),
+            completionSum = those.sumOf { it.completion ?: 0.0 },
         )
     }
     val ranked = weekdays.filter { it.loggedDays > 0 && it.occurrences > 0 }

@@ -268,7 +268,7 @@ private fun HabitIconPicker(
         if (!granted) {
             Toast.makeText(
                 context,
-                context.getString(R.string.edit_item_icon_camera_denied),
+                com.health.lifeplus.data.text.AppText.string(context, R.string.edit_item_icon_camera_denied),
                 Toast.LENGTH_SHORT,
             ).show()
             return@rememberLauncherForActivityResult

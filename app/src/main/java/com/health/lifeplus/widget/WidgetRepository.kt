@@ -227,7 +227,7 @@ class WidgetRepository @Inject constructor(
             val snapshot = goalSnapshot(total, GoalSpec(goalType, item.goal, item.goalMax))
             val locale = Locale.getDefault()
             val text = if (!total.hasData) {
-                context.getString(com.health.lifeplus.R.string.no_data)
+                com.health.lifeplus.data.text.AppText.string(context, com.health.lifeplus.R.string.no_data)
             } else {
                 formatLiveLine(
                     shown = total.total,
