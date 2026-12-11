@@ -36,8 +36,21 @@ data class ItemPeriodStats(
     val streak: Int,
     val previousAverage: Double?,
     val trendLabel: TrendLabel,
-    val trendDetail: String,
+    val trendReason: TrendReason,
 )
+
+/** Why a trend label was chosen; the sentence for each lives in health_content.json (insights.trendReason). */
+enum class TrendReason(val key: String) {
+    NO_RECORDS("noRecords"),
+    NOT_ENOUGH_DAYS("notEnoughDays"),
+    NO_PREVIOUS("noPrevious"),
+    NEAR_ZERO_BOTH("nearZeroBoth"),
+    MOVED_UP("movedUp"),
+    MOVED_DOWN("movedDown"),
+    WITHIN_STABLE("withinStable"),
+    ROSE("rose"),
+    FELL("fell"),
+}
 
 enum class TrendLabel {
     IMPROVING,
@@ -147,7 +160,7 @@ fun buildPeriodStats(
             streak = streakFrom(points, item.goalType),
             previousAverage = previousAverage,
             trendLabel = trend.first,
-            trendDetail = trend.second,
+            trendReason = trend.second,
         )
     }
     return PeriodBundle(period = period, from = from, to = to, items = stats)
@@ -180,35 +193,35 @@ private fun trendLabel(
     goalType: GoalType,
     daysWithData: Int,
     multiDay: Boolean,
-): Pair<TrendLabel, String> {
+): Pair<TrendLabel, TrendReason> {
     if (currentAvg == null) {
-        return TrendLabel.NOT_ENOUGH_DATA to "No records in this period yet."
+        return TrendLabel.NOT_ENOUGH_DATA to TrendReason.NO_RECORDS
     }
     if (multiDay && daysWithData < 3) {
-        return TrendLabel.NOT_ENOUGH_DATA to "Not enough days with data to compare yet."
+        return TrendLabel.NOT_ENOUGH_DATA to TrendReason.NOT_ENOUGH_DAYS
     }
     if (previousAvg == null) {
-        return TrendLabel.NOT_ENOUGH_DATA to "Need a previous period with data to compare."
+        return TrendLabel.NOT_ENOUGH_DATA to TrendReason.NO_PREVIOUS
     }
     val c = currentAvg
     val p = previousAvg
     if (abs(p) <= GOAL_EPSILON) {
         return if (abs(c) <= GOAL_EPSILON) {
-            TrendLabel.STABLE to "Average stayed near zero across both periods."
+            TrendLabel.STABLE to TrendReason.NEAR_ZERO_BOTH
         } else if (c > p) {
-            labelForRise(goalType) to "Average moved up from the previous period."
+            labelForRise(goalType) to TrendReason.MOVED_UP
         } else {
-            labelForFall(goalType) to "Average moved down from the previous period."
+            labelForFall(goalType) to TrendReason.MOVED_DOWN
         }
     }
     val change = (c - p) / abs(p)
     if (abs(change) <= 0.10) {
-        return TrendLabel.STABLE to "Average is within 10% of the previous period."
+        return TrendLabel.STABLE to TrendReason.WITHIN_STABLE
     }
     return if (c > p) {
-        labelForRise(goalType) to "Average rose compared with the previous period."
+        labelForRise(goalType) to TrendReason.ROSE
     } else {
-        labelForFall(goalType) to "Average fell compared with the previous period."
+        labelForFall(goalType) to TrendReason.FELL
     }
 }
 

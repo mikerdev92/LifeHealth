@@ -13,6 +13,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.health.lifeplus.data.HealthContentRepository
 import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.data.preferences.UserPreferences
 import com.health.lifeplus.ui.AppViewModel
@@ -24,6 +25,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     @Inject lateinit var preferencesRepository: PreferencesRepository
+    @Inject lateinit var healthContentRepository: HealthContentRepository
     private val appViewModel: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,7 +40,10 @@ class MainActivity : FragmentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_STOP -> appViewModel.onAppBackground()
-                        Lifecycle.Event.ON_START -> appViewModel.onAppForeground()
+                        Lifecycle.Event.ON_START -> {
+                            appViewModel.onAppForeground()
+                            healthContentRepository.refresh()
+                        }
                         else -> Unit
                     }
                 }

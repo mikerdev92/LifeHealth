@@ -17,15 +17,19 @@ enum class InsightTone {
     CAUTION,
 }
 
-fun buildInsights(bundle: PeriodBundle): List<InsightFinding> {
+/**
+ * Insights page findings. The rules (when a finding applies) live here; every title and
+ * sentence comes from [content] under `insights` in health_content.json.
+ */
+fun buildInsights(bundle: PeriodBundle, content: HealthContent): List<InsightFinding> {
     val findings = mutableListOf<InsightFinding>()
     if (bundle.items.none { it.daysWithData > 0 }) {
         findings += InsightFinding(
             itemId = null,
             iconKey = "spark",
             colorKey = "coral",
-            title = "Waiting on logs",
-            body = "Log a few days on Today and Insights will compare your habits with the previous period.",
+            title = content.text("insights.empty.title"),
+            body = content.text("insights.empty.body"),
             tone = InsightTone.NEUTRAL,
         )
         return findings
@@ -33,122 +37,65 @@ fun buildInsights(bundle: PeriodBundle): List<InsightFinding> {
 
     bundle.items.forEach { stats ->
         val key = stats.item.builtInKey
-        val title = stats.item.title
+        val vars = mapOf("title" to stats.item.title, "streak" to stats.streak)
+        val reason = content.text("insights.trendReason.${stats.trendReason.key}", vars)
+        fun trendFinding(path: String, tone: InsightTone) = InsightFinding(
+            itemId = stats.item.id,
+            iconKey = stats.item.iconKey,
+            colorKey = stats.item.colorKey,
+            title = content.text("insights.trend.$path.title", vars),
+            body = reason,
+            tone = tone,
+        )
         when (stats.trendLabel) {
-            TrendLabel.IMPROVING -> findings += InsightFinding(
-                itemId = stats.item.id,
-                iconKey = stats.item.iconKey,
-                colorKey = stats.item.colorKey,
-                title = "$title improving",
-                body = stats.trendDetail,
-                tone = InsightTone.POSITIVE,
-            )
-            TrendLabel.DECLINING -> findings += InsightFinding(
-                itemId = stats.item.id,
-                iconKey = stats.item.iconKey,
-                colorKey = stats.item.colorKey,
-                title = "$title needs attention",
-                body = stats.trendDetail,
-                tone = InsightTone.CAUTION,
-            )
-            TrendLabel.STABLE -> if (stats.daysWithData >= 3) {
-                findings += InsightFinding(
-                    itemId = stats.item.id,
-                    iconKey = stats.item.iconKey,
-                    colorKey = stats.item.colorKey,
-                    title = "$title steady",
-                    body = stats.trendDetail,
-                    tone = InsightTone.NEUTRAL,
-                )
+            TrendLabel.IMPROVING -> findings += trendFinding("improving", InsightTone.POSITIVE)
+            TrendLabel.DECLINING -> findings += trendFinding("declining", InsightTone.CAUTION)
+            TrendLabel.STABLE -> if (stats.daysWithData >= content.int("insights.trend.stable.minDays", 3)) {
+                findings += trendFinding("stable", InsightTone.NEUTRAL)
             }
-            TrendLabel.HIGHER, TrendLabel.LOWER -> findings += InsightFinding(
-                itemId = stats.item.id,
-                iconKey = stats.item.iconKey,
-                colorKey = stats.item.colorKey,
-                title = "$title changed",
-                body = stats.trendDetail,
-                tone = InsightTone.NEUTRAL,
-            )
+            TrendLabel.HIGHER, TrendLabel.LOWER -> findings += trendFinding("changed", InsightTone.NEUTRAL)
             TrendLabel.NOT_ENOUGH_DATA -> Unit
         }
 
+        fun habitFinding(path: String, iconKey: String, colorKey: String, tone: InsightTone) = InsightFinding(
+            itemId = stats.item.id,
+            iconKey = iconKey,
+            colorKey = colorKey,
+            title = content.text("insights.habits.$path.title", vars),
+            body = content.text("insights.habits.$path.body", vars),
+            tone = tone,
+        )
+        val goal = stats.item.goal
+        val avg = stats.average
         when (key) {
-            "coffee" -> if (stats.average != null && stats.item.goal != null &&
-                stats.item.goalType == GoalType.MAXIMUM &&
-                stats.average > stats.item.goal + GOAL_EPSILON
+            "coffee" -> if (avg != null && goal != null && stats.item.goalType == GoalType.MAXIMUM &&
+                avg > goal + GOAL_EPSILON
             ) {
-                findings += InsightFinding(
-                    itemId = stats.item.id,
-                    iconKey = "coffee",
-                    colorKey = "coffee",
-                    title = "Coffee above your goal",
-                    body = "This period is above your coffee goal. If you want to stay within it, the later cups are the ones to skip.",
-                    tone = InsightTone.CAUTION,
-                )
+                findings += habitFinding("coffee.overGoal", "coffee", "coffee", InsightTone.CAUTION)
             }
             "cigarettes" -> {
                 val prev = stats.previousAverage
-                val cur = stats.average
-                if (cur != null && prev != null && cur < prev - GOAL_EPSILON) {
-                    findings += InsightFinding(
-                        itemId = stats.item.id,
-                        iconKey = "cigarettes",
-                        colorKey = "cigarettes",
-                        title = "Cigarettes trending down",
-                        body = "Your logged cigarettes are down compared with the previous period.",
-                        tone = InsightTone.POSITIVE,
-                    )
+                if (avg != null && prev != null && avg < prev - GOAL_EPSILON) {
+                    findings += habitFinding("cigarettes.trendingDown", "cigarettes", "cigarettes", InsightTone.POSITIVE)
                 }
-                if (cur != null && stats.item.goal != null &&
-                    stats.item.goalType == GoalType.MAXIMUM &&
-                    cur > stats.item.goal + GOAL_EPSILON
-                ) {
-                    findings += InsightFinding(
-                        itemId = stats.item.id,
-                        iconKey = "cigarettes",
-                        colorKey = "coral",
-                        title = "Above your cigarette limit",
-                        body = "This period is above the cigarette limit you set. Pause before the next one.",
-                        tone = InsightTone.CAUTION,
-                    )
+                if (avg != null && goal != null && stats.item.goalType == GoalType.MAXIMUM && avg > goal + GOAL_EPSILON) {
+                    findings += habitFinding("cigarettes.overLimit", "cigarettes", "coral", InsightTone.CAUTION)
                 }
             }
-            "sleep" -> if (stats.average != null && stats.item.goal != null &&
-                stats.average + GOAL_EPSILON < stats.item.goal
-            ) {
-                findings += InsightFinding(
-                    itemId = stats.item.id,
-                    iconKey = "sleep",
-                    colorKey = "sleep",
-                    title = "Sleep below your goal",
-                    body = "A steadier bedtime and winding down earlier can help you reach your personal sleep goal.",
-                    tone = InsightTone.CAUTION,
-                )
+            "sleep" -> if (avg != null && goal != null && avg + GOAL_EPSILON < goal) {
+                findings += habitFinding("sleep.belowGoal", "sleep", "sleep", InsightTone.CAUTION)
             }
-            "water" -> if (stats.streak >= 3) {
-                findings += InsightFinding(
-                    itemId = stats.item.id,
-                    iconKey = "water",
-                    colorKey = "water",
-                    title = "Hydration streak",
-                    body = "You met your water goal for ${stats.streak} days in a row ending this period.",
-                    tone = InsightTone.POSITIVE,
-                )
+            "water" -> if (stats.streak >= content.int("insights.habits.water.streak.minStreak", 3)) {
+                findings += habitFinding("water.streak", "water", "water", InsightTone.POSITIVE)
             }
-            "steps" -> if (stats.streak >= 3) {
-                findings += InsightFinding(
-                    itemId = stats.item.id,
-                    iconKey = "steps",
-                    colorKey = "steps",
-                    title = "Steps streak",
-                    body = "You hit your steps goal for ${stats.streak} days in a row.",
-                    tone = InsightTone.POSITIVE,
-                )
+            "steps" -> if (stats.streak >= content.int("insights.habits.steps.streak.minStreak", 3)) {
+                findings += habitFinding("steps.streak", "steps", "steps", InsightTone.POSITIVE)
             }
         }
     }
 
     return findings
+        .filter { it.title.isNotBlank() }
         .distinctBy { it.title + it.body }
-        .take(8)
+        .take(content.int("insights.maxFindings", 8))
 }

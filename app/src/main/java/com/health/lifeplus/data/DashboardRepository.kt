@@ -57,6 +57,7 @@ sealed interface WriteUndo {
 class DashboardRepository @Inject constructor(
     private val database: LifePlusDatabase,
     private val clock: DeviceClock,
+    private val healthContent: HealthContentRepository,
 ) {
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -102,7 +103,7 @@ class DashboardRepository @Inject constructor(
             heightCm = profile?.heightCm,
             weightKg = profile?.weightKg,
         )
-        val targets = calculateDailyTargets(metrics)
+        val targets = calculateDailyTargets(metrics, healthContent.content.value)
         val catalog = defaultCatalog()
             .map { it.withPersonalizedGoal(targets) }
             .firstOrNull { it.builtInKey == key }
@@ -127,7 +128,7 @@ class DashboardRepository @Inject constructor(
             heightCm = profile?.heightCm,
             weightKg = profile?.weightKg,
         )
-        val targets = calculateDailyTargets(metrics)
+        val targets = calculateDailyTargets(metrics, healthContent.content.value)
         return defaultCatalog()
             .map { it.withPersonalizedGoal(targets) }
             .firstOrNull { it.builtInKey == builtInKey }

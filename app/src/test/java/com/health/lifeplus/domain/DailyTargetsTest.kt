@@ -16,6 +16,7 @@ class DailyTargetsTest {
                 weightKg = 60.0,
                 asOf = LocalDate.of(2026, 5, 1),
             ),
+            TestContent.bundled,
         )
         val male = calculateDailyTargets(
             ProfileMetrics(
@@ -25,6 +26,7 @@ class DailyTargetsTest {
                 weightKg = 80.0,
                 asOf = LocalDate.of(2026, 5, 1),
             ),
+            TestContent.bundled,
         )
         assertEquals(8.0, female.waterCups, 0.0)
         assertEquals(12.0, male.waterCups, 0.0)
@@ -42,6 +44,7 @@ class DailyTargetsTest {
                 weightKg = 55.0,
                 asOf = LocalDate.of(2026, 1, 1),
             ),
+            TestContent.bundled,
         )
         val senior = calculateDailyTargets(
             ProfileMetrics(
@@ -51,6 +54,7 @@ class DailyTargetsTest {
                 weightKg = 70.0,
                 asOf = LocalDate.of(2026, 1, 1),
             ),
+            TestContent.bundled,
         )
         assertEquals(11_000.0, teen.steps, 0.0)
         assertEquals(9.0 * 60.0, teen.sleepMinutes, 0.0)

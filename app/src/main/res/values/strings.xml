@@ -494,5 +494,6 @@
     <string name="habit_analysis_bad_limit">Not good when you overdo it</string>
     <string name="habit_analysis_insights">What your data says</string>
     <string name="habit_analysis_source">General wellbeing information, not medical advice. Sources: %1$s.</string>
+    <string name="habit_analysis_reference">Health reference</string>
     <string name="habit_analysis_open">Open analysis for %1$s</string>
 </resources>

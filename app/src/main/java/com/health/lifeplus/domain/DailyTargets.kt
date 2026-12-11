@@ -31,30 +31,32 @@ data class ProfileMetrics(
         get() = birthDate?.let { Period.between(it, asOf).years.coerceAtLeast(0) }
 }
 
-fun calculateDailyTargets(metrics: ProfileMetrics): PersonalizedDailyTargets {
+/**
+ * Numbers come from `healthReference` in health_content.json (from the reference document),
+ * so editing that file changes every recommended target. The fallbacks below only apply if
+ * a key is missing from the file.
+ */
+fun calculateDailyTargets(metrics: ProfileMetrics, content: HealthContent): PersonalizedDailyTargets {
     val age = metrics.ageYears
     val weight = metrics.weightKg?.takeIf { it > 0.0 }
-    val gender = metrics.gender?.lowercase()
+    val gender = metrics.gender?.lowercase()?.takeIf { it == "male" || it == "female" } ?: "default"
+    val ref = "healthReference"
 
     val waterMl = when {
-        weight != null -> weight * waterMlPerKg(gender)
-        gender == "male" -> 3_000.0
-        gender == "female" -> 2_200.0
-        else -> 2_500.0
-    }.coerceIn(1_600.0, 3_500.0)
-    val waterCups = (waterMl / ML_PER_CUP).roundToInt().coerceIn(7, 15).toDouble()
-
-    val coffeeCups = coffeeCupLimit(age, weight).toDouble()
-    val steps = stepsForAge(age).toDouble()
-    val sleepMinutes = sleepHoursForAge(age) * 60.0
+        weight != null -> weight * content.number("$ref.water.mlPerKg.$gender", 33.0)
+        else -> content.number("$ref.water.fallbackMl.$gender", 2_500.0)
+    }.coerceIn(content.number("$ref.water.minMl", 1_600.0), content.number("$ref.water.maxMl", 3_500.0))
+    val waterCups = (waterMl / content.number("$ref.water.mlPerCup", 240.0)).roundToInt()
+        .coerceIn(content.int("$ref.water.minCups", 7), content.int("$ref.water.maxCups", 15))
+        .toDouble()
 
     return PersonalizedDailyTargets(
         waterCups = waterCups,
-        coffeeCups = coffeeCups,
-        cigarettes = 0.0,
-        steps = steps,
-        sleepMinutes = sleepMinutes,
-        readingMinutes = 30.0,
+        coffeeCups = coffeeCupLimit(age, weight, content).toDouble(),
+        cigarettes = content.number("$ref.cigarettes.target", 0.0),
+        steps = ageBand(content, "$ref.steps", age, content.number("$ref.steps.default", 8_000.0)),
+        sleepMinutes = ageBand(content, "$ref.sleep", age, content.number("$ref.sleep.defaultHours", 8.0)) * 60.0,
+        readingMinutes = content.number("$ref.reading.minutes", 30.0),
     )
 }
 
@@ -71,39 +73,22 @@ fun CatalogItem.withPersonalizedGoal(targets: PersonalizedDailyTargets): Catalog
     return copy(goal = goal, goalType = goalType, enabled = true)
 }
 
-private fun waterMlPerKg(gender: String?): Double = when (gender) {
-    "male" -> 35.0
-    "female" -> 32.0
-    else -> 33.0
-}
-
-private fun coffeeCupLimit(age: Int?, weightKg: Double?): Int {
-    if (age != null && age < 13) return 0
-    if (age != null && age <= 17) {
-        val mg = ((weightKg ?: 50.0) * 2.5).coerceAtMost(100.0)
-        return (mg / MG_PER_COFFEE_CUP).roundToInt().coerceIn(0, 1)
+private fun coffeeCupLimit(age: Int?, weightKg: Double?, content: HealthContent): Int {
+    val ref = "healthReference.coffee"
+    if (age != null && age <= content.int("$ref.childMaxAge", 12)) return 0
+    if (age != null && age <= content.int("$ref.teenMaxAge", 17)) {
+        val mg = ((weightKg ?: content.number("$ref.teenDefaultWeightKg", 50.0)) * content.number("$ref.teenMgPerKg", 2.5))
+            .coerceAtMost(content.number("$ref.teenMgCap", 100.0))
+        return (mg / content.number("$ref.mgPerCup", 95.0)).roundToInt().coerceIn(0, content.int("$ref.teenMaxCups", 1))
     }
-    return 4
+    return content.int("$ref.adultCups", 4)
 }
 
-private fun stepsForAge(age: Int?): Int = when {
-    age == null -> 8_000
-    age <= 12 -> 12_000
-    age <= 17 -> 11_000
-    age <= 59 -> 9_000
-    else -> 7_000
+/** First band (sorted by maxAge) whose maxAge covers [age]; [fallback] when age is unknown. */
+private fun ageBand(content: HealthContent, path: String, age: Int?, fallback: Double): Double {
+    if (age == null) return fallback
+    val bands = content.objects("$path.bands")
+        .mapNotNull { b -> ((b["maxAge"] as? Number)?.toInt() ?: return@mapNotNull null) to ((b["value"] as? Number)?.toDouble() ?: return@mapNotNull null) }
+        .sortedBy { it.first }
+    return bands.firstOrNull { age <= it.first }?.second ?: bands.lastOrNull()?.second ?: fallback
 }
-
-private fun sleepHoursForAge(age: Int?): Double = when {
-    age == null -> 8.0
-    age <= 2 -> 12.0
-    age <= 5 -> 11.0
-    age <= 12 -> 10.0
-    age <= 17 -> 9.0
-    age <= 60 -> 8.0
-    age <= 64 -> 8.0
-    else -> 7.5
-}
-
-private const val ML_PER_CUP = 240.0
-private const val MG_PER_COFFEE_CUP = 95.0

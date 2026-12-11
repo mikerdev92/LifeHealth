@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 class ProfilesRepository @Inject constructor(
     private val database: LifePlusDatabase,
     private val preferences: PreferencesRepository,
+    private val healthContent: HealthContentRepository,
 ) {
     fun observeProfiles(): Flow<List<ProfileEntity>> = database.profiles().observeAll()
 
@@ -97,7 +98,7 @@ class ProfilesRepository @Inject constructor(
             heightCm = heightCm,
             weightKg = weightKg,
         )
-        val targets = calculateDailyTargets(metrics)
+        val targets = calculateDailyTargets(metrics, healthContent.content.value)
         val profileId = database.withTransaction {
             val newId = database.profiles().insert(
                 ProfileEntity(

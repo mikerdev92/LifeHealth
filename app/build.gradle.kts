@@ -96,4 +96,6 @@ dependencies {
     implementation(libs.androidx.biometric)
 
     testImplementation(libs.junit)
+    // Real org.json for unit tests that read assets/health_content.json (android.jar only has stubs).
+    testImplementation("org.json:json:20240303")
 }

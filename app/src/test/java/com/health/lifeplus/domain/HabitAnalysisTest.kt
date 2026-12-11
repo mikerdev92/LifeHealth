@@ -22,7 +22,7 @@ class HabitAnalysisTest {
             rec(-4, 3.0, 9), rec(-3, 5.0, 9),
             rec(-2, 8.0, 8), rec(-1, 9.0, 8), rec(0, 8.0, 7),
         )
-        val a = buildHabitAnalysis(water(), records, AnalysisRange.WEEK, today, Locale.US)
+        val a = buildHabitAnalysis(water(), records, AnalysisRange.WEEK, today, Locale.US, TestContent.bundled)
         assertEquals(7, a.daysInRange)
         assertEquals(5, a.loggedDays)
         assertEquals(3, a.metDays)
@@ -36,7 +36,7 @@ class HabitAnalysisTest {
     @Test
     fun todayNotYetLoggedKeepsStreak() {
         val records = (1..4).map { rec(-it, 8.0, 9) }
-        val a = buildHabitAnalysis(water(), records, AnalysisRange.WEEK, today, Locale.US)
+        val a = buildHabitAnalysis(water(), records, AnalysisRange.WEEK, today, Locale.US, TestContent.bundled)
         assertEquals(4, a.currentStreak)
     }
 
@@ -46,7 +46,7 @@ class HabitAnalysisTest {
             rec(-3, 2.0, 8), rec(-2, 2.0, 8), rec(-1, 2.0, 9), rec(-1, 2.0, 20),
             TimedRecord(today, null, 5.0), // synced: no time
         )
-        val a = buildHabitAnalysis(water(), records, AnalysisRange.WEEK, today, Locale.US)
+        val a = buildHabitAnalysis(water(), records, AnalysisRange.WEEK, today, Locale.US, TestContent.bundled)
         assertEquals(4, a.timedSamples)
         assertEquals(2, a.hourCounts[8])
         val morning = a.dayparts.first { it.part == Daypart.MORNING }
@@ -66,7 +66,7 @@ class HabitAnalysisTest {
                 else -> null
             }
         }
-        val a = buildHabitAnalysis(water(), records, AnalysisRange.MONTH, today, Locale.US)
+        val a = buildHabitAnalysis(water(), records, AnalysisRange.MONTH, today, Locale.US, TestContent.bundled)
         assertEquals(DayOfWeek.MONDAY, a.bestWeekday?.day)
         assertEquals(DayOfWeek.SUNDAY, a.weakestWeekday?.day)
         assertTrue(a.notes.any { it.title.contains("Monday") })
@@ -77,7 +77,7 @@ class HabitAnalysisTest {
         val coffee = water().copy(builtInKey = "coffee", title = "Coffee", goal = 4.0, goalType = GoalType.MAXIMUM)
         val current = (0..6).map { rec(-it, 2.0, 10) }
         val previous = (7..13).map { rec(-it, 5.0, 16) }
-        val a = buildHabitAnalysis(coffee, current + previous, AnalysisRange.WEEK, today, Locale.US)
+        val a = buildHabitAnalysis(coffee, current + previous, AnalysisRange.WEEK, today, Locale.US, TestContent.bundled)
         assertEquals(TrendLabel.IMPROVING, a.trend)
         assertEquals("Within your limit", a.verdictTitle)
         assertTrue(a.timing.window.contains("2 PM"))
@@ -85,7 +85,7 @@ class HabitAnalysisTest {
 
     @Test
     fun emptyHistoryIsHonest() {
-        val a = buildHabitAnalysis(water(), emptyList(), AnalysisRange.MONTH, today, Locale.US)
+        val a = buildHabitAnalysis(water(), emptyList(), AnalysisRange.MONTH, today, Locale.US, TestContent.bundled)
         assertNull(a.average)
         assertEquals(0, a.loggedDays)
         assertEquals("No records yet", a.verdictTitle)

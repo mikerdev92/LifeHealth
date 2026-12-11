@@ -57,7 +57,7 @@ import com.health.lifeplus.domain.InsightTone
 import com.health.lifeplus.domain.StatsPeriod
 import com.health.lifeplus.domain.TrendLabel
 import com.health.lifeplus.domain.bucketDayPoints
-import com.health.lifeplus.domain.daypartName
+import com.health.lifeplus.domain.HabitReference
 import com.health.lifeplus.domain.formatClock
 import com.health.lifeplus.domain.formatMagnitude
 import com.health.lifeplus.domain.formatMinutes
@@ -128,6 +128,7 @@ fun HabitDetailScreen(
                     WeekdayCard(analysis, locale, Modifier.riseIn(5))
                     BestTimeCard(analysis, state.reminders, locale, Modifier.riseIn(6))
                     GuidanceCards(analysis)
+                    state.reference?.let { ReferenceCard(it, Modifier.riseIn(9)) }
                     NotesCard(analysis.notes)
                     LifeText(
                         stringResource(R.string.habit_analysis_source, analysis.guidance.source),
@@ -649,7 +650,7 @@ private fun TimeOfDayCard(analysis: HabitAnalysis, modifier: Modifier = Modifier
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     LifeText("${(part.share * 100).roundToInt()}%", LifePlusType.label)
-                    LifeText(daypartName(part.part).replaceFirstChar { it.uppercase() }, LifePlusType.caption, muted = true, maxLines = 1)
+                    LifeText(analysis.daypartLabels[part.part].orEmpty().replaceFirstChar { it.uppercase() }, LifePlusType.caption, muted = true, maxLines = 1)
                 }
             }
         }
@@ -834,12 +835,91 @@ private fun GuidanceList(title: String, items: List<String>, color: Color, mark:
     }
 }
 
+// ---------------------------------------------------------------- health reference
+
+/** The reference-document values for this habit (healthReference in health_content.json). */
+@Composable
+private fun ReferenceCard(reference: HabitReference, modifier: Modifier = Modifier) {
+    val colors = LocalLifePlusColors.current
+    SectionCard(stringResource(R.string.habit_analysis_reference), "note", modifier) {
+        reference.recommended?.let {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.positive.copy(alpha = 0.16f))
+                    .padding(12.dp),
+            ) {
+                LifeText(it, LifePlusType.label, color = colors.positive)
+            }
+        }
+        reference.summary.forEach { line ->
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier
+                        .padding(top = 7.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(colors.sun),
+                )
+                LifeText(line, LifePlusType.label, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            }
+        }
+        if (reference.rows.isNotEmpty()) {
+            if (reference.tableTitle.isNotBlank()) {
+                LifeText(reference.tableTitle, LifePlusType.label, modifier = Modifier.padding(top = 4.dp))
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.ink.copy(alpha = 0.05f)),
+            ) {
+                if (reference.columns.isNotEmpty()) {
+                    ReferenceRow(reference.columns, header = true)
+                }
+                reference.rows.forEachIndexed { i, row ->
+                    ReferenceRow(row, header = false, shaded = i % 2 == 0)
+                }
+            }
+        }
+        LifeText(reference.disclaimer, LifePlusType.caption, muted = true)
+    }
+}
+
+@Composable
+private fun ReferenceRow(cells: List<String>, header: Boolean, shaded: Boolean = false) {
+    val colors = LocalLifePlusColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                when {
+                    header -> colors.sun.copy(alpha = 0.18f)
+                    shaded -> colors.ink.copy(alpha = 0.04f)
+                    else -> Color.Transparent
+                },
+            )
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        cells.forEachIndexed { i, cell ->
+            LifeText(
+                cell,
+                if (header) LifePlusType.caption else LifePlusType.caption,
+                muted = !header && i > 0,
+                modifier = Modifier.weight(if (i == 0) 1.2f else 1f),
+            )
+        }
+    }
+}
+
 // ---------------------------------------------------------------- notes
 
 @Composable
 private fun NotesCard(notes: List<AnalysisNote>) {
     if (notes.isEmpty()) return
-    SectionCard(stringResource(R.string.habit_analysis_insights), "leaf", Modifier.riseIn(9)) {
+    SectionCard(stringResource(R.string.habit_analysis_insights), "leaf", Modifier.riseIn(10)) {
         notes.forEach { note ->
             val color = toneColor(note.tone)
             Row(
