@@ -173,7 +173,7 @@ class SessionsRepository @Inject constructor(
         }
     }
 
-    private companion object {
+    companion object {
         const val SOURCE_SESSION = "session"
     }
 }

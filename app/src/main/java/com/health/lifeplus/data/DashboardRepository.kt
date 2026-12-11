@@ -5,6 +5,7 @@ import com.health.lifeplus.data.local.HabitNoteEntity
 import com.health.lifeplus.data.local.LifePlusDatabase
 import com.health.lifeplus.data.local.ProfileEntity
 import com.health.lifeplus.data.local.RecordEntity
+import com.health.lifeplus.data.local.ReminderEntity
 import com.health.lifeplus.data.local.TrackingItemEntity
 import com.health.lifeplus.domain.DashItem
 import com.health.lifeplus.domain.DashNote
@@ -186,6 +187,33 @@ class DashboardRepository @Inject constructor(
             }
             .flowOn(kotlinx.coroutines.Dispatchers.Default)
     }
+
+    fun observeItem(itemId: Long): Flow<DashItem?> =
+        database.items().observeById(itemId).map { it?.toDash() }
+
+    /**
+     * One habit's records for the detail analysis. The clock time is kept only where it is the
+     * moment the habit happened (manual logs and timed sessions), not for background syncs.
+     */
+    fun observeItemTimeline(
+        profileId: Long,
+        itemId: Long,
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<List<com.health.lifeplus.domain.TimedRecord>> =
+        database.records().observeItemRange(profileId, itemId, from.toString(), to.toString())
+            .map { rows ->
+                rows.mapNotNull { row ->
+                    val date = runCatching { LocalDate.parse(row.localDate) }.getOrNull() ?: return@mapNotNull null
+                    val timed = row.source == SOURCE_MANUAL || row.source == SessionsRepository.SOURCE_SESSION
+                    val time = if (timed) runCatching { java.time.LocalTime.parse(row.localTime) }.getOrNull() else null
+                    com.health.lifeplus.domain.TimedRecord(date, time, row.value)
+                }
+            }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
+
+    fun observeItemReminders(profileId: Long, itemId: Long): Flow<List<ReminderEntity>> =
+        database.reminders().observeForItem(profileId, itemId)
 
     suspend fun applyStep(profileId: Long, itemId: Long, date: LocalDate, direction: Int): WriteUndo? {
         val item = database.items().get(itemId) ?: return null

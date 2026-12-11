@@ -46,6 +46,9 @@ interface TrackingItemDao {
     fun observeCatalog(profileId: Long): Flow<List<TrackingItemEntity>>
 
     @Query("SELECT * FROM tracking_items WHERE id = :id")
+    fun observeById(id: Long): Flow<TrackingItemEntity?>
+
+    @Query("SELECT * FROM tracking_items WHERE id = :id")
     suspend fun get(id: Long): TrackingItemEntity?
 
     @Query(
@@ -118,6 +121,13 @@ interface RecordDao {
         fromDate: String,
         toDate: String,
     ): Flow<List<StatsValueRow>>
+
+    /** One habit's records over a date range (habit detail analysis). */
+    @Query(
+        "SELECT * FROM records WHERE profileId = :profileId AND itemId = :itemId " +
+            "AND localDate >= :fromDate AND localDate <= :toDate ORDER BY localDate ASC, localTime ASC, id ASC",
+    )
+    fun observeItemRange(profileId: Long, itemId: Long, fromDate: String, toDate: String): Flow<List<RecordEntity>>
 
     @Query(
         "SELECT * FROM records WHERE profileId = :profileId AND localDate = :localDate AND itemId = :itemId " +
@@ -204,6 +214,9 @@ interface SessionDao {
 interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE profileId = :profileId ORDER BY hour ASC, minute ASC, id ASC")
     fun observe(profileId: Long): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders WHERE profileId = :profileId AND itemId = :itemId ORDER BY hour ASC, minute ASC")
+    fun observeForItem(profileId: Long, itemId: Long): Flow<List<ReminderEntity>>
 
     @Query("SELECT * FROM reminders WHERE profileId = :profileId AND enabled = 1")
     suspend fun enabledForProfile(profileId: Long): List<ReminderEntity>

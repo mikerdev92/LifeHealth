@@ -30,6 +30,7 @@ fun brandIconRes(key: String): Int? =
         "leaf" -> R.drawable.ic_art_sprout
         "check" -> R.drawable.ic_art_check
         "clock" -> R.drawable.ic_art_clock
+        "best_time" -> R.drawable.ic_art_best_time
         else -> null
     }
 

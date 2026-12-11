@@ -107,6 +107,12 @@ fun StatsScreen(
     val locale = Locale.getDefault()
     val listState = rememberLazyListState()
     val cards = state.bundle?.items.orEmpty()
+    var openHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
+    openHabitId?.let { id ->
+        // The list state above is kept, so Back returns to the same scroll position.
+        HabitDetailScreen(itemId = id, onBack = { openHabitId = null })
+        return
+    }
 
     // Near the end of the list → ask for the next page (also fills a tall screen).
     val nearEnd by remember {
@@ -182,6 +188,7 @@ fun StatsScreen(
                             phoneAccess = phoneAccess.access,
                             // New pages rise in one after another, like the first one.
                             entranceIndex = index % STATS_PAGE_SIZE,
+                            onOpen = { openHabitId = stats.item.id },
                         )
                     }
                     if (state.hasMore) {
@@ -485,6 +492,7 @@ private fun HabitStatsCard(
     locale: Locale,
     phoneAccess: PhoneAccessState,
     entranceIndex: Int,
+    onOpen: () -> Unit,
 ) {
     val tint = itemColor(stats.item.colorKey)
     val colors = LocalLifePlusColors.current
@@ -499,10 +507,13 @@ private fun HabitStatsCard(
         )
     }
     val denied = phoneAccess.deniedFor(stats.item.builtInKey)
+    val openLabel = stringResource(R.string.habit_analysis_open, stats.item.title)
     Column(
         Modifier
             .fillMaxWidth()
             .glassSurface(18.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClickLabel = openLabel, onClick = onOpen)
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .riseIn(entranceIndex.coerceAtMost(6)),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -519,6 +530,7 @@ private fun HabitStatsCard(
                             color = itemColor("coral"),
                         )
                     }
+                    LifeText("›", LifePlusType.section, muted = true, modifier = Modifier.padding(start = 6.dp))
                 }
                 LifeText(
                     averageCaption(stats, locale),
