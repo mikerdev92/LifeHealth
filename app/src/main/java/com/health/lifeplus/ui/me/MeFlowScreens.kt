@@ -100,6 +100,7 @@ import com.health.lifeplus.reminder.ReminderScheduler
 import com.health.lifeplus.security.PinManager
 import com.health.lifeplus.security.signPattern
 import com.health.lifeplus.security.verifyPattern
+import com.health.lifeplus.ui.lock.PatternErrorColor
 import com.health.lifeplus.ui.lock.PatternLockPad
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -697,43 +698,74 @@ private fun SecuritySecretField(value: String, onValue: (String) -> Unit) {
 private fun SecurityPatternPage(onBack: () -> Unit, onSave: (List<Int>) -> Unit) {
     var step by rememberSaveable { mutableStateOf(0) }
     var first by rememberSaveable { mutableStateOf("") }
-    var reset by rememberSaveable { mutableStateOf(0) }
     var mismatch by rememberSaveable { mutableStateOf(false) }
     val colors = LocalLifePlusColors.current
     SecurityFrame(
         title = stringResource(R.string.lock_mode_pattern),
-        subtitle = if (step == 0) {
-            stringResource(R.string.security_pattern_draw)
-        } else {
-            stringResource(R.string.security_pattern_confirm)
-        },
+        subtitle = stringResource(R.string.security_pattern_body),
         onBack = onBack,
+        centered = true,
     ) {
-        if (mismatch) {
-            LifeText(stringResource(R.string.security_pattern_mismatch), LifePlusType.caption, color = colors.ridge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(2) { i ->
+                Box(
+                    Modifier
+                        .size(width = if (i == step) 28.dp else 10.dp, height = 10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (i <= step) colors.sun else colors.ink.copy(alpha = 0.18f)),
+                )
+            }
         }
+        LifeText(
+            stringResource(if (step == 0) R.string.security_pattern_step_draw else R.string.security_pattern_step_confirm),
+            LifePlusType.section,
+        )
+        LifeText(
+            if (mismatch) {
+                stringResource(R.string.security_pattern_mismatch)
+            } else if (step == 0) {
+                stringResource(R.string.security_pattern_draw)
+            } else {
+                stringResource(R.string.security_pattern_confirm)
+            },
+            LifePlusType.caption,
+            muted = !mismatch,
+            color = if (mismatch) PatternErrorColor else null,
+        )
         PatternLockPad(
             minPoints = 4,
-            resetToken = reset,
             onPatternComplete = { dots ->
                 if (step == 0) {
                     first = dots.joinToString(",")
                     step = 1
                     mismatch = false
-                    reset++
+                    true
                 } else {
                     val saved = first.split(',').mapNotNull { it.toIntOrNull() }
                     if (saved == dots) {
                         onSave(dots)
+                        true
                     } else {
                         first = ""
                         step = 0
                         mismatch = true
-                        reset++
+                        false
                     }
                 }
             },
         )
+        if (step == 1) {
+            CompactChip(
+                label = stringResource(R.string.security_pattern_redraw),
+                filled = false,
+                onClick = {
+                    first = ""
+                    step = 0
+                    mismatch = false
+                },
+                compact = true,
+            )
+        }
     }
 }
 
@@ -749,7 +781,6 @@ private fun SecurityGate(
 ) {
     var pin by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf(false) }
-    var reset by rememberSaveable { mutableStateOf(0) }
     val colors = LocalLifePlusColors.current
     SecurityFrame(
         title = stringResource(R.string.me_privacy),
@@ -767,13 +798,13 @@ private fun SecurityGate(
         if (usePattern && patternHash != null) {
             PatternLockPad(
                 minPoints = 4,
-                resetToken = reset,
                 onPatternComplete = { dots ->
                     if (verifyPattern(dots, patternHash)) {
                         onUnlocked()
+                        true
                     } else {
                         error = true
-                        reset++
+                        false
                     }
                 },
             )

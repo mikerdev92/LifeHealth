@@ -240,6 +240,15 @@ class WidgetDesignerViewModel @Inject constructor(
         clearSaved()
     }
 
+    /** Sets the order of the widget's items after a drag-and-drop (one update on release). */
+    fun reorderItems(orderedIds: List<Long>) {
+        draft.update { config ->
+            val moved = orderedIds.filter { it in config.itemIds }
+            config.copy(itemIds = moved + config.itemIds.filter { it !in moved })
+        }
+        clearSaved()
+    }
+
     fun save() {
         viewModelScope.launch {
             saving.value = true

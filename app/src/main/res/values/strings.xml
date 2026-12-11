@@ -241,7 +241,7 @@
     <string name="lock_hint">Enter your 6-digit PIN</string>
     <string name="lock_wrong">That PIN did not match. Try again.</string>
     <string name="lock_clear">Clear</string>
-    <string name="lock_biometric">Use biometrics</string>
+    <string name="lock_biometric">Use fingerprint or face</string>
     <string name="security_pin_body">Set a 6-digit PIN. Only a secure signature is stored on this device.</string>
     <string name="security_set_pin">Save PIN</string>
     <string name="security_clear_pin">Remove PIN</string>
@@ -367,6 +367,12 @@
     <string name="lock_pattern_hint">Draw your pattern (at least 4 points)</string>
     <string name="lock_pattern_wrong">Pattern did not match. Try again.</string>
     <string name="lock_pattern_progress">%1$d / %2$d points</string>
+    <string name="security_pattern_step_draw">Draw your pattern</string>
+    <string name="security_pattern_step_confirm">Confirm your pattern</string>
+    <string name="security_pattern_redraw">Start over</string>
+    <string name="lock_use_pattern">Use pattern</string>
+    <string name="lock_use_pin">Use PIN</string>
+    <string name="lock_pattern_too_short">Connect at least %1$d dots</string>
     <string name="security_lock_method">Unlock method on lock screen</string>
     <string name="security_pattern_body">Connect at least four dots. Stored as a secure signature only.</string>
     <string name="security_pattern_draw">Draw pattern, then draw again to confirm.</string>

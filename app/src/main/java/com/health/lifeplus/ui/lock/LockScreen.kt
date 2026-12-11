@@ -23,7 +23,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,24 +66,32 @@ fun LockScreen(
 ) {
     var digits by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf(false) }
-    var patternReset by remember { mutableIntStateOf(0) }
-    var mode by rememberSaveable {
-        mutableStateOf(
-            when {
-                lockKind == LockCredentialKind.PATTERN && patternEnabled -> LockCredentialKind.PATTERN
-                pinEnabled -> LockCredentialKind.PIN
-                patternEnabled -> LockCredentialKind.PATTERN
-                else -> LockCredentialKind.PIN
-            },
-        )
+    var chosenMode by rememberSaveable { mutableStateOf<LockCredentialKind?>(null) }
+    // Pick the method from the live settings, so a pattern-only lock never shows the PIN pad
+    // while preferences are still loading.
+    val mode = when {
+        chosenMode == LockCredentialKind.PATTERN && patternEnabled -> LockCredentialKind.PATTERN
+        chosenMode == LockCredentialKind.PIN && pinEnabled -> LockCredentialKind.PIN
+        lockKind == LockCredentialKind.PATTERN && patternEnabled -> LockCredentialKind.PATTERN
+        pinEnabled -> LockCredentialKind.PIN
+        patternEnabled -> LockCredentialKind.PATTERN
+        else -> LockCredentialKind.PIN
     }
     val context = LocalContext.current
     val activity = context as? FragmentActivity
-    val biometricAvailable = remember {
-        activity?.let {
-            BiometricManager.from(it).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
-                BiometricManager.BIOMETRIC_SUCCESS
-        } == true
+    val biometricAvailable = remember(activity) { activity?.let(::deviceBiometricsReady) == true }
+    val hasCredential = pinEnabled || patternEnabled
+    val unlock by rememberUpdatedState(onUnlocked)
+    val fallbackLabel = stringResource(
+        if (mode == LockCredentialKind.PATTERN) R.string.lock_use_pattern else R.string.lock_use_pin,
+    )
+    var biometricOffered by rememberSaveable { mutableStateOf(false) }
+    // Open the phone's own fingerprint / face prompt straight away (once per screen).
+    LaunchedEffect(biometricAvailable, hasCredential) {
+        if (biometricAvailable && hasCredential && activity != null && !biometricOffered) {
+            biometricOffered = true
+            showBiometric(activity, fallbackLabel) { unlock() }
+        }
     }
     val canSwitch = pinEnabled && patternEnabled
     GlassBackdropHost(Modifier.fillMaxSize(), background = { SunsetSky(it) }) {
@@ -108,7 +122,8 @@ fun LockScreen(
                     },
                     LifePlusType.body,
                     muted = !error,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                    color = if (error) PatternErrorColor else null,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
                 )
                 if (canSwitch) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,7 +131,7 @@ fun LockScreen(
                             label = stringResource(R.string.lock_mode_pin),
                             selected = mode == LockCredentialKind.PIN,
                             onClick = {
-                                mode = LockCredentialKind.PIN
+                                chosenMode = LockCredentialKind.PIN
                                 error = false
                                 digits = ""
                             },
@@ -125,10 +140,9 @@ fun LockScreen(
                             label = stringResource(R.string.lock_mode_pattern),
                             selected = mode == LockCredentialKind.PATTERN,
                             onClick = {
-                                mode = LockCredentialKind.PATTERN
+                                chosenMode = LockCredentialKind.PATTERN
                                 error = false
                                 digits = ""
-                                patternReset++
                             },
                         )
                     }
@@ -136,16 +150,17 @@ fun LockScreen(
                 if (mode == LockCredentialKind.PATTERN && patternEnabled) {
                     PatternLockPad(
                         minPoints = 4,
-                        resetToken = patternReset,
                         onPatternComplete = { dots ->
                             if (onPatternEntered(dots)) {
+                                error = false
                                 onUnlocked()
+                                true
                             } else {
                                 error = true
-                                patternReset++
+                                false
                             }
                         },
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 } else if (pinEnabled) {
                     PinDots(filled = digits.length)
@@ -171,13 +186,11 @@ fun LockScreen(
                         confirmReady = digits.length == 6,
                     )
                 }
-                if (biometricAvailable && activity != null && (pinEnabled || patternEnabled)) {
-                    LifeText(
-                        stringResource(R.string.lock_biometric),
-                        LifePlusType.section,
-                        modifier = Modifier
-                            .padding(top = 16.dp)
-                            .clickable { showBiometric(activity, onUnlocked) },
+                if (biometricAvailable && activity != null && hasCredential) {
+                    BiometricButton(
+                        label = stringResource(R.string.lock_biometric),
+                        onClick = { showBiometric(activity, fallbackLabel) { unlock() } },
+                        modifier = Modifier.padding(top = 16.dp),
                     )
                 }
             }
@@ -185,7 +198,15 @@ fun LockScreen(
     }
 }
 
-private fun showBiometric(activity: FragmentActivity, onUnlocked: () -> Unit) {
+/** Fingerprint or face, whichever the phone has set up (class 3 "strong" or class 2 "weak"). */
+private const val DEVICE_BIOMETRICS =
+    BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
+
+private fun deviceBiometricsReady(activity: FragmentActivity): Boolean =
+    BiometricManager.from(activity).canAuthenticate(DEVICE_BIOMETRICS) == BiometricManager.BIOMETRIC_SUCCESS
+
+private fun showBiometric(activity: FragmentActivity, fallbackLabel: String, onUnlocked: () -> Unit) {
+    if (activity.isFinishing || activity.isDestroyed) return
     val executor = ContextCompat.getMainExecutor(activity)
     val prompt = BiometricPrompt(
         activity,
@@ -196,13 +217,61 @@ private fun showBiometric(activity: FragmentActivity, onUnlocked: () -> Unit) {
             }
         },
     )
-    prompt.authenticate(
-        BiometricPrompt.PromptInfo.Builder()
-            .setTitle(activity.getString(R.string.lock_biometric_title))
-            .setSubtitle(activity.getString(R.string.lock_biometric_subtitle))
-            .setNegativeButtonText(activity.getString(R.string.cancel))
-            .build(),
-    )
+    runCatching {
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle(activity.getString(R.string.lock_biometric_title))
+                .setSubtitle(activity.getString(R.string.lock_biometric_subtitle))
+                .setAllowedAuthenticators(DEVICE_BIOMETRICS)
+                .setConfirmationRequired(false)
+                .setNegativeButtonText(fallbackLabel)
+                .build(),
+        )
+    }
+}
+
+@Composable
+private fun BiometricButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    GlossyButtonSurface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        filled = false,
+        shape = RoundedCornerShape(18.dp),
+        minHeight = 50.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        contentDescription = label,
+    ) {
+        val ink = glossyButtonInk(false)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            FingerprintGlyph(ink)
+            LifeText(label, LifePlusType.label, color = ink, maxLines = 1)
+        }
+    }
+}
+
+/** Simple fingerprint mark: nested arcs, drawn so it follows the theme ink. */
+@Composable
+private fun FingerprintGlyph(color: Color) {
+    Canvas(Modifier.size(22.dp)) {
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        val c = Offset(size.width / 2f, size.height * 0.58f)
+        listOf(0.18f, 0.32f, 0.46f).forEachIndexed { i, f ->
+            val r = size.minDimension * f
+            drawArc(
+                color = color,
+                startAngle = 200f - i * 8f,
+                sweepAngle = 140f + i * 16f,
+                useCenter = false,
+                topLeft = Offset(c.x - r, c.y - r),
+                size = Size(r * 2f, r * 2f),
+                style = stroke,
+            )
+        }
+        drawLine(color, Offset(c.x, c.y - size.minDimension * 0.06f), Offset(c.x, c.y + size.minDimension * 0.30f), 1.8.dp.toPx(), StrokeCap.Round)
+    }
 }
 
 @Composable

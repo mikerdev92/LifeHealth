@@ -104,11 +104,10 @@ fun LifePlusApp(
     val prefsReady by viewModel.prefsReady.collectAsStateWithLifecycle()
     var splashDone by rememberSaveable { mutableStateOf(false) }
     var shellUnlocked by remember { mutableStateOf(false) }
-    var lockArmed by remember { mutableStateOf(prefs.hasAppLock()) }
-    LaunchedEffect(prefs.pinHash, prefs.patternHash) {
-        val locked = prefs.hasAppLock()
-        if (locked && !lockArmed) shellUnlocked = false
-        lockArmed = locked
+    // With no password the app is open. Setting (or switching) a password while the app is
+    // open keeps it open: the lock only applies on the next launch or after auto-lock.
+    LaunchedEffect(prefsReady, prefs.pinHash, prefs.patternHash) {
+        if (prefsReady && !prefs.hasAppLock()) shellUnlocked = true
     }
     val needsLock = prefsReady && prefs.hasAppLock() && (lockRequired || !shellUnlocked)
     if (!splashDone || !prefsReady) {

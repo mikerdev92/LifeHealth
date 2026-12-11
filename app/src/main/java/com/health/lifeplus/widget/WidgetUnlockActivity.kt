@@ -24,8 +24,8 @@ import kotlinx.coroutines.launch
 /**
  * Secure unlock screen opened by tapping a locked home widget (requirement §14, Widget Privacy).
  *
- * It runs in its own task and never opens the app dashboard: after PIN, pattern or
- * fingerprint it grants temporary widget access (default 2 minutes), repaints the widgets
+ * It runs in its own task and never opens the app dashboard: after PIN, pattern or the
+ * phone's own fingerprint / face unlock it grants temporary widget access (default 2 minutes), repaints the widgets
  * with real values and closes, so the user lands back on the Home screen.
  */
 @AndroidEntryPoint
@@ -44,13 +44,14 @@ class WidgetUnlockActivity : FragmentActivity() {
                 grantAndClose(prefs)
                 return@launch
             }
-            showLock()
+            showLock(prefs)
         }
     }
 
-    private fun showLock() {
+    private fun showLock(loaded: UserPreferences) {
         setContent {
-            val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(UserPreferences())
+            // Start from the already-loaded settings so the pattern pad (or PIN pad) shows at once.
+            val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(loaded)
             LifePlusTheme(
                 palette = prefs.palette,
                 themeMode = prefs.themeMode,

@@ -18,7 +18,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +80,12 @@ import com.health.lifeplus.domain.formatMinutes
 import com.health.lifeplus.domain.formatPlain
 import com.health.lifeplus.ui.components.GlossyButtonSurface
 import com.health.lifeplus.ui.components.HabitOrb
+import com.health.lifeplus.ui.components.ReorderViewport
+import com.health.lifeplus.ui.components.rememberReorderState
+import com.health.lifeplus.ui.components.rememberReorderViewport
+import com.health.lifeplus.ui.components.reorderHandle
+import com.health.lifeplus.ui.components.reorderItem
+import com.health.lifeplus.ui.components.reorderViewport
 import com.health.lifeplus.ui.components.glossyButtonInk
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
@@ -113,11 +118,13 @@ fun WidgetDesignerScreen(
     val canPin = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
         AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
     val scroll = rememberScrollState()
+    val viewport = rememberReorderViewport(scroll)
 
     Box(
         Modifier
             .fillMaxSize()
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .reorderViewport(viewport, bottomInset = DashboardBarClearance),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -228,8 +235,8 @@ fun WidgetDesignerScreen(
                     WidgetItemList(
                         items = state.items,
                         onToggle = viewModel::toggleItem,
-                        onMoveUp = viewModel::moveItemUp,
-                        onMoveDown = viewModel::moveItemDown,
+                        viewport = viewport,
+                        onReorder = viewModel::reorderItems,
                     )
                 }
 
@@ -275,43 +282,40 @@ fun WidgetDesignerScreen(
 private fun WidgetItemList(
     items: List<DesignerItem>,
     onToggle: (Long) -> Unit,
-    onMoveUp: (Long) -> Unit,
-    onMoveDown: (Long) -> Unit,
+    viewport: ReorderViewport,
+    onReorder: (List<Long>) -> Unit,
 ) {
-    val latest by rememberUpdatedState(items)
-    val moveUp by rememberUpdatedState(onMoveUp)
-    val moveDown by rememberUpdatedState(onMoveDown)
-    var draggingId by remember { mutableStateOf<Long?>(null) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    items.forEach { item ->
+    // Items on the widget come first, in widget order; only those can be dragged.
+    val selected = remember(items) { items.filter { it.selected } }
+    val selectedIds = remember(selected) { selected.map { it.id } }
+    val byId = remember(items) { items.associateBy { it.id } }
+    val highlight = LocalLifePlusColors.current.sun
+    val state = rememberReorderState(
+        source = selectedIds,
+        spacing = 12.dp,
+        viewport = viewport,
+        onCommit = onReorder,
+    )
+    state.displayed(selectedIds).forEach { id ->
+        val item = byId[id] ?: return@forEach
+        key(id) {
+            WidgetItemRow(
+                item = item,
+                dragging = state.draggingKey == id,
+                itemModifier = Modifier.reorderItem(state, id, corner = 16.dp, highlight = highlight),
+                handleModifier = Modifier.reorderHandle(state, id),
+                onToggle = { onToggle(id) },
+            )
+        }
+    }
+    items.filter { !it.selected }.forEach { item ->
         key(item.id) {
             WidgetItemRow(
                 item = item,
-                dragging = draggingId == item.id,
-                dragOffset = if (draggingId == item.id) dragOffset else 0f,
+                dragging = false,
+                itemModifier = Modifier,
+                handleModifier = Modifier,
                 onToggle = { onToggle(item.id) },
-                onDragStart = {
-                    draggingId = item.id
-                    dragOffset = 0f
-                },
-                onDrag = { delta, rowPx ->
-                    dragOffset += delta
-                    val current = latest.indexOfFirst { it.id == item.id }
-                    if (current < 0) return@WidgetItemRow
-                    val next = latest.getOrNull(current + 1)
-                    val previous = latest.getOrNull(current - 1)
-                    if (dragOffset > rowPx && next?.selected == true) {
-                        moveDown(item.id)
-                        dragOffset -= rowPx
-                    } else if (dragOffset < -rowPx && previous?.selected == true) {
-                        moveUp(item.id)
-                        dragOffset += rowPx
-                    }
-                },
-                onDragEnd = {
-                    draggingId = null
-                    dragOffset = 0f
-                },
             )
         }
     }
@@ -321,26 +325,16 @@ private fun WidgetItemList(
 private fun WidgetItemRow(
     item: DesignerItem,
     dragging: Boolean,
-    dragOffset: Float,
+    itemModifier: Modifier,
+    handleModifier: Modifier,
     onToggle: () -> Unit,
-    onDragStart: () -> Unit,
-    onDrag: (Float, Float) -> Unit,
-    onDragEnd: () -> Unit,
 ) {
     val colors = LocalLifePlusColors.current
     val dark = colors.isDarkUi()
-    val startDrag by rememberUpdatedState(onDragStart)
-    val dragBy by rememberUpdatedState(onDrag)
-    val endDrag by rememberUpdatedState(onDragEnd)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-            .zIndex(if (dragging) 1f else 0f)
-            .graphicsLayer {
-                translationY = dragOffset
-                scaleX = if (dragging) 1.03f else 1f
-                scaleY = if (dragging) 1.03f else 1f
-            }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(itemModifier)
             .clip(RoundedCornerShape(16.dp))
             .background(if (dark) Color(0xFF2A2440) else Color.White.copy(alpha = 0.72f))
             .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -348,20 +342,7 @@ private fun WidgetItemRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (item.selected) {
-            DragHandle(
-                Modifier.pointerInput(item.id) {
-                    val rowPx = 72.dp.toPx()
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { startDrag() },
-                        onDragEnd = { endDrag() },
-                        onDragCancel = { endDrag() },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            dragBy(amount.y, rowPx)
-                        },
-                    )
-                },
-            )
+            DragHandle(handleModifier, active = dragging)
         }
         HabitOrb(
             iconKey = item.iconKey,
@@ -385,10 +366,12 @@ private fun WidgetItemRow(
 }
 
 @Composable
-private fun DragHandle(modifier: Modifier = Modifier) {
-    val color = LocalLifePlusColors.current.muted
-    Canvas(modifier.size(width = 22.dp, height = 32.dp)) {
-        val radius = 1.7.dp.toPx()
+private fun DragHandle(modifier: Modifier = Modifier, active: Boolean = false) {
+    val colors = LocalLifePlusColors.current
+    val color = if (active) colors.sun else colors.muted
+    // Wide, tall touch area so the grip is easy to catch; dots stay small.
+    Canvas(modifier.size(width = 28.dp, height = 40.dp)) {
+        val radius = (if (active) 2.1.dp else 1.8.dp).toPx()
         val gapX = 8.dp.toPx()
         val gapY = 7.dp.toPx()
         val startX = (size.width - gapX) / 2f

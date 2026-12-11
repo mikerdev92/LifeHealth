@@ -1,5 +1,6 @@
 package com.health.lifeplus.data
 
+import androidx.room.withTransaction
 import com.health.lifeplus.data.local.LifePlusDatabase
 import com.health.lifeplus.data.local.TrackingItemEntity
 import com.health.lifeplus.domain.model.Aggregation
@@ -53,6 +54,28 @@ class ItemsRepository @Inject constructor(
         } else {
             database.items().update(a.copy(sortOrder = b.sortOrder))
             database.items().update(b.copy(sortOrder = a.sortOrder))
+        }
+    }
+
+    /**
+     * Writes a whole new order for the habits of one category in a single transaction
+     * (used when a drag-and-drop finishes). The category keeps its existing sort slots.
+     */
+    suspend fun reorderWithinCategory(profileId: Long, orderedIds: List<Long>) {
+        if (orderedIds.size < 2) return
+        database.withTransaction {
+            val items = database.items().allForProfile(profileId).filter { !it.archived }
+            val byId = items.associateBy { it.id }
+            val moving = orderedIds.mapNotNull { byId[it] }
+            if (moving.size != orderedIds.size) return@withTransaction
+            val slots = moving.map { it.sortOrder }.sorted().toMutableList()
+            // Distinct slots keep the order stable even when old values collided.
+            for (i in 1 until slots.size) {
+                if (slots[i] <= slots[i - 1]) slots[i] = slots[i - 1] + 1
+            }
+            moving.forEachIndexed { i, habit ->
+                if (habit.sortOrder != slots[i]) database.items().update(habit.copy(sortOrder = slots[i]))
+            }
         }
     }
 
