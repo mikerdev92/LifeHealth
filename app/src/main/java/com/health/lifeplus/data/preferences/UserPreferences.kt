@@ -119,9 +119,4 @@ data class UserPreferences(
     fun widgetUnlocked(nowMillis: Long = System.currentTimeMillis()): Boolean =
         !hasAppLock() || widgetUnlockUntilEpochMillis > nowMillis
 
-    fun shouldAutoLock(nowMillis: Long = System.currentTimeMillis()): Boolean {
-        if (!hasAppLock() || autoLockTimeoutMinutes <= 0) return false
-        val timeout = autoLockTimeoutMinutes * 60_000L
-        return nowMillis - lastUnlockedEpochMillis > timeout
-    }
 }

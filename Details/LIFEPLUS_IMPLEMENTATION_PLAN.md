@@ -1,6 +1,6 @@
 # LifePlus — implementation plan
 
-This is the build spec for the app in this repository. Behavior comes from `LIFEPLUS_PROJECT_REQUIREMENTS.md`. Layout, color, and component shape come from `Details/photo_1` through `Details/photo_23`. Where a mockup and the requirements disagree, the rule in this file wins.
+This is the build spec for the app in this repository. Behavior comes from `LIFEPLUS_PROJECT_REQUIREMENTS.md`. Layout, color, and component shape come from `Details/mockups/photo_1` through `Details/mockups/photo_23`. Where a mockup and the requirements disagree, the rule in this file wins.
 
 The product name is **LifePlus**. Package and application id: `com.health.lifeplus`. The mockups print “My Health” in the header; the app uses the same header layout with the name LifePlus and the tagline “Track · Analyze · Feel Better”.
 

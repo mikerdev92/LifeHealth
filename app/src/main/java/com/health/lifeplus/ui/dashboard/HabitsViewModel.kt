@@ -80,14 +80,6 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
-    fun moveGroupUp(category: String) = moveGroup(category, towardEarlier = true)
-
-    fun moveGroupDown(category: String) = moveGroup(category, towardEarlier = false)
-
-    fun moveHabitUp(itemId: Long) = moveHabit(itemId, towardEarlier = true)
-
-    fun moveHabitDown(itemId: Long) = moveHabit(itemId, towardEarlier = false)
-
     /** Saves the full group order after a drag-and-drop. */
     fun reorderGroups(order: List<String>) {
         viewModelScope.launch { preferences.setHabitCategoryOrder(order) }
@@ -98,26 +90,6 @@ class HabitsViewModel @Inject constructor(
         viewModelScope.launch {
             val profileId = profilesRepository.ensureActiveProfile()
             itemsRepository.reorderWithinCategory(profileId, orderedIds)
-        }
-    }
-
-    private fun moveGroup(category: String, towardEarlier: Boolean) {
-        viewModelScope.launch {
-            val cats = categoriesFor(uiState.value).toMutableList()
-            val idx = cats.indexOfFirst { it.equals(category, ignoreCase = true) }
-            val target = if (towardEarlier) idx - 1 else idx + 1
-            if (idx < 0 || target !in cats.indices) return@launch
-            val tmp = cats[idx]
-            cats[idx] = cats[target]
-            cats[target] = tmp
-            preferences.setHabitCategoryOrder(cats)
-        }
-    }
-
-    private fun moveHabit(itemId: Long, towardEarlier: Boolean) {
-        viewModelScope.launch {
-            val profileId = profilesRepository.ensureActiveProfile()
-            itemsRepository.moveWithinCategory(profileId, itemId, towardEarlier)
         }
     }
 

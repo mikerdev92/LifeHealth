@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.onboarding
 
+import com.health.lifeplus.data.text.LocalAppLocale
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,7 +49,6 @@ import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import java.time.Month
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -129,7 +129,7 @@ fun ProfileBirthdayStep(
     onMonth: (Int) -> Unit,
     onDay: (Int) -> Unit,
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalAppLocale.current
     val years = remember {
         (OnboardingViewModel.BIRTH_YEAR_MIN..OnboardingViewModel.BIRTH_YEAR_MAX).toList()
     }
@@ -291,40 +291,6 @@ fun ProfileBloodStep(selected: String?, onSelect: (String) -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 LifeText(type, LifePlusType.label, color = if (selected == type) ProfileFormInk else ink)
-            }
-        }
-    }
-}
-
-@Composable
-fun ProfileUnitsStep(metric: Boolean, onMetric: (Boolean) -> Unit) {
-    LifeText(
-        stringResource(R.string.profile_edit_units),
-        LifePlusType.title,
-        color = formInk(),
-        modifier = Modifier.semantics { heading() },
-    )
-    val ink = formInk()
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf(true to R.string.units_metric, false to R.string.units_imperial).forEach { (value, labelRes) ->
-            val chosen = metric == value
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (chosen) ProfileFormSun else formField())
-                    .clickable { onMetric(value) }
-                    .padding(vertical = 18.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                LifeText(
-                    stringResource(labelRes),
-                    LifePlusType.label,
-                    color = if (chosen) ProfileFormInk else ink,
-                )
             }
         }
     }

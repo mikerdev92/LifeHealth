@@ -14,8 +14,8 @@ fun brandIconRes(key: String): Int? =
     com.health.lifeplus.domain.habitIconRes(key) ?: when (key) {
         "water" -> R.drawable.ic_art_water
         "coffee" -> R.drawable.ic_art_coffee
-        "cigarettes" -> R.drawable.ic_art_cigarette
-        "steps" -> R.drawable.ic_art_steps
+        "cigarettes" -> R.drawable.ic_habit_cigarette
+        "steps" -> R.drawable.ic_habit_steps
         "sleep" -> R.drawable.ic_art_sleep
         "moon" -> R.drawable.ic_art_moon
         "reading" -> R.drawable.ic_art_reading

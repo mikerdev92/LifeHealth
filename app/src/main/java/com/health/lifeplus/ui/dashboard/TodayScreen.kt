@@ -1,11 +1,11 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.data.text.LocalAppLocale
 import com.health.lifeplus.ui.components.loopFloat
 import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.RingFlame
 import androidx.compose.ui.graphics.lerp
-import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -94,9 +94,7 @@ import com.health.lifeplus.ui.components.progressMode
 import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.components.rememberSyncedProgress
 import com.health.lifeplus.ui.components.riseIn
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -110,7 +108,6 @@ import com.health.lifeplus.ui.theme.labelAccent
 import com.health.lifeplus.ui.theme.readableMuted
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 internal val DashboardBarClearance = 132.dp
@@ -293,7 +290,7 @@ private fun SessionConfirmBanner(state: TodayUiState, onEvent: (TodayEvent) -> U
 
 @Composable
 private fun DateStrip(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
-    val locale = Locale.getDefault()
+    val locale = LocalAppLocale.current
     val formatted = remember(state.selectedDate, locale) {
         DateTimeFormatter.ofPattern("MMM d (EEE)", locale).format(state.selectedDate)
     }
@@ -614,7 +611,7 @@ private fun ItemRow(
     val value = item.valueText ?: stringResource(R.string.no_data)
     val rowDescription = stringResource(R.string.item_row, item.title, value)
     val customDescription = stringResource(R.string.log_custom, item.title)
-    val locale = Locale.getDefault()
+    val locale = LocalAppLocale.current
     val progress = rememberSyncedProgress(
         replayKey = "${item.id}|$selectedDate",
         ready = item.hasData || item.hasGoal,
@@ -1009,7 +1006,7 @@ private fun SummaryCard(
                         grouped = feature.grouped,
                         decimals = feature.decimals,
                         unitLabel = feature.unitLabel,
-                        locale = Locale.getDefault(),
+                        locale = com.health.lifeplus.data.text.AppText.current.locale,
                     )
                 },
             )
@@ -1060,7 +1057,7 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
                             grouped = true,
                             decimals = 0,
                             unitLabel = "steps",
-                            locale = Locale.getDefault(),
+                            locale = LocalAppLocale.current,
                         ),
                         style = LifePlusType.section.copy(fontSize = 22.sp),
                         modifier = Modifier.padding(top = 2.dp),
@@ -1467,9 +1464,4 @@ internal fun CompactChip(
             maxLines = 1,
         )
     }
-}
-
-@Composable
-internal fun TextAction(label: String, filled: Boolean, onClick: () -> Unit) {
-    CompactChip(label = label, filled = filled, onClick = onClick)
 }

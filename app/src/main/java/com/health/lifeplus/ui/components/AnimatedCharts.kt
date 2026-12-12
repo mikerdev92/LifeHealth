@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -43,11 +42,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 data class ChartPoint(
     val label: String,
@@ -367,125 +363,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLineSeries(
                 color = color,
             )
         }
-    }
-}
-
-@Composable
-fun AnimatedDonutChart(
-    slices: List<Pair<String, Float>>,
-    colors: List<Color>,
-    modifier: Modifier = Modifier,
-) {
-    val motion = rememberMotionEnabled()
-    val muted = LocalLifePlusColors.current.muted
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(slices) {
-        progress.snapTo(0f)
-        if (motion) progress.animateTo(1f, tween(700, easing = EaseOutCubic))
-        else progress.snapTo(1f)
-    }
-    val total = slices.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(0.001f)
-    Canvas(modifier.fillMaxWidth().height(200.dp)) {
-        val diameter = min(size.width, size.height) * 0.62f
-        val left = (size.width - diameter) / 2f
-        val top = 8.dp.toPx()
-        var start = -90f
-        slices.forEachIndexed { index, slice ->
-            val sweep = 360f * (slice.second / total) * progress.value
-            drawArc(
-                color = colors[index % colors.size],
-                startAngle = start,
-                sweepAngle = sweep,
-                useCenter = true,
-                topLeft = Offset(left, top),
-                size = Size(diameter, diameter),
-            )
-            start += sweep
-        }
-        drawCircle(
-            color = Color.White,
-            radius = diameter * 0.28f,
-            center = Offset(left + diameter / 2f, top + diameter / 2f),
-        )
-        var legendY = top + diameter + 18.dp.toPx()
-        slices.forEachIndexed { index, slice ->
-            val c = colors[index % colors.size]
-            drawCircle(c, 4.dp.toPx(), Offset(left, legendY - 3.dp.toPx()))
-            val pct = ((slice.second / total) * 100f).roundToInt()
-            drawContext.canvas.nativeCanvas.drawText(
-                "${slice.first}  $pct%",
-                left + 12.dp.toPx(),
-                legendY,
-                android.graphics.Paint().apply {
-                    this.color = muted.toArgbCompat()
-                    textSize = 11.dp.toPx()
-                    isAntiAlias = true
-                },
-            )
-            legendY += 16.dp.toPx()
-        }
-    }
-}
-
-@Composable
-fun AnimatedRadarChart(
-    values: List<Pair<String, Float>>,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    val muted = LocalLifePlusColors.current.muted
-    val track = LocalLifePlusColors.current.track
-    val progress = remember { Animatable(0f) }
-    val motion = rememberMotionEnabled()
-    LaunchedEffect(values) {
-        progress.snapTo(0f)
-        if (motion) progress.animateTo(1f, tween(700, easing = EaseOutCubic))
-        else progress.snapTo(1f)
-    }
-    Canvas(modifier.fillMaxWidth().height(200.dp)) {
-        val n = values.size.coerceAtLeast(3)
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val radius = min(size.width, size.height) * 0.36f
-        fun point(i: Int, magnitude: Float): Offset {
-            val angle = -Math.PI / 2.0 + 2.0 * Math.PI * i / n
-            return Offset(
-                (cx + cos(angle) * radius * magnitude).toFloat(),
-                (cy + sin(angle) * radius * magnitude).toFloat(),
-            )
-        }
-        for (ring in 1..3) {
-            val path = Path()
-            repeat(n) { i ->
-                val p = point(i, ring / 3f)
-                if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
-            }
-            path.close()
-            drawPath(path, color = track, style = Stroke(width = 1.dp.toPx()))
-        }
-        repeat(n) { i ->
-            drawLine(track, Offset(cx, cy), point(i, 1f), 1.dp.toPx())
-            val tip = point(i, 1.08f)
-            drawContext.canvas.nativeCanvas.drawText(
-                values.getOrNull(i)?.first?.take(6).orEmpty(),
-                tip.x,
-                tip.y,
-                android.graphics.Paint().apply {
-                    this.color = muted.toArgbCompat()
-                    textSize = 9.dp.toPx()
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    isAntiAlias = true
-                },
-            )
-        }
-        val data = Path()
-        values.forEachIndexed { i, (_, value) ->
-            val p = point(i, value.coerceIn(0f, 1.2f) * progress.value)
-            if (i == 0) data.moveTo(p.x, p.y) else data.lineTo(p.x, p.y)
-        }
-        data.close()
-        drawPath(data, color = color.copy(alpha = 0.18f))
-        drawPath(data, color = color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

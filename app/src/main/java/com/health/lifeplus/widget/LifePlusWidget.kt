@@ -347,7 +347,7 @@ class LifePlusWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
-                        provider = ImageProvider(R.drawable.ic_widget_logo),
+                        provider = ImageProvider(R.drawable.ic_app_logo),
                         contentDescription = com.health.lifeplus.data.text.AppText.string(ctx, R.string.app_name),
                         modifier = GlanceModifier.size(WidgetGeometry.LOGO_DP.dp),
                         contentScale = ContentScale.Fit,
@@ -477,7 +477,7 @@ class LifePlusWidget : GlanceAppWidget() {
         val context = LocalContext.current
         val provider = WidgetGeometry.iconRes(line.iconKey)?.let { ImageProvider(it) }
             ?: WidgetGeometry.customIcon(context, line.iconKey, sizeDp)?.let { ImageProvider(it) }
-            ?: ImageProvider(R.drawable.ic_widget_logo)
+            ?: ImageProvider(R.drawable.ic_app_logo)
         Box(modifier = GlanceModifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
             if (halo && widgetMotion()) {
                 // Breathing glow (launcher-animated) behind the icon art.

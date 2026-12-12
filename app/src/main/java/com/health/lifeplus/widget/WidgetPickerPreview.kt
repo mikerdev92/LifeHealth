@@ -12,7 +12,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import android.os.Build
-import android.os.Bundle
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.health.lifeplus.R
@@ -76,22 +75,6 @@ object WidgetPickerPreview {
         }
     }
 
-    fun pinExtras(context: Context): Bundle? {
-        val bitmap = loadSavedBitmap(context) ?: return null
-        val views = RemoteViews(context.packageName, R.layout.widget_preview).apply {
-            setImageViewBitmap(R.id.widget_preview_image, bitmap)
-        }
-        return Bundle().apply {
-            putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, views)
-        }
-    }
-
-    fun loadSavedBitmap(context: Context): Bitmap? {
-        val file = context.getFileStreamPath(PREVIEW_FILE)
-        if (!file.exists()) return null
-        return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
-    }
-
     fun renderBitmap(
         context: Context,
         state: WidgetRenderState,
@@ -147,7 +130,7 @@ object WidgetPickerPreview {
         var y = pad
 
         val logoSize = dp(46f)
-        val logo = BitmapFactory.decodeResource(context.resources, R.drawable.ic_widget_logo)
+        val logo = BitmapFactory.decodeResource(context.resources, R.drawable.ic_app_logo)
         if (logo != null) {
             canvas.drawBitmap(logo, null, RectF(pad, y, pad + logoSize, y + logoSize), null)
             logo.recycle()

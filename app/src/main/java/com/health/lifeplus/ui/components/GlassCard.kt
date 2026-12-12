@@ -6,9 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -135,7 +133,7 @@ fun Modifier.liquidGlass(
                 if (refracts) {
                     // lens() needs height <= smallest corner radius and amount <= min side.
                     val minSide = size.minDimension
-                    val corners = shape as CornerBasedShape
+                    val corners = shape
                     val minCorner = minOf(
                         corners.topStart.toPx(size, this),
                         corners.topEnd.toPx(size, this),
@@ -164,22 +162,6 @@ fun Modifier.liquidGlass(
 @Composable
 fun Modifier.glassSurface(corner: Dp = 28.dp): Modifier =
     liquidGlass(RoundedCornerShape(corner))
-
-@Composable
-fun GlassCard(
-    modifier: Modifier = Modifier,
-    corner: Dp = 28.dp,
-    padding: PaddingValues = PaddingValues(horizontal = 28.dp, vertical = 22.dp),
-    content: @Composable () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .glassSurface(corner)
-            .padding(padding),
-    ) {
-        content()
-    }
-}
 
 /**
  * Classic frosted glassmorphism (no lens, no refraction) for panels that sit on a glass

@@ -11,7 +11,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -52,11 +51,6 @@ class StepSyncRepository @Inject constructor(
             ),
         )
         return true
-    }
-
-    fun isAvailable(): Boolean {
-        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
-        return sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
     }
 
     private suspend fun readStepCounter(manager: SensorManager, sensor: Sensor): Float? =

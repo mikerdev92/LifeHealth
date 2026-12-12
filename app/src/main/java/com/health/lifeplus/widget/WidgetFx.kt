@@ -140,7 +140,7 @@ object WidgetFx {
         when {
             iconRes != null -> setImageViewResource(R.id.widget_tile_icon, iconRes)
             iconBitmap != null -> setImageViewBitmap(R.id.widget_tile_icon, iconBitmap)
-            else -> setImageViewResource(R.id.widget_tile_icon, R.drawable.ic_widget_logo)
+            else -> setImageViewResource(R.id.widget_tile_icon, R.drawable.ic_app_logo)
         }
         val inset = (sizeDp * TILE_ICON_INSET * context.resources.displayMetrics.density).toInt()
         setViewPadding(R.id.widget_tile_icon, inset, inset, inset, inset)

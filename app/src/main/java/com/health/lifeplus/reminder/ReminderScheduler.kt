@@ -7,10 +7,6 @@ import android.content.Intent
 import android.os.Build
 import com.health.lifeplus.data.local.ReminderEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -89,6 +85,4 @@ class ReminderScheduler @Inject constructor(
     private fun nextTrigger(reminder: ReminderEntity): ZonedDateTime? =
         ReminderDelivery.nextTrigger(reminder.hour, reminder.minute, reminder.weekdayMask)
 
-    private fun weekdayIncluded(mask: Int, day: DayOfWeek): Boolean =
-        ReminderDelivery.dayIncluded(mask, day)
 }

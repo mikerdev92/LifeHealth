@@ -215,32 +215,6 @@ class WidgetDesignerViewModel @Inject constructor(
         clearSaved()
     }
 
-    fun moveItemUp(id: Long) {
-        draft.update { config ->
-            val ids = config.itemIds.toMutableList()
-            val i = ids.indexOf(id)
-            if (i > 0) {
-                ids.removeAt(i)
-                ids.add(i - 1, id)
-            }
-            config.copy(itemIds = ids)
-        }
-        clearSaved()
-    }
-
-    fun moveItemDown(id: Long) {
-        draft.update { config ->
-            val ids = config.itemIds.toMutableList()
-            val i = ids.indexOf(id)
-            if (i >= 0 && i < ids.lastIndex) {
-                ids.removeAt(i)
-                ids.add(i + 1, id)
-            }
-            config.copy(itemIds = ids)
-        }
-        clearSaved()
-    }
-
     /** Sets the order of the widget's items after a drag-and-drop (one update on release). */
     fun reorderItems(orderedIds: List<Long>) {
         draft.update { config ->

@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.data.text.LocalAppLocale
 import com.health.lifeplus.ui.components.OnScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -94,7 +95,7 @@ fun HabitDetailScreen(
     BackHandler(onBack = onBack)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val analysis = state.analysis
-    val locale = Locale.getDefault()
+    val locale = LocalAppLocale.current
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -414,7 +415,7 @@ private fun chartValue(value: Double, analysis: HabitAnalysis): String {
 private fun CalendarCard(analysis: HabitAnalysis, modifier: Modifier = Modifier) {
     val colors = LocalLifePlusColors.current
     val tint = itemColor(analysis.item.colorKey)
-    val locale = Locale.getDefault()
+    val locale = LocalAppLocale.current
     // Weeks start on Monday; pad the first row so columns line up with weekdays.
     val lead = analysis.from.dayOfWeek.value - 1
     val cells: List<com.health.lifeplus.domain.DayPoint?> = List(lead) { null } + analysis.days

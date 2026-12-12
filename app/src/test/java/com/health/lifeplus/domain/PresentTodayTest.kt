@@ -47,7 +47,7 @@ class PresentTodayTest {
         val presented = presentToday(snapshot(records = emptyList()), locale).items
         val auto = presented.filter { it.builtInKey in AutoTrackedBuiltIns }
         assertEquals(
-            setOf("steps", "calls", "call_minutes", "messages", "screen"),
+            setOf("calls", "call_minutes", "messages", "screen"),
             auto.map { it.builtInKey }.toSet(),
         )
         auto.forEach { item ->
@@ -55,6 +55,10 @@ class PresentTodayTest {
             assertFalse(item.canIncrease)
             assertFalse(item.canDecrease)
         }
+        // Steps can still be logged by hand; sensor sync adds its own record.
+        val steps = presented.first { it.builtInKey == "steps" }
+        assertFalse(steps.autoTracked)
+        assertTrue(steps.canIncrease)
         val water = presented.first { it.builtInKey == "water" }
         assertFalse(water.autoTracked)
         assertTrue(water.canIncrease)

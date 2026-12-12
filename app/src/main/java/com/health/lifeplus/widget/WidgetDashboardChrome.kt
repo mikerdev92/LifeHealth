@@ -17,7 +17,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.health.lifeplus.R
 import com.health.lifeplus.domain.HabitIcons
-import com.health.lifeplus.domain.categoryDisplayTitle
 import com.health.lifeplus.ui.components.brandIconRes
 import com.health.lifeplus.ui.theme.LifePlusColors
 import com.health.lifeplus.ui.theme.isDarkUi
@@ -97,26 +96,8 @@ object WidgetDashboardChrome {
     private val buttonCache = ConcurrentHashMap<String, Bitmap>()
     private val typefaces = ConcurrentHashMap<Int, Typeface>()
 
-    fun textWidthDp(rowInnerWidthDp: Float, showActions: Boolean): Float {
-        val buttons = if (showActions) STEP_DIAMETER_DP * 2f + STEP_GAP_DP else 0f
-        return (rowInnerWidthDp - ICON_DP - TEXT_PAD_DP * 2f - buttons).coerceAtLeast(48f)
-    }
-
     fun labelColor(colors: LifePlusColors): Int =
         (if (colors.isDarkUi()) colors.sun else colors.ink).toArgb()
-
-    fun categoryLabel(context: Context, category: String, color: Int, widthPx: Int): Bitmap {
-        val paint = textPaint(context, R.font.poppins_medium, 14f, color)
-        val line = sp(context, 19f)
-        val topPad = dp(context, 4f)
-        val height = (topPad + line).roundToInt().coerceAtLeast(1)
-        val width = widthPx.coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val shown = ellipsize(categoryDisplayTitle(category), paint, width.toFloat())
-        canvas.drawText(shown, 0f, baselineIn(topPad, line, paint), paint)
-        return bitmap
-    }
 
     fun habitIcon(
         context: Context,

@@ -1,5 +1,6 @@
 package com.health.lifeplus.reminder
 
+import android.os.Build
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -134,6 +135,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
         /** Creates the reminders channel up front (same channel showNotification uses). */
         fun ensureChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return // channels exist from Android 8
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (manager.getNotificationChannel(OLD_CHANNEL_ID) != null) {
                 manager.deleteNotificationChannel(OLD_CHANNEL_ID)

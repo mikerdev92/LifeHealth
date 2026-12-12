@@ -4,7 +4,6 @@ import com.health.lifeplus.ui.components.loopFloat
 import com.health.lifeplus.ui.components.OnScreen
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -56,12 +55,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.R
-import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.rememberMotionEnabled
 import com.health.lifeplus.ui.components.riseIn
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
-import com.health.lifeplus.ui.theme.readableMuted
 
 @Composable
 fun SettingsPageHeader(
@@ -255,7 +252,3 @@ fun ShiningSproutLogo(modifier: Modifier = Modifier) {
         )
     }
 }
-
-@Deprecated("Use ShiningSproutLogo", ReplaceWith("ShiningSproutLogo(modifier)"))
-@Composable
-fun ShiningLifePlusLogo(modifier: Modifier = Modifier) = ShiningSproutLogo(modifier)

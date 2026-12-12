@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlin.math.abs
 
 enum class ProgressMode {
     Filling,
@@ -57,6 +56,3 @@ fun rememberProgressDrive(
     }
     return anim.value
 }
-
-fun progressDurationFor(target: Double): Int =
-    (620 + abs(target).coerceAtMost(24.0) * 14).toInt().coerceIn(520, 980)

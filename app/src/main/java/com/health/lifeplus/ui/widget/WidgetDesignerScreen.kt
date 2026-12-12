@@ -3,21 +3,12 @@ package com.health.lifeplus.ui.widget
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.draw.alpha
-import com.health.lifeplus.ui.components.loopFloat
 import com.health.lifeplus.ui.components.OnScreen
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,11 +19,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,13 +35,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,29 +46,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.R
 import com.health.lifeplus.data.preferences.AppEnvironment
-import com.health.lifeplus.domain.formatMinutes
-import com.health.lifeplus.domain.formatPlain
 import com.health.lifeplus.ui.components.GlossyButtonSurface
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.ReorderViewport
@@ -105,10 +81,6 @@ import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
 import com.health.lifeplus.widget.LifePlusWidgetReceiver
 import com.health.lifeplus.widget.normalizeEmergencyNumber
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
 import com.health.lifeplus.widget.WidgetLayoutSize
 import com.health.lifeplus.widget.WidgetSurfaceStyle
 
@@ -679,67 +651,6 @@ private fun WidgetThemeRow(
 }
 
 @Composable
-private fun PreviewStepButton(label: String, ink: Color) {
-    Box(
-        Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.82f))
-            .border(1.5.dp, ink.copy(alpha = 0.28f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        LifeText(label, LifePlusType.section, color = ink)
-    }
-}
-
-@Composable
-private fun ShimmerProgress(
-    ratio: Float,
-    accent: Color,
-    track: Color,
-    modifier: Modifier = Modifier,
-) {
-    val animated by animateFloatAsState(
-        targetValue = ratio.coerceIn(0.08f, 1f),
-        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-        label = "widgetProgress",
-    )
-    val sheen by rememberInfiniteTransition(label = "widgetSheen").loopFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1300, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "widgetSheenShift",
-        enabled = com.health.lifeplus.ui.components.rememberMotionEnabled(),
-    )
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(7.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(track),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(animated)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(4.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        0f to accent.copy(alpha = 0.8f),
-                        (sheen - 0.18f).coerceIn(0f, 1f) to accent,
-                        sheen.coerceIn(0f, 1f) to Color.White.copy(alpha = 0.95f),
-                        (sheen + 0.16f).coerceIn(0f, 1f) to accent,
-                        1f to accent,
-                    ),
-                ),
-        )
-    }
-}
-
-@Composable
 private fun WidgetPreviewCard(state: WidgetDesignerState) {
     val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(22.dp)
@@ -875,24 +786,6 @@ private fun EmergencyCallEditor(
             }
         }
     }
-}
-
-private fun previewDetail(item: DesignerItem, ratio: Float): String {
-    val goal = item.goal ?: return item.unitLabel.ifBlank { "—" }
-    if (goal <= 0.0) return item.unitLabel.ifBlank { "—" }
-    val minutes = item.unitLabel.equals("min", ignoreCase = true)
-    val current = goal * ratio
-    val currentText = if (minutes) formatMinutes(current) else formatPlain(current, 0, Locale.getDefault())
-    val goalText = if (minutes) formatMinutes(goal) else formatPlain(goal, 0, Locale.getDefault())
-    return if (minutes) "$currentText / $goalText" else "$currentText / $goalText ${com.health.lifeplus.domain.Labels.unit(item.unitLabel, goal)}".trim()
-}
-
-private fun previewAccent(palette: com.health.lifeplus.data.preferences.LifePalette): Color = when (palette) {
-    com.health.lifeplus.data.preferences.LifePalette.SUNSET -> Color(0xFFE8A87C)
-    com.health.lifeplus.data.preferences.LifePalette.TWILIGHT -> Color(0xFF9B8CDB)
-    com.health.lifeplus.data.preferences.LifePalette.FOREST -> Color(0xFF6FAF8A)
-    com.health.lifeplus.data.preferences.LifePalette.OCEAN -> Color(0xFF6BA3C9)
-    com.health.lifeplus.data.preferences.LifePalette.AURORA -> Color(0xFF88C0D0)
 }
 
 private fun themeLabel(environment: AppEnvironment): String = when (environment) {

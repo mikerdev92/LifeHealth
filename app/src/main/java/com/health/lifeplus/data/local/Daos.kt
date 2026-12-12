@@ -218,9 +218,6 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE profileId = :profileId AND itemId = :itemId ORDER BY hour ASC, minute ASC")
     fun observeForItem(profileId: Long, itemId: Long): Flow<List<ReminderEntity>>
 
-    @Query("SELECT * FROM reminders WHERE profileId = :profileId AND enabled = 1")
-    suspend fun enabledForProfile(profileId: Long): List<ReminderEntity>
-
     @Query("SELECT * FROM reminders WHERE id = :id")
     suspend fun get(id: Long): ReminderEntity?
 

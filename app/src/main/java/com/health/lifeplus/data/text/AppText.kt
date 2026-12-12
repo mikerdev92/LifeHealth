@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import android.icu.text.PluralRules
-import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -67,11 +66,6 @@ object AppText {
         return if (args.isEmpty()) raw else String.format(current.locale, raw, *args)
     }
 
-    fun plural(context: Context, @PluralsRes id: Int, quantity: Int, vararg args: Any?): String {
-        val raw = resPlural(context.resources, id, quantity)
-            ?: return context.resources.getQuantityString(id, quantity, *args)
-        return if (args.isEmpty()) raw else String.format(current.locale, raw, *args)
-    }
 }
 
 /**

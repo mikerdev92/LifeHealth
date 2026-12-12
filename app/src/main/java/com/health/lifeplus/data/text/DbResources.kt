@@ -1,5 +1,6 @@
 package com.health.lifeplus.data.text
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +41,9 @@ class DbResources(base: Resources) : Resources(base.assets, base.displayMetrics,
     }
 }
 
+/** The app's chosen language as a locale; reading it recomposes when the language changes. */
+val LocalAppLocale = staticCompositionLocalOf { java.util.Locale.getDefault() }
+
 /**
  * Makes every `stringResource(...)` below read the text database, and re-renders the
  * text when a row is edited.
@@ -50,5 +54,9 @@ fun ProvideAppText(content: @Composable () -> Unit) {
     val base = LocalResources.current
     val configuration = LocalConfiguration.current
     val resources = remember(base, configuration, snapshot.version) { DbResources(base) }
-    CompositionLocalProvider(LocalResources provides resources, content = content)
+    CompositionLocalProvider(
+        LocalResources provides resources,
+        LocalAppLocale provides snapshot.locale,
+        content = content,
+    )
 }

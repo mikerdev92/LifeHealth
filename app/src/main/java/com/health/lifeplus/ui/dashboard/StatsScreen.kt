@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.data.text.LocalAppLocale
 import com.health.lifeplus.domain.BalanceRange
 import com.health.lifeplus.ui.components.glossyButtonInk
 import com.health.lifeplus.ui.components.rememberLiquidPress
@@ -20,7 +21,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +52,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -64,16 +62,13 @@ import com.health.lifeplus.domain.ItemPeriodStats
 import com.health.lifeplus.domain.StatsChartType
 import com.health.lifeplus.domain.StatsPeriod
 import com.health.lifeplus.domain.TrendLabel
-import com.health.lifeplus.domain.model.GoalType
 import com.health.lifeplus.domain.bucketDayPoints
 import com.health.lifeplus.domain.categoryDisplayTitle
 import com.health.lifeplus.domain.formatMagnitude
 import com.health.lifeplus.domain.formatMinutes
-import com.health.lifeplus.domain.groupByTrackingCategory
 import com.health.lifeplus.domain.trendPercent
 import com.health.lifeplus.ui.components.AnimatedBarChart
 import com.health.lifeplus.ui.components.AnimatedLineChart
-import com.health.lifeplus.ui.components.BrandIcon
 import com.health.lifeplus.ui.components.ChartPoint
 import com.health.lifeplus.ui.components.HabitOrb
 import com.health.lifeplus.ui.components.LifeText
@@ -81,7 +76,6 @@ import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.components.riseIn
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
-import com.health.lifeplus.ui.theme.isDarkUi
 import com.health.lifeplus.ui.theme.itemColor
 import com.health.lifeplus.ui.theme.readableMuted
 import java.time.LocalDate
@@ -110,7 +104,7 @@ fun StatsScreen(
     val balance by balanceViewModel.balance.collectAsStateWithLifecycle()
     var byHabits by rememberSaveable { mutableStateOf(false) }
     val phoneAccess by phoneAccessViewModel.uiState.collectAsStateWithLifecycle()
-    val locale = Locale.getDefault()
+    val locale = LocalAppLocale.current
     val listState = rememberLazyListState()
     val cards = state.bundle?.items.orEmpty()
     var openHabitId by rememberSaveable { mutableStateOf<Long?>(null) }

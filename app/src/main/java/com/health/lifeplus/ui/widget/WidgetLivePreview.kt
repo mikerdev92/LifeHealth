@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -214,7 +213,7 @@ private fun PreviewLarge(
 private fun PreviewHeader(state: WidgetRenderState, ink: Color, muted: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Image(
-            painter = painterResource(R.drawable.ic_widget_logo),
+            painter = painterResource(R.drawable.ic_app_logo),
             contentDescription = null,
             modifier = Modifier.size(WidgetGeometry.LOGO_DP.dp),
         )
@@ -513,7 +512,7 @@ private fun iconPainter(line: WidgetItemLine, sizeDp: Float): Painter {
     val res = WidgetGeometry.iconRes(line.iconKey)
     if (res != null) return painterResource(res)
     val custom = remember(line.iconKey, sizeDp) { WidgetGeometry.customIcon(context, line.iconKey, sizeDp) }
-    return if (custom != null) BitmapPainter(custom.asImageBitmap()) else painterResource(R.drawable.ic_widget_logo)
+    return if (custom != null) BitmapPainter(custom.asImageBitmap()) else painterResource(R.drawable.ic_app_logo)
 }
 
 @Composable

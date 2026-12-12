@@ -308,10 +308,6 @@ class PreferencesRepository @Inject constructor(
         editActiveProfile { it.copy(notificationsEnabled = enabled) }
     }
 
-    suspend fun setMetricUnits(metric: Boolean) {
-        editActiveProfile { it.copy(metricUnits = metric) }
-    }
-
     suspend fun setPinHash(hash: String?) {
         context.dataStore.edit {
             if (hash == null) it.remove(Keys.PinHash) else it[Keys.PinHash] = hash
@@ -340,13 +336,6 @@ class PreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.WidgetUnlockUntil] = epochMillis }
     }
 
-    suspend fun extendWidgetUnlock(durationMillis: Long, nowEpochMillis: Long) {
-        context.dataStore.edit {
-            val until = maxOf(nowEpochMillis + durationMillis, it[Keys.WidgetUnlockUntil] ?: 0L)
-            it[Keys.WidgetUnlockUntil] = until
-        }
-    }
-
     suspend fun touchUnlocked(nowEpochMillis: Long = System.currentTimeMillis()) {
         context.dataStore.edit { it[Keys.LastUnlocked] = nowEpochMillis }
     }
@@ -369,16 +358,8 @@ class PreferencesRepository @Inject constructor(
         editActiveProfile { it.copy(skipReminderWhenGoalMet = enabled) }
     }
 
-    suspend fun setReminderSnoozeMinutes(minutes: Int) {
-        editActiveProfile { it.copy(reminderSnoozeMinutes = minutes.coerceAtLeast(1)) }
-    }
-
     suspend fun setStepSyncEnabled(enabled: Boolean) {
         editActiveProfile { it.copy(stepSyncEnabled = enabled) }
-    }
-
-    suspend fun setUsageStatsSyncEnabled(enabled: Boolean) {
-        editActiveProfile { it.copy(usageStatsSyncEnabled = enabled) }
     }
 
     suspend fun celebratedGoalIdsFor(dayKey: String): Set<Long> {

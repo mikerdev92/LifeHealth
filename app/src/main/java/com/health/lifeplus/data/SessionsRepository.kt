@@ -147,17 +147,6 @@ class SessionsRepository @Inject constructor(
         return Result.success(rounded)
     }
 
-    suspend fun updateSessionTimes(sessionId: Long, startMillis: Long, endMillis: Long?): Result<Unit> {
-        val session = database.sessions().get(sessionId) ?: return Result.failure(IllegalArgumentException("Missing"))
-        if (overlapsExisting(session.profileId, session.itemId, startMillis, endMillis, sessionId)) {
-            return Result.failure(IllegalStateException("Session overlaps existing"))
-        }
-        database.sessions().update(
-            session.copy(startEpochMillis = startMillis, endEpochMillis = endMillis),
-        )
-        return Result.success(Unit)
-    }
-
     private suspend fun overlapsExisting(
         profileId: Long,
         itemId: Long,

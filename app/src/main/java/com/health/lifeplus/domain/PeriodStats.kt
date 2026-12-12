@@ -94,13 +94,6 @@ fun periodBounds(
     }
 }
 
-fun shiftAnchor(anchor: LocalDate, period: StatsPeriod, direction: Int): LocalDate = when (period) {
-    StatsPeriod.DAY -> anchor.plusDays(direction.toLong())
-    StatsPeriod.WEEK -> anchor.plusWeeks(direction.toLong())
-    StatsPeriod.MONTH -> anchor.plusMonths(direction.toLong())
-    StatsPeriod.CUSTOM -> anchor
-}
-
 fun previousBounds(from: LocalDate, to: LocalDate): Pair<LocalDate, LocalDate> {
     val length = ChronoUnit.DAYS.between(from, to)
     val prevTo = from.minusDays(1)
@@ -241,15 +234,6 @@ private fun labelForFall(goalType: GoalType): TrendLabel = when (goalType) {
     else -> TrendLabel.LOWER
 }
 
-fun goalRatioPoints(items: List<ItemPeriodStats>): List<Pair<DashItem, Float>> =
-    items.mapNotNull { stats ->
-        val goal = stats.item.goal ?: return@mapNotNull null
-        if (stats.item.goalType == GoalType.NONE || goal <= GOAL_EPSILON) return@mapNotNull null
-        val avg = stats.average ?: return@mapNotNull null
-        val ratio = (avg / goal).toFloat().coerceIn(0f, 1.5f)
-        stats.item to ratio
-    }
-
 fun trendPercent(current: Double?, previous: Double?): Int? {
     if (current == null || previous == null) return null
     if (abs(previous) <= GOAL_EPSILON) return null
@@ -271,7 +255,6 @@ fun bucketDayPoints(
         val key = when (frequency) {
             StatsPeriod.WEEK -> point.date.minusDays((point.date.dayOfWeek.value - 1).toLong())
             StatsPeriod.MONTH -> point.date.withDayOfMonth(1)
-            else -> point.date
         }
         groups.getOrPut(key) { mutableListOf() }.add(point)
     }

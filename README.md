@@ -406,4 +406,4 @@ Minimum SDK is 24, compile SDK is 37 and target SDK is 36. The Gradle wrapper us
 | `app/src/main/java/com/health/lifeplus/widget/` | The home-screen widget (Glance) and its effects |
 | `app/src/main/java/com/health/lifeplus/data/` | Room database, preferences, device profiler |
 | `app/src/main/assets/database/lifeplus_text.db` | All app text in English and Chinese |
-| `Details/` | Requirements, implementation plan and insight rules |
+| `Details/` | Requirements, implementation plan, insight rules, design mockups (`Details/mockups/`) and reference art |

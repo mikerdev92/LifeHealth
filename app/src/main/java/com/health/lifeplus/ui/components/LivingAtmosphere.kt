@@ -55,7 +55,6 @@ fun LivingAtmosphere(effect: AmbientEffect, colors: LifePlusColors, dark: Boolea
             AmbientEffect.SHINE -> drawShine(t, particles, colors)
             AmbientEffect.WIND -> drawWind(t, particles)
             AmbientEffect.PETALS -> drawPetals(t, particles)
-            else -> Unit
         }
     }
 }
