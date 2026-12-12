@@ -40,7 +40,7 @@ The sentence under the label includes both averages and the period names. Exampl
 ## Goal progress
 
 - **Minimum:** progress = daily total / goal. The goal is met when total ≥ goal.
-- **Maximum:** the ring shows total / goal as “amount used”. The goal is met when total ≤ goal. Above the goal, the text says “Above your goal”.
+- **Maximum:** the ring shows total / goal as “amount used”. The goal is met only at 100%: total = goal (1 of 4 is 25%, not met). Above the goal is “over limit” and the text says “Above your goal”.
 - **Range:** the goal is met when goal ≤ total ≤ goal max.
 - **None:** no ring and no met/missed judgment.
 
@@ -51,7 +51,7 @@ Goal progress on Today is the share of items with a goal that met it today, amon
 A streak counts backward from the selected day. A missing day stops it.
 
 - Minimum: the day counts when it has data and total ≥ goal.
-- Maximum: the day counts when it has data and total ≤ goal.
+- Maximum: the day counts when it has data and the total reached the goal without going over it.
 - Range: the day counts when the total is inside the range.
 - No goal: the day counts when it has any record.
 
