@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.health.lifeplus.domain.EffectsLevel
+import com.health.lifeplus.ui.theme.LocalEffectsLevel
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
@@ -64,20 +66,28 @@ fun GlassBackdropHost(
 ) {
     val backdrop = rememberLayerBackdrop()
     val view = LocalView.current
-    val layer = remember(backdrop, view) { GlassLayer(backdrop, view) }
+    // Low effects: nothing refracts, so the background is not captured into a layer at all.
+    val capture = LocalEffectsLevel.current != EffectsLevel.LOW
+    val layer = remember(backdrop, view, capture) { GlassLayer(backdrop, view.takeIf { capture }) }
     Box(modifier) {
-        background(Modifier.fillMaxSize().layerBackdrop(backdrop))
+        background(Modifier.fillMaxSize().captureBackdrop(backdrop))
         CompositionLocalProvider(LocalGlassLayer provides layer) {
             content()
         }
     }
 }
 
+/** [layerBackdrop] unless effects are Low (then glass is tint only and needs no capture). */
+@Composable
+fun Modifier.captureBackdrop(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop): Modifier =
+    if (LocalEffectsLevel.current == EffectsLevel.LOW) this else layerBackdrop(backdrop)
+
 /** Provides [backdrop] (e.g. one that also holds a screen's content) to overlays in [content]. */
 @Composable
 fun ProvideGlassBackdrop(backdrop: Backdrop, content: @Composable () -> Unit) {
     val view = LocalView.current
-    val layer = remember(backdrop, view) { GlassLayer(backdrop, view) }
+    val capture = LocalEffectsLevel.current != EffectsLevel.LOW
+    val layer = remember(backdrop, view, capture) { GlassLayer(backdrop, view.takeIf { capture }) }
     CompositionLocalProvider(LocalGlassLayer provides layer, content = content)
 }
 
@@ -96,6 +106,12 @@ fun Modifier.liquidGlass(
 ): Modifier {
     val colors = LocalLifePlusColors.current
     val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
+    if (LocalEffectsLevel.current == EffectsLevel.LOW) {
+        // Low effects: one clipped fill, no backdrop node or graphics layer.
+        val flat = if (dark) Color(0xFF14101F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.80f)
+        val fill = if (accent != null) androidx.compose.ui.graphics.lerp(flat, accent.copy(alpha = 1f), 0.70f) else flat
+        return this.background(fill, shape).clip(shape)
+    }
     val layer = LocalGlassLayer.current
     val view = LocalView.current
     // A layer from another window (dialogs) cannot be placed correctly: use tint only.
@@ -107,7 +123,8 @@ fun Modifier.liquidGlass(
         else -> if (dark) 0.30f else 0.24f
     }
     val tint = if (dark) Color(0xFF14101F).copy(alpha = tintAlpha) else Color.White.copy(alpha = tintAlpha)
-    val refracts = shape is CornerBasedShape
+    // Lens refraction only on High; Medium keeps the frosted blur.
+    val refracts = shape is CornerBasedShape && LocalEffectsLevel.current == EffectsLevel.HIGH
     return this
         .drawBackdrop(
             backdrop = backdrop,

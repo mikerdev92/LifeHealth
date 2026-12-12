@@ -1,5 +1,7 @@
 package com.health.lifeplus.ui.components
 
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.geometry.Size
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -57,6 +59,10 @@ fun DashboardIconButton(
     /** Burning gradient look for +/− step buttons (enabled only). Pass the plus/minus choice. */
     fire: FireGlyphKind? = null,
 ) {
+    if (com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.LOW) {
+        LowIconButton(icon, contentDescription, onClick, iconTint, modifier, enabled, diameter, emphasis, artwork, fire)
+        return
+    }
     val motion = rememberMotionEnabled()
     val fireOn = fire != null && enabled
     val plain = artwork || fireOn
@@ -152,6 +158,70 @@ fun DashboardIconButton(
             )
         }
     }
+}
+
+/**
+ * Low effects: the whole button is one node that paints itself (no image children, no
+ * graphics layer, no entrance / press animation). Fire buttons paint the still fire
+ * (sweep + core) and the +/− face in that one draw.
+ */
+@Composable
+private fun LowIconButton(
+    icon: Painter,
+    contentDescription: String,
+    onClick: () -> Unit,
+    iconTint: Color,
+    modifier: Modifier,
+    enabled: Boolean,
+    diameter: Dp,
+    emphasis: Boolean,
+    artwork: Boolean,
+    fire: FireGlyphKind?,
+) {
+    val fireOn = fire != null && enabled
+    val sweep = if (fireOn) androidx.compose.ui.res.painterResource(com.health.lifeplus.R.drawable.widget_fire_sweep_shape) else null
+    val core = if (fireOn) androidx.compose.ui.res.painterResource(com.health.lifeplus.R.drawable.widget_fire_core_shape) else null
+    val glyph = if (fireOn) {
+        androidx.compose.ui.res.painterResource(
+            if (fire == FireGlyphKind.PLUS) com.health.lifeplus.R.drawable.widget_fire_glyph_plus else com.health.lifeplus.R.drawable.widget_fire_glyph_minus,
+        )
+    } else {
+        null
+    }
+    val colors = com.health.lifeplus.ui.theme.LocalLifePlusColors.current
+    val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
+    val fill = when {
+        emphasis && !artwork -> Color(0xFFFFC56A)
+        dark -> Color(0xFF14101F).copy(alpha = 0.86f)
+        else -> Color.White.copy(alpha = 0.80f)
+    }
+    val iconFilter = if (artwork) null else ColorFilter.tint(iconTint)
+    Box(
+        modifier
+            .size(diameter)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                this.contentDescription = contentDescription
+                if (!enabled) disabled()
+            }
+            .drawBehind {
+                val alpha = if (enabled) 1f else 0.4f
+                if (sweep != null && core != null && glyph != null) {
+                    val box = size.width / com.health.lifeplus.widget.WidgetFx.FIRE_DISK
+                    val off = (size.width - box) / 2f
+                    translate(off, off) { with(sweep) { draw(Size(box, box)) } }
+                    val c = box * 0.8f
+                    translate((size.width - c) / 2f, (size.height - c) / 2f) { with(core) { draw(Size(c, c)) } }
+                    translate(off, off) { with(glyph) { draw(Size(box, box)) } }
+                } else {
+                    if (!artwork) drawCircle(fill, alpha = alpha)
+                    val s = size.width * (if (artwork) 0.96f else 0.58f)
+                    translate((size.width - s) / 2f, (size.height - s) / 2f) {
+                        with(icon) { draw(Size(s, s), alpha = alpha, colorFilter = iconFilter) }
+                    }
+                }
+            },
+    )
 }
 
 /** Which glyph a burning step button shows. */

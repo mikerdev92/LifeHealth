@@ -93,6 +93,8 @@ data class HabitAnalysis(
     val loggedDays: Int,
     val metDays: Int,
     val missDays: Int,
+    /** Logged days past a limit (or above a range). */
+    val overDays: Int = 0,
     val currentStreak: Int,
     val bestStreak: Int,
     val weekdays: List<WeekdayStat>,
@@ -141,7 +143,8 @@ fun buildHabitAnalysis(
     fun pointsFor(start: LocalDate, end: LocalDate): List<DayPoint> =
         generateSequence(start) { d -> d.plusDays(1).takeIf { !it.isAfter(end) } }.map { day ->
             val total = dayTotal(byDay[day].orEmpty(), item.aggregation)
-            DayPoint(day, total.hasData, total.total, goalSnapshot(total, spec).met, dayFraction(total, spec))
+            val goal = goalSnapshot(total, spec)
+            DayPoint(day, total.hasData, total.total, goal.met, dayFraction(total, spec), over = goal.aboveGoal)
         }.toList()
 
     val days = pointsFor(from, to)
@@ -151,6 +154,7 @@ fun buildHabitAnalysis(
     val previousAverage = previous.filter { it.hasData }.takeIf { it.isNotEmpty() }?.map { it.total }?.average()
     val metDays = logged.count { it.met == true }
     val missDays = logged.count { it.met == false }
+    val overDays = logged.count { it.over }
     val hasGoal = item.goal != null && item.goalType != GoalType.NONE
     val trend = trendFor(average, previousAverage, item.goalType, logged.size)
     val pct = trendPercent(average, previousAverage)
@@ -196,7 +200,9 @@ fun buildHabitAnalysis(
     val firstTimes = timed.groupBy { it.date }.values.mapNotNull { list -> list.mapNotNull { it.time }.minOrNull() }
     val typicalTime = firstTimes.takeIf { it.size >= 2 }?.sorted()?.let { it[it.size / 2] }
 
-    val (verdictTitle, verdictTone) = verdict(content, item, hasGoal, days.size, logged.size, metDays, trend)
+    // A limit's headline judges staying within it (not over); goal met (100 %) is shown separately.
+    val judgedDays = if (item.goalType == GoalType.MAXIMUM) logged.size - overDays else metDays
+    val (verdictTitle, verdictTone) = verdict(content, item, hasGoal, days.size, logged.size, judgedDays, trend)
     val guidance = guidanceFor(content, item)
     val timing = timingFor(content, typicalTime, dayparts, totalTimed, locale, item)
     val notes = buildNotes(
@@ -229,6 +235,7 @@ fun buildHabitAnalysis(
         loggedDays = logged.size,
         metDays = metDays,
         missDays = missDays,
+        overDays = overDays,
         currentStreak = current,
         bestStreak = best,
         weekdays = weekdays,
@@ -405,7 +412,7 @@ private fun buildNotes(
         if (rate >= content.int("$n.consistency.minRate", 80)) {
             note("consistency", InsightTone.POSITIVE, base + ("rate" to rate))
         } else if (item.goalType == GoalType.MAXIMUM) {
-            val over = logged.count { it.met == false }
+            val over = logged.count { it.over }
             if (over > 0) note("overLimit", InsightTone.CAUTION, base + mapOf("over" to over, "dayWord" to dayWord(content, over)))
         }
     }

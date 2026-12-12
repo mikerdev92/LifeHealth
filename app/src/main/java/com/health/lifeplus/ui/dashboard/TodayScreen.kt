@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.loopFloat
 import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.RingFlame
@@ -578,7 +579,13 @@ private fun ItemCard(
                 )
             }
             items.forEach { item ->
-                ItemRow(item, state.selectedDate, rowIndex, onEvent, phoneAccess)
+                val index = rowIndex
+                // Each row is built only near the screen; the first screenful at once.
+                androidx.compose.runtime.key(item.id) {
+                    OnScreen(eager = index < 6, placeholderHeight = 64.dp) {
+                        ItemRow(item, state.selectedDate, index, onEvent, phoneAccess)
+                    }
+                }
                 rowIndex += 1
             }
         }
@@ -621,7 +628,7 @@ private fun ItemRow(
     )
     val motion = rememberMotionEnabled()
     val infinite = rememberInfiniteTransition(label = "iconPulse")
-    val pulseAnim by infinite.animateFloat(
+    val pulseAnim by infinite.loopFloat(
         initialValue = 0.92f,
         targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
@@ -629,6 +636,7 @@ private fun ItemRow(
             repeatMode = RepeatMode.Reverse,
         ),
         label = "iconPulseScale",
+        rest = 1f,
     )
     // Read inside graphicsLayer only: the pulse redraws the icon without recomposing the row.
     val overPulse = { if (item.aboveGoal && motion) pulseAnim else 1f }

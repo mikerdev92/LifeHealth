@@ -29,6 +29,7 @@ import javax.inject.Inject
 class MainActivity : FragmentActivity() {
     @Inject lateinit var preferencesRepository: PreferencesRepository
     @Inject lateinit var healthContentRepository: HealthContentRepository
+    @Inject lateinit var deviceProfiler: com.health.lifeplus.data.DeviceProfiler
     private var shownLanguage: String? = null
     private val appViewModel: AppViewModel by viewModels()
 
@@ -72,6 +73,8 @@ class MainActivity : FragmentActivity() {
                     themeMode = prefs.themeMode,
                     environment = prefs.environment,
                     ambientEffect = prefs.ambientEffect,
+                    // Until the user picks a level, the device's own recommendation applies.
+                    effects = prefs.effectsLevel ?: deviceProfiler.quickRecommendation().level,
                 ) {
                     LifePlusApp(viewModel = appViewModel)
                 }

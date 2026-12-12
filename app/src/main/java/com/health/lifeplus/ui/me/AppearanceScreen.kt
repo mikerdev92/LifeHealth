@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.me
 
+import androidx.compose.ui.draw.alpha
 import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.LiquidToggle
 import android.Manifest
@@ -131,10 +132,16 @@ fun AppearanceScreen(
         ) }
 
         SectionTitle(stringResource(R.string.appearance_ambient))
+        // The living background runs only on High effects; below that the choice is locked.
+        val ambientAvailable = com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.HIGH
         OnScreen(placeholderHeight = 120.dp) { AmbientEffectPicker(
             selected = prefs.ambientEffect,
             onSelect = viewModel::setAmbientEffect,
+            enabled = ambientAvailable,
         ) }
+
+        SectionTitle(stringResource(R.string.appearance_effects))
+        OnScreen(placeholderHeight = 420.dp) { EffectsSettingsSection() }
 
         SectionTitle(stringResource(R.string.settings_language))
         OnScreen(placeholderHeight = 64.dp) { LanguageRow(index = 0, showHeader = false) }
@@ -175,6 +182,7 @@ fun AppearanceScreen(
 private fun AmbientEffectPicker(
     selected: com.health.lifeplus.data.preferences.AmbientEffect,
     onSelect: (com.health.lifeplus.data.preferences.AmbientEffect) -> Unit,
+    enabled: Boolean = true,
 ) {
     val effects = com.health.lifeplus.data.preferences.AmbientEffect.entries
     Column(
@@ -184,6 +192,14 @@ private fun AmbientEffectPicker(
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .selectableGroup(),
     ) {
+        if (!enabled) {
+            LifeText(
+                stringResource(R.string.appearance_ambient_needs_high),
+                LifePlusType.caption,
+                muted = true,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
         effects.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth()) {
                 pair.forEach { effect ->
@@ -191,6 +207,7 @@ private fun AmbientEffectPicker(
                         label = stringResource(ambientLabel(effect)),
                         selected = effect == selected,
                         onClick = { onSelect(effect) },
+                        enabled = enabled,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -206,12 +223,14 @@ private fun AmbientRadioRow(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = LocalLifePlusColors.current
     Row(
         modifier
+            .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(14.dp))
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

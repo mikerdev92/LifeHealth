@@ -156,6 +156,9 @@ fun Modifier.liquidButton(
     accent: Color? = null,
     press: LiquidPress? = null,
 ): Modifier {
+    if (com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.LOW) {
+        return liquidGlass(shape, accent = accent)
+    }
     val colors = LocalLifePlusColors.current
     val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
     val layer = LocalGlassLayer.current
@@ -167,7 +170,9 @@ fun Modifier.liquidButton(
         Modifier
     }
     val corners = shape as? CornerBasedShape
-    if (!lensSupported || !live || corners == null) {
+    // The lens shader runs per frame on every button: High effects only.
+    val lensLevel = com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.HIGH
+    if (!lensSupported || !live || corners == null || !lensLevel) {
         return this
             .then(pressLayer)
             .liquidGlass(shape, accent = accent)

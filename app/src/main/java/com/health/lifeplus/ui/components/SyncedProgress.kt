@@ -23,6 +23,9 @@ fun rememberSyncedProgress(
     durationMillis: Int = 820,
 ): Float {
     val motion = rememberMotionEnabled()
+    // No animations (Low effects / system off): full from the first frame, so a part is
+    // composed once instead of at 0 and again at 1.
+    if (!motion) return if (ready) 1f else 0f
     val anim = remember(replayKey) { Animatable(0f) }
     var started by rememberSaveable(replayKey) { mutableStateOf(false) }
     LaunchedEffect(ready, replayKey, motion, durationMillis) {

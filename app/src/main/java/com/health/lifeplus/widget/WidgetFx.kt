@@ -50,8 +50,12 @@ object WidgetFx {
     const val FIRE_CORE_MIN = 0.55f
 
     /** + / − button that looks on fire; the click is set on the Glance box around it. */
-    fun fireButton(context: Context, plus: Boolean): RemoteViews =
-        RemoteViews(context.packageName, R.layout.widget_fire_button).apply {
+    fun fireButton(context: Context, plus: Boolean, motion: Boolean = true): RemoteViews =
+        RemoteViews(
+            context.packageName,
+            // Low / Medium: the same fire, painted still (no launcher animations).
+            if (motion) R.layout.widget_fire_button else R.layout.widget_fire_button_still,
+        ).apply {
             setImageViewResource(
                 R.id.widget_fire_glyph,
                 if (plus) R.drawable.widget_fire_glyph_plus else R.drawable.widget_fire_glyph_minus,
@@ -101,12 +105,13 @@ object WidgetFx {
         labelColor: Int,
         labelSp: Float = 11f,
         shineFraction: Float = fraction,
+        motion: Boolean = true,
     ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_ring).apply {
         setProgressBar(R.id.widget_ring_progress, MAX_PROGRESS, progressOf(fraction), false)
         if (tintSupported) {
             setColorStateList(R.id.widget_ring_progress, "setProgressTintList", ColorStateList.valueOf(tint))
         }
-        shine(context, R.id.widget_ring_glint, WidgetRingShine.RING, shineFraction)
+        shine(context, R.id.widget_ring_glint, WidgetRingShine.RING, shineFraction, motion)
         if (label == null) {
             setViewVisibility(R.id.widget_ring_label, View.GONE)
         } else {
@@ -125,12 +130,13 @@ object WidgetFx {
         iconBitmap: android.graphics.Bitmap?,
         sizeDp: Float,
         shineFraction: Float = fraction,
+        motion: Boolean = true,
     ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_tile_ring).apply {
         setProgressBar(R.id.widget_tile_progress, MAX_PROGRESS, progressOf(fraction), false)
         if (tintSupported) {
             setColorStateList(R.id.widget_tile_progress, "setProgressTintList", ColorStateList.valueOf(tint))
         }
-        shine(context, R.id.widget_tile_glint, WidgetRingShine.TILE, shineFraction)
+        shine(context, R.id.widget_tile_glint, WidgetRingShine.TILE, shineFraction, motion)
         when {
             iconRes != null -> setImageViewResource(R.id.widget_tile_icon, iconRes)
             iconBitmap != null -> setImageViewBitmap(R.id.widget_tile_icon, iconBitmap)
@@ -175,9 +181,10 @@ object WidgetFx {
         diameterDp: Float,
         ink: Int,
         muted: Int,
+        motion: Boolean = true,
     ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_summary_ring).apply {
         setProgressBar(R.id.widget_summary_progress, MAX_PROGRESS, progressOf(summary.percent / 100f), false)
-        shine(context, R.id.widget_summary_glint, WidgetRingShine.SUMMARY, summary.percent / 100f)
+        shine(context, R.id.widget_summary_glint, WidgetRingShine.SUMMARY, summary.percent / 100f, motion)
         val scale = (diameterDp / 120f).coerceIn(0.55f, 1.4f)
         setTextViewText(R.id.widget_summary_caption, com.health.lifeplus.data.text.AppText.string(context, R.string.widget_today_progress))
         setTextViewText(
@@ -202,9 +209,16 @@ object WidgetFx {
      * re-sent and this ring's fill step is unchanged, the launcher reuses the running view,
      * so its light keeps going instead of restarting. Only a ring whose step changed restarts.
      */
-    private fun RemoteViews.shine(context: Context, containerId: Int, layouts: IntArray, fraction: Float) {
+    private fun RemoteViews.shine(
+        context: Context,
+        containerId: Int,
+        layouts: IntArray,
+        fraction: Float,
+        motion: Boolean = true,
+    ) {
         removeAllViews(containerId)
-        val layout = WidgetRingShine.layoutFor(layouts, fraction)
+        // The travelling light is a looping effect: High only.
+        val layout = if (motion) WidgetRingShine.layoutFor(layouts, fraction) else null
         if (layout == null) {
             setViewVisibility(containerId, View.GONE)
         } else {

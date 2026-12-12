@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.item
 
+import com.health.lifeplus.ui.components.OnScreen
 import com.health.lifeplus.ui.components.frostedGlass
 import com.health.lifeplus.ui.components.LiquidToggle
 import com.health.lifeplus.ui.components.liquidGlass
@@ -183,13 +184,16 @@ fun EditItemScreen(
                 )
 
                 LifeText(stringResource(R.string.edit_item_icon), LifePlusType.section)
-                HabitIconPicker(
-                    iconKey = state.iconKey,
-                    colorKey = state.colorKey,
-                    onPickGallery = viewModel::importIcon,
-                    onPickCameraFile = viewModel::importIconFile,
-                    onSelectPreset = viewModel::setIconKey,
-                )
+                // The icon grid (many images) is built only while it is on screen.
+                OnScreen(placeholderHeight = 320.dp) {
+                    HabitIconPicker(
+                        iconKey = state.iconKey,
+                        colorKey = state.colorKey,
+                        onPickGallery = viewModel::importIcon,
+                        onPickCameraFile = viewModel::importIconFile,
+                        onSelectPreset = viewModel::setIconKey,
+                    )
+                }
 
                 Row(
                     Modifier.fillMaxWidth(),

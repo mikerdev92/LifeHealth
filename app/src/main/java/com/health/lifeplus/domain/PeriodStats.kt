@@ -24,6 +24,8 @@ data class DayPoint(
     val met: Boolean?,
     /** Share of the day's goal achieved (0..1, capped); null without a record or goal. */
     val completion: Double? = null,
+    /** Past a limit (MAXIMUM) or above a range. */
+    val over: Boolean = false,
 )
 
 data class ItemPeriodStats(
@@ -133,6 +135,7 @@ fun buildPeriodStats(
                 total = total.total,
                 met = goal.met,
                 completion = dayCompletion(total, spec),
+                over = goal.aboveGoal,
             )
         }
         val prevPoints = prevDays.map { day ->

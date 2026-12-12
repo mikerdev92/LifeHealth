@@ -1,5 +1,7 @@
 package com.health.lifeplus.widget
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.ui.components.GlassBackdropHost
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
@@ -29,6 +31,8 @@ import kotlinx.coroutines.withContext
 @AndroidEntryPoint
 class WidgetConfigureActivity : ComponentActivity() {
     @Inject lateinit var widgetRepository: WidgetRepository
+    @Inject lateinit var preferencesRepository: com.health.lifeplus.data.preferences.PreferencesRepository
+    @Inject lateinit var deviceProfiler: com.health.lifeplus.data.DeviceProfiler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,7 +47,9 @@ class WidgetConfigureActivity : ComponentActivity() {
         }
         setResult(RESULT_CANCELED)
         setContent {
-            com.health.lifeplus.data.text.ProvideAppText { LifePlusTheme {
+            com.health.lifeplus.data.text.ProvideAppText {
+                val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(null)
+                LifePlusTheme(effects = prefs?.effectsLevel ?: deviceProfiler.quickRecommendation().level) {
                 LaunchedEffect(appWidgetId) {
                     withContext(Dispatchers.IO) {
                         widgetRepository.provisionInstanceForWidget(appWidgetId)

@@ -65,6 +65,8 @@ data class WidgetRenderState(
     /** Living background effect (the profile's choice, Auto resolved for this widget's scene). */
     val ambientEffect: com.health.lifeplus.data.preferences.AmbientEffect =
         com.health.lifeplus.data.preferences.AmbientEffect.OFF,
+    /** Device-wide Low / Medium / High effects level (same as the app). */
+    val effects: com.health.lifeplus.domain.EffectsLevel = com.health.lifeplus.domain.EffectsLevel.HIGH,
     val dateLabel: String,
     val timeLabel: String,
     val progressPhase: Float = 0f,
@@ -81,6 +83,7 @@ class WidgetRepository @Inject constructor(
     private val dashboardRepository: DashboardRepository,
     private val preferences: PreferencesRepository,
     private val clock: DeviceClock,
+    private val deviceProfiler: com.health.lifeplus.data.DeviceProfiler,
 ) {
     suspend fun activeProfileId(): Long = profilesRepository.ensureActiveProfile()
 
@@ -181,7 +184,11 @@ class WidgetRepository @Inject constructor(
         val nowMs = System.currentTimeMillis()
         val phase = ((nowMs % 2_600L) / 2_600f).coerceIn(0f, 1f)
         val environment = storedWidgetEnvironment(config.palette)
-        val ambient = preferences.preferencesForProfile(profileId).ambientEffect.resolve(environment)
+        val profilePrefs = preferences.preferencesForProfile(profileId)
+        val effects = profilePrefs.effectsLevel ?: deviceProfiler.quickRecommendation().level
+        // The living background runs only on High, as in the app.
+        val ambient = if (effects == com.health.lifeplus.domain.EffectsLevel.HIGH) profilePrefs.ambientEffect.resolve(environment)
+        else com.health.lifeplus.data.preferences.AmbientEffect.OFF
         return WidgetRenderState(
             locked = locked,
             lines = lines,
@@ -190,6 +197,7 @@ class WidgetRepository @Inject constructor(
             opacityPercent = config.opacityPercent,
             environment = environment,
             ambientEffect = ambient,
+            effects = effects,
             showProgress = config.showProgress,
             showDate = config.showDate,
             showActions = config.showActions,

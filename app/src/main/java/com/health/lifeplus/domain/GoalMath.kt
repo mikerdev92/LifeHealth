@@ -55,7 +55,10 @@ fun goalSnapshot(total: DayTotal, spec: GoalSpec): GoalSnapshot {
             } else {
                 total.total / goal
             }
-            GoalSnapshot(fraction = fraction, met = !above, aboveGoal = above)
+            // Met = 100 % of the limit reached (amount ÷ goal), not merely "stayed under":
+            // 1 of 4 cups is 25 %, 4 of 4 is met, 5 of 4 is over the limit (not met).
+            val met = !above && (goal <= GOAL_EPSILON || total.total + GOAL_EPSILON >= goal)
+            GoalSnapshot(fraction = fraction, met = met, aboveGoal = above)
         }
         GoalType.RANGE -> {
             val max = spec.goalMax ?: goal

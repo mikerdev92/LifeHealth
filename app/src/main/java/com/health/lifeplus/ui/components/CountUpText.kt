@@ -38,6 +38,10 @@ fun CountUpText(
     format: (Double) -> String,
 ) {
     val motion = rememberMotionEnabled()
+    if (!motion) {
+        LifeText(text = format(if (ready) target else 0.0), style = style, muted = muted, color = color, modifier = modifier)
+        return
+    }
     val anim = remember(replayKey) { Animatable(0f) }
     var started by rememberSaveable(replayKey) { mutableStateOf(false) }
     var pulse by remember(replayKey) { mutableStateOf(false) }

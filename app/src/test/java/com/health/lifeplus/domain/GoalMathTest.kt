@@ -38,10 +38,14 @@ class GoalMathTest {
 
     @Test
     fun maximumShowsAmountUsedAndAbove() {
+        // 2 of 4 is 50 %: not yet met (met means 100 %).
         val within = goalSnapshot(DayTotal(true, 2.0), GoalSpec(GoalType.MAXIMUM, 4.0))
         assertEquals(0.5, within.fraction!!, 0.001)
-        assertTrue(within.met!!)
+        assertFalse(within.met!!)
         assertFalse(within.aboveGoal)
+        val full = goalSnapshot(DayTotal(true, 4.0), GoalSpec(GoalType.MAXIMUM, 4.0))
+        assertTrue(full.met!!)
+        assertFalse(full.aboveGoal)
         val above = goalSnapshot(DayTotal(true, 5.0), GoalSpec(GoalType.MAXIMUM, 4.0))
         assertEquals(1.25, above.fraction!!, 0.001)
         assertFalse(above.met!!)

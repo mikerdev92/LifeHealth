@@ -29,21 +29,23 @@ import com.health.lifeplus.widget.WidgetFx
 internal fun BoxScope.FireLayers(diameter: Dp) {
     val motion = rememberMotionEnabled()
     val transition = rememberInfiniteTransition(label = "fireButton")
-    val sweep = transition.animateFloat(
+    val sweep = transition.loopFloat(
         0f, 360f, infiniteRepeatable(tween(WidgetFx.FIRE_SWEEP_MS, easing = LinearEasing)), label = "sweep",
     )
-    val hot = transition.animateFloat(
+    val hot = transition.loopFloat(
         360f, 0f, infiniteRepeatable(tween(WidgetFx.FIRE_HOT_MS, easing = LinearEasing)), label = "hot",
     )
-    val glow = transition.animateFloat(
+    val glow = transition.loopFloat(
         WidgetFx.FIRE_GLOW_MIN, 1f,
         infiniteRepeatable(tween(WidgetFx.FIRE_GLOW_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glow",
+        rest = 0.9f,
     )
-    val core = transition.animateFloat(
+    val core = transition.loopFloat(
         WidgetFx.FIRE_CORE_MIN, 1f,
         infiniteRepeatable(tween(WidgetFx.FIRE_CORE_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "core",
+        rest = 0.8f,
     )
     val box = diameter / WidgetFx.FIRE_DISK
     Layer(R.drawable.widget_fire_glow_shape, box) {

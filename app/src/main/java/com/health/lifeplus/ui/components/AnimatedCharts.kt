@@ -129,7 +129,7 @@ private fun ScrollableSeriesChart(
         }
     }
     val infinite = rememberInfiniteTransition(label = "chartShine")
-    val shineRaw by infinite.animateFloat(
+    val shineRaw by infinite.loopFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(

@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.captureBackdrop
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -112,7 +113,7 @@ fun LifePlusShell(
     val screenBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize()) {
         GlassBackdropHost(
-            modifier = Modifier.fillMaxSize().layerBackdrop(screenBackdrop),
+            modifier = Modifier.fillMaxSize().captureBackdrop(screenBackdrop),
             background = { SunsetSky(it) },
         ) {
         when (tab) {

@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.OnScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -120,16 +121,21 @@ fun HabitDetailScreen(
                     )
                 }
                 else -> {
-                    HeroCard(analysis, state.range, viewModel::setRange, locale)
-                    CompletionCard(analysis, Modifier.riseIn(1))
-                    TrendCard(analysis, locale, Modifier.riseIn(2))
-                    CalendarCard(analysis, Modifier.riseIn(3))
-                    TimeOfDayCard(analysis, Modifier.riseIn(4))
-                    WeekdayCard(analysis, locale, Modifier.riseIn(5))
-                    BestTimeCard(analysis, state.reminders, locale, Modifier.riseIn(6))
-                    GuidanceCards(analysis)
-                    state.reference?.let { ReferenceCard(it, Modifier.riseIn(9)) }
-                    NotesCard(analysis.notes)
+                    // Each card is built only near the screen (fewer at once on Low effects).
+                    OnScreen(eager = true) { HeroCard(analysis, state.range, viewModel::setRange, locale) }
+                    OnScreen(eager = true, placeholderHeight = 260.dp) { CompletionCard(analysis, Modifier.riseIn(1)) }
+                    OnScreen(placeholderHeight = 300.dp) { TrendCard(analysis, locale, Modifier.riseIn(2)) }
+                    OnScreen(placeholderHeight = 320.dp) { CalendarCard(analysis, Modifier.riseIn(3)) }
+                    OnScreen(placeholderHeight = 260.dp) { TimeOfDayCard(analysis, Modifier.riseIn(4)) }
+                    OnScreen(placeholderHeight = 220.dp) { WeekdayCard(analysis, locale, Modifier.riseIn(5)) }
+                    OnScreen(placeholderHeight = 240.dp) { BestTimeCard(analysis, state.reminders, locale, Modifier.riseIn(6)) }
+                    OnScreen(placeholderHeight = 420.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { GuidanceCards(analysis) }
+                    }
+                    state.reference?.let { reference ->
+                        OnScreen(placeholderHeight = 280.dp) { ReferenceCard(reference, Modifier.riseIn(9)) }
+                    }
+                    OnScreen(placeholderHeight = 260.dp) { NotesCard(analysis.notes) }
                     LifeText(
                         stringResource(R.string.habit_analysis_source, analysis.guidance.source),
                         LifePlusType.caption,
@@ -263,9 +269,9 @@ private fun CompletionCard(analysis: HabitAnalysis, modifier: Modifier = Modifie
                 StatLine(stringResource(R.string.habit_analysis_best_streak), pluralDays(analysis.bestStreak))
             }
         }
-        if (analysis.item.goalType == GoalType.MAXIMUM && analysis.missDays > 0) {
+        if (analysis.item.goalType == GoalType.MAXIMUM && analysis.overDays > 0) {
             LifeText(
-                stringResource(R.string.habit_analysis_over_days, analysis.missDays),
+                stringResource(R.string.habit_analysis_over_days, analysis.overDays),
                 LifePlusType.caption,
                 color = WarnColor,
             )
@@ -415,12 +421,15 @@ private fun CalendarCard(analysis: HabitAnalysis, modifier: Modifier = Modifier)
     val good = tint
     val bad = WarnColor
     val empty = colors.ink.copy(alpha = 0.08f)
+    val partial = tint.copy(alpha = 0.32f)
     fun fillFor(p: com.health.lifeplus.domain.DayPoint?): Color = when {
         p == null -> Color.Transparent
         !p.hasData -> empty
         !analysis.hasGoal -> good.copy(alpha = 0.75f)
+        p.over -> bad.copy(alpha = 0.75f)
         p.met == true -> good
-        else -> bad.copy(alpha = 0.75f)
+        // Logged but under 100 %: a light shade of the habit colour.
+        else -> partial
     }
     SectionCard(stringResource(R.string.habit_analysis_calendar), "calendar", modifier) {
         if (analysis.days.size > 31) {
@@ -428,12 +437,16 @@ private fun CalendarCard(analysis: HabitAnalysis, modifier: Modifier = Modifier)
         } else {
             MonthGrid(cells, locale, ::fillFor)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             if (analysis.hasGoal) {
                 LegendDot(good, stringResource(R.string.habit_analysis_legend_met))
-                LegendDot(bad.copy(alpha = 0.75f), stringResource(
-                    if (analysis.item.goalType == GoalType.MAXIMUM) R.string.habit_analysis_legend_over else R.string.habit_analysis_legend_missed,
-                ))
+                LegendDot(partial, stringResource(R.string.habit_analysis_legend_missed))
+                if (analysis.item.goalType != GoalType.MINIMUM) {
+                    LegendDot(bad.copy(alpha = 0.75f), stringResource(R.string.habit_analysis_legend_over))
+                }
             } else {
                 LegendDot(good, stringResource(R.string.habit_analysis_legend_logged))
             }

@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class WidgetUnlockActivity : FragmentActivity() {
     @Inject lateinit var preferencesRepository: PreferencesRepository
+    @Inject lateinit var deviceProfiler: com.health.lifeplus.data.DeviceProfiler
     @Inject lateinit var pinManager: PinManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +57,7 @@ class WidgetUnlockActivity : FragmentActivity() {
                 palette = prefs.palette,
                 themeMode = prefs.themeMode,
                 environment = prefs.environment,
+                effects = prefs.effectsLevel ?: deviceProfiler.quickRecommendation().level,
             ) {
                 LockScreen(
                     lockKind = prefs.lockCredentialKind,

@@ -36,6 +36,7 @@ class PreferencesRepository @Inject constructor(
         val WidgetUnlockUntil = longPreferencesKey("widget_unlock_until")
         val LastUnlocked = longPreferencesKey("last_unlocked_epoch")
         val LegacySeeded = booleanPreferencesKey("profile_settings_legacy_seeded")
+        val EffectsLevel = stringPreferencesKey("effects_level")
 
         // Legacy global keys (read only for one-time seed into the first profile)
         val Palette = stringPreferencesKey("palette")
@@ -144,6 +145,7 @@ class PreferencesRepository @Inject constructor(
             stepSyncEnabled = profile.stepSyncEnabled,
             usageStatsSyncEnabled = profile.usageStatsSyncEnabled,
             lastUnlockedEpochMillis = prefs[Keys.LastUnlocked] ?: 0L,
+            effectsLevel = com.health.lifeplus.domain.EffectsLevel.fromStored(prefs[Keys.EffectsLevel]),
         )
     }
 
@@ -253,6 +255,13 @@ class PreferencesRepository @Inject constructor(
         }
     }
 
+    /** Device-wide: the hardware is the same whichever profile is open. */
+    suspend fun setEffectsLevel(level: com.health.lifeplus.domain.EffectsLevel) {
+        context.dataStore.edit { it[Keys.EffectsLevel] = level.name }
+        // Home widgets follow the same level: repaint them now.
+        runCatching { com.health.lifeplus.widget.refreshLifePlusWidgetsNow(context) }
+    }
+
     suspend fun setOnboardingComplete(complete: Boolean) {
         context.dataStore.edit { it[Keys.OnboardingComplete] = complete }
     }
@@ -284,6 +293,7 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setAmbientEffect(effect: AmbientEffect) {
         editActiveProfile { it.copy(ambientEffect = effect) }
+        runCatching { com.health.lifeplus.widget.refreshLifePlusWidgetsNow(context) }
     }
 
     suspend fun setCallAccessEnabled(enabled: Boolean) {

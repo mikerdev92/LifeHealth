@@ -114,8 +114,9 @@ fun OnboardingRoute(
         onBirthYear = viewModel::setBirthYear,
         onBirthMonth = viewModel::setBirthMonth,
         onBirthDay = viewModel::setBirthDay,
-        onEnterDashboard = {
-            viewModel.enterDashboard()
+        onSuccessShown = viewModel::showEffectsSetup,
+        onEnterDashboard = { level ->
+            viewModel.enterDashboard(level)
             onFinished()
         },
     )
@@ -134,7 +135,8 @@ fun OnboardingScreen(
     onBirthYear: (Int) -> Unit,
     onBirthMonth: (Int) -> Unit,
     onBirthDay: (Int) -> Unit,
-    onEnterDashboard: () -> Unit,
+    onSuccessShown: () -> Unit,
+    onEnterDashboard: (com.health.lifeplus.domain.EffectsLevel) -> Unit,
 ) {
     val view = LocalView.current
     SideEffect {
@@ -148,10 +150,12 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(Color.White),
     ) {
-        if (state.phase == ProfileCreatePhase.SUCCESS) {
+        if (state.phase == ProfileCreatePhase.EFFECTS) {
+            EffectsSetupPage(onDone = onEnterDashboard)
+        } else if (state.phase == ProfileCreatePhase.SUCCESS) {
             ProfileSuccess(
                 name = state.name.trim(),
-                onEnterDashboard = onEnterDashboard,
+                onEnterDashboard = onSuccessShown,
             )
         } else {
             ProfileForm(

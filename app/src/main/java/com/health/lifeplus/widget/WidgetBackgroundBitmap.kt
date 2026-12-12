@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
  * widget never make the background flash or shift.
  */
 object WidgetBackgroundBitmap {
-    private data class Key(val resId: Int, val width: Int, val height: Int, val frosted: Boolean)
+    private data class Key(val resId: Int, val width: Int, val height: Int, val blur: Boolean, val lens: Boolean)
 
     @Volatile
     private var cachedRes: Int = 0
@@ -36,7 +36,11 @@ object WidgetBackgroundBitmap {
         targetWidthPx: Int = 0,
         targetHeightPx: Int = 0,
         frosted: Boolean = false,
+        effects: com.health.lifeplus.domain.EffectsLevel = com.health.lifeplus.domain.EffectsLevel.HIGH,
     ): Bitmap {
+        // Low: no blur; High only: the baked liquid-glass lens.
+        val blur = frosted && effects != com.health.lifeplus.domain.EffectsLevel.LOW
+        val lens = effects == com.health.lifeplus.domain.EffectsLevel.HIGH
         val resId = environmentBackgroundRes(environment)
         synchronized(this) {
             val base = baseBitmap(context, resId)
@@ -47,13 +51,13 @@ object WidgetBackgroundBitmap {
             val down = min(1f, OUT_SIDE / longest)
             val width = (requestedW * down).roundToInt().coerceAtLeast(1)
             val height = (requestedH * down).roundToInt().coerceAtLeast(1)
-            val key = Key(resId, width, height, frosted)
+            val key = Key(resId, width, height, blur, lens)
             cachedOut[key]?.let { if (!it.isRecycled) return it }
 
             val out = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
             val canvas = Canvas(out)
             val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-            if (frosted) {
+            if (blur) {
                 // Frosted: blur a small copy properly, then scale it up smoothly.
                 val fDown = min(1f, FROST_SIDE / longest)
                 val fw = (requestedW * fDown).roundToInt().coerceAtLeast(1)
@@ -68,7 +72,7 @@ object WidgetBackgroundBitmap {
             }
             // Liquid glass slab: lens bevel, dispersion and rim highlights, baked once.
             val unit = context.resources.displayMetrics.density * down
-            WidgetGlassLens.apply(out, cornerPx = WIDGET_CORNER_DP * unit, unit = unit)
+            if (lens) WidgetGlassLens.apply(out, cornerPx = WIDGET_CORNER_DP * unit, unit = unit)
             cachedOut[key] = out
             return out
         }

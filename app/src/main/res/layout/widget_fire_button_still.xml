@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Still fire step button for Low / Medium effects: the same art as widget_fire_button,
+     painted once with no launcher-driven animations. Disk = 80% of the box (WidgetFx.FIRE_DISK). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/widget_fire_sweep"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_fire_sweep_shape"
+        android:importantForAccessibility="no" />
+    <ImageView
+        android:id="@+id/widget_fire_glyph"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:importantForAccessibility="no" />
+</FrameLayout>

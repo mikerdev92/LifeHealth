@@ -115,7 +115,8 @@ class LifePlusWidget : GlanceAppWidget() {
                     val old = from[line.itemId] ?: return@any false
                     kotlin.math.abs(old - line.barFraction) > 0.002f
                 }
-                if (moved && !next.locked && !shown.locked) {
+                // Low: jump straight to the new value (one render instead of an eased series).
+                if (moved && !next.locked && !shown.locked && next.effects != com.health.lifeplus.domain.EffectsLevel.LOW) {
                     val start = android.os.SystemClock.uptimeMillis()
                     while (true) {
                         val t = ((android.os.SystemClock.uptimeMillis() - start) / BAR_EASE_MS.toFloat())
@@ -136,7 +137,9 @@ class LifePlusWidget : GlanceAppWidget() {
                 shown = next
             }
             GlanceTheme {
-                WidgetContent(shown)
+                androidx.compose.runtime.CompositionLocalProvider(LocalWidgetEffects provides shown.effects) {
+                    WidgetContent(shown)
+                }
             }
         }
     }
@@ -146,7 +149,7 @@ class LifePlusWidget : GlanceAppWidget() {
         val context = LocalContext.current
         val glanceSize = LocalSize.current
         val density = context.resources.displayMetrics.density
-        val colors = widgetPaletteColors(state.environment, state.style)
+        val colors = widgetPaletteColors(state.environment, effectiveWidgetStyle(state.style, state.effects))
         val alpha = state.opacityPercent.coerceIn(40, 100) / 100f
         val bg = colors.background.copy(alpha = colors.background.alpha * alpha)
         val widthDp = glanceSize.width.value
@@ -169,6 +172,7 @@ class LifePlusWidget : GlanceAppWidget() {
                 targetWidthPx = (widthDp * density).toInt().coerceAtLeast(1),
                 targetHeightPx = (heightDp * density).toInt().coerceAtLeast(1),
                 frosted = bucket == WidgetLayoutSize.SMALL,
+                effects = state.effects,
             )
             Image(
                 provider = ImageProvider(backgroundBitmap),
@@ -214,8 +218,14 @@ class LifePlusWidget : GlanceAppWidget() {
             targetWidthPx = (w * density).toInt().coerceAtLeast(1),
             targetHeightPx = (h * density).toInt().coerceAtLeast(1),
             frosted = true,
+            effects = state.effects,
         )
-        val frost = if (state.environment.usesDarkTheme) Color(0x66000000) else Color(0x73FFFFFF)
+        // Low has no blur, so a denser veil keeps the padlock readable over the sharp picture.
+        val low = state.effects == com.health.lifeplus.domain.EffectsLevel.LOW
+        val frost = when {
+            state.environment.usesDarkTheme -> if (low) Color(0xB3000000) else Color(0x66000000)
+            else -> if (low) Color(0xC7FFFFFF) else Color(0x73FFFFFF)
+        }
         val lockDp = (shortSide * 0.34f).coerceIn(22f, 56f)
         val roomy = w >= 160f && h >= 140f
         Box(
@@ -454,6 +464,7 @@ class LifePlusWidget : GlanceAppWidget() {
                         labelColor = ink,
                         labelSp = (metrics.ringDp * 0.24f).coerceIn(8f, 12f),
                         shineFraction = line.shineFraction,
+                        motion = widgetMotion(),
                     ),
                     modifier = GlanceModifier.size(metrics.ringDp.dp),
                 )
@@ -468,7 +479,7 @@ class LifePlusWidget : GlanceAppWidget() {
             ?: WidgetGeometry.customIcon(context, line.iconKey, sizeDp)?.let { ImageProvider(it) }
             ?: ImageProvider(R.drawable.ic_widget_logo)
         Box(modifier = GlanceModifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
-            if (halo) {
+            if (halo && widgetMotion()) {
                 // Breathing glow (launcher-animated) behind the icon art.
                 AndroidRemoteViews(
                     remoteViews = WidgetFx.halo(context, tint),
@@ -497,7 +508,7 @@ class LifePlusWidget : GlanceAppWidget() {
                 remoteViews = WidgetFx.bar(context, line.barFraction, tint),
                 modifier = GlanceModifier.fillMaxSize(),
             )
-            if (fillDp >= 6f) {
+            if (fillDp >= 6f && widgetMotion()) {
                 // Light sweeping along the filled part (launcher-animated).
                 AndroidRemoteViews(
                     remoteViews = WidgetFx.sheen(context),
@@ -527,7 +538,7 @@ class LifePlusWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AndroidRemoteViews(
-                remoteViews = WidgetFx.summaryRing(ctx, summary, ringDp, ink.toArgb(), muted.toArgb()),
+                remoteViews = WidgetFx.summaryRing(ctx, summary, ringDp, ink.toArgb(), muted.toArgb(), motion = widgetMotion()),
                 modifier = GlanceModifier.size(ringDp.dp),
             )
             Spacer(GlanceModifier.width(14.dp))
@@ -591,6 +602,7 @@ class LifePlusWidget : GlanceAppWidget() {
                         iconBitmap = WidgetGeometry.customIcon(ctx, line.iconKey, m.iconDp),
                         sizeDp = m.ringDp,
                         shineFraction = line.shineFraction,
+                        motion = widgetMotion(),
                     ),
                     modifier = GlanceModifier.size(m.ringDp.dp),
                 )
@@ -675,12 +687,23 @@ class LifePlusWidget : GlanceAppWidget() {
                 ),
         ) {
             AndroidRemoteViews(
-                remoteViews = WidgetFx.fireButton(context, plus),
+                remoteViews = WidgetFx.fireButton(context, plus, motion = widgetMotion()),
                 modifier = GlanceModifier.fillMaxSize(),
             )
         }
     }
 }
+
+/** Effects level of the widget being composed (provided from its render state). */
+internal val LocalWidgetEffects = androidx.compose.runtime.staticCompositionLocalOf { com.health.lifeplus.domain.EffectsLevel.HIGH }
+
+/** Launcher-run loops (shine, sheen, halo, fire): High only, as in the app. */
+@Composable
+private fun widgetMotion(): Boolean = LocalWidgetEffects.current == com.health.lifeplus.domain.EffectsLevel.HIGH
+
+/** Low has no glass: the panel is always solid, whatever style was chosen. */
+internal fun effectiveWidgetStyle(style: WidgetSurfaceStyle, effects: com.health.lifeplus.domain.EffectsLevel): WidgetSurfaceStyle =
+    if (effects == com.health.lifeplus.domain.EffectsLevel.LOW) WidgetSurfaceStyle.SOLID else style
 
 private fun habitTint(line: WidgetItemLine): Int =
     (if (line.aboveGoal) itemColor("coral") else itemColor(line.colorKey)).toArgb()

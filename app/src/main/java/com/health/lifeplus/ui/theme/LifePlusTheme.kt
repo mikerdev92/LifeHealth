@@ -13,6 +13,9 @@ val LocalAppEnvironment = staticCompositionLocalOf { AppEnvironment.LIGHT }
 /** The living background effect to draw (already resolved from AUTO). */
 val LocalAmbientEffect = staticCompositionLocalOf { AmbientEffect.SHINE }
 
+/** Glass and animation level (Settings › Appearance); read by glass, motion and the living background. */
+val LocalEffectsLevel = staticCompositionLocalOf { com.health.lifeplus.domain.EffectsLevel.HIGH }
+
 /** The profile's own choice (may be AUTO), e.g. for the widget preview's own scene. */
 val LocalAmbientChoice = staticCompositionLocalOf { AmbientEffect.AUTO }
 
@@ -23,6 +26,7 @@ fun LifePlusTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     environment: AppEnvironment = AppEnvironment.LIGHT,
     ambientEffect: AmbientEffect = AmbientEffect.AUTO,
+    effects: com.health.lifeplus.domain.EffectsLevel = com.health.lifeplus.domain.EffectsLevel.HIGH,
     content: @Composable () -> Unit,
 ) {
     // Appearance owns light/dark so system dark mode cannot force light ink
@@ -34,6 +38,7 @@ fun LifePlusTheme(
         LocalAppEnvironment provides environment,
         LocalAmbientEffect provides ambientEffect.resolve(environment),
         LocalAmbientChoice provides ambientEffect,
+        LocalEffectsLevel provides effects,
     ) {
         content()
     }

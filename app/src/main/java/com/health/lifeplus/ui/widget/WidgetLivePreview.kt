@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.widget
 
+import com.health.lifeplus.ui.components.loopFloat
 import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -86,6 +87,8 @@ private class FxClock(
     val hotDeg: State<Float>,
     val fireGlow: State<Float>,
     val fireCore: State<Float>,
+    /** High effects: loops shown. Otherwise the preview is still, like the home widget. */
+    val motion: Boolean = true,
 )
 
 /** Launchers cannot load app font files in widgets, so the widget and preview both use system sans. */
@@ -109,45 +112,49 @@ fun WidgetLivePreview(state: WidgetRenderState, widthDp: Float, heightDp: Float,
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
     val transition = rememberInfiniteTransition(label = "widgetFx")
+    // Loops run on High only, exactly like the home widget.
+    val previewMotion = com.health.lifeplus.ui.components.rememberAmbientMotion()
     val fx = FxClock(
-        glintDeg = transition.animateFloat(
-            0f, 360f, infiniteRepeatable(tween(WidgetFx.GLINT_MS, easing = LinearEasing)), label = "glint",
+        glintDeg = transition.loopFloat(
+            0f, 360f, infiniteRepeatable(tween(WidgetFx.GLINT_MS, easing = LinearEasing)), label = "glint", enabled = previewMotion,
         ),
-        haloScale = transition.animateFloat(
+        haloScale = transition.loopFloat(
             WidgetFx.HALO_MIN_SCALE, 1f,
             infiniteRepeatable(tween(WidgetFx.HALO_MS / 2, easing = LinearEasing), RepeatMode.Reverse),
-            label = "halo",
+            label = "halo", enabled = previewMotion,
         ),
-        sheen = transition.animateFloat(
-            0f, 1f, infiniteRepeatable(tween(WidgetFx.SHEEN_MS, easing = LinearEasing)), label = "sheen",
+        sheen = transition.loopFloat(
+            0f, 1f, infiniteRepeatable(tween(WidgetFx.SHEEN_MS, easing = LinearEasing)), label = "sheen", enabled = previewMotion,
         ),
-        fireDeg = transition.animateFloat(
-            0f, 360f, infiniteRepeatable(tween(WidgetFx.FIRE_SWEEP_MS, easing = LinearEasing)), label = "fire",
+        fireDeg = transition.loopFloat(
+            0f, 360f, infiniteRepeatable(tween(WidgetFx.FIRE_SWEEP_MS, easing = LinearEasing)), label = "fire", enabled = previewMotion,
         ),
-        hotDeg = transition.animateFloat(
-            360f, 0f, infiniteRepeatable(tween(WidgetFx.FIRE_HOT_MS, easing = LinearEasing)), label = "hot",
+        hotDeg = transition.loopFloat(
+            360f, 0f, infiniteRepeatable(tween(WidgetFx.FIRE_HOT_MS, easing = LinearEasing)), label = "hot", enabled = previewMotion,
         ),
-        fireGlow = transition.animateFloat(
+        fireGlow = transition.loopFloat(
             WidgetFx.FIRE_GLOW_MIN, 1f,
             infiniteRepeatable(tween(WidgetFx.FIRE_GLOW_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "fireGlow",
+            label = "fireGlow", enabled = previewMotion,
         ),
-        fireCore = transition.animateFloat(
+        fireCore = transition.loopFloat(
             WidgetFx.FIRE_CORE_MIN, 1f,
             infiniteRepeatable(tween(WidgetFx.FIRE_CORE_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "fireCore",
+            label = "fireCore", enabled = previewMotion,
         ),
+        motion = previewMotion,
     )
-    val palette = widgetPaletteColors(state.environment, state.style)
+    val palette = widgetPaletteColors(state.environment, com.health.lifeplus.widget.effectiveWidgetStyle(state.style, state.effects))
     val veil = palette.background.copy(alpha = palette.background.alpha * state.opacityPercent.coerceIn(40, 100) / 100f)
     val bucket = WidgetGeometry.bucket(widthDp, heightDp)
-    val background = remember(state.environment, widthDp, heightDp, bucket) {
+    val background = remember(state.environment, widthDp, heightDp, bucket, state.effects) {
         WidgetBackgroundBitmap.render(
             context,
             state.environment,
             (widthDp * density).toInt(),
             (heightDp * density).toInt(),
             frosted = bucket == WidgetLayoutSize.SMALL,
+            effects = state.effects,
         ).asImageBitmap()
     }
     val theme = remember(state.environment) {
@@ -513,7 +520,7 @@ private fun iconPainter(line: WidgetItemLine, sizeDp: Float): Painter {
 private fun PreviewIcon(line: WidgetItemLine, sizeDp: Float, tint: Color, fx: FxClock) {
     val haloTint = if (TINT_SUPPORTED) tint else Color.White
     Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
-        Box(
+        if (fx.motion) Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -574,6 +581,7 @@ private fun PreviewRing(
  */
 @Composable
 private fun BoxScope.Glint(fx: FxClock, fraction: Float, innerRatio: Float, thicknessRatio: Float) {
+    if (!fx.motion) return
     val steps = com.health.lifeplus.widget.WidgetRingShine.STEPS
     val step = (fraction.coerceIn(0f, 1f) * steps + 0.001f).toInt()
     if (step <= 0) return
@@ -624,7 +632,7 @@ private fun PreviewBar(fraction: Float, tint: Color, widthDp: Float, fx: FxClock
                             Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.Transparent)),
                             size = size.copy(height = (size.height - 2.dp.toPx()).coerceAtLeast(0f)),
                         )
-                        if (fillDp < 6f) return@drawBehind
+                        if (fillDp < 6f || !fx.motion) return@drawBehind
                         val w = size.width * fx.sheen.value
                         if (w > 1f) {
                             drawRect(
@@ -656,10 +664,15 @@ private fun StepButtonImage(plus: Boolean, enabled: Boolean, sizeDp: Float, fx: 
             )
             return@Box
         }
-        FireLayer(R.drawable.widget_fire_glow_shape) { val s = fx.fireGlow.value; scaleX = s; scaleY = s }
-        FireLayer(R.drawable.widget_fire_sweep_shape) { rotationZ = fx.fireDeg.value }
-        FireLayer(R.drawable.widget_fire_hot_shape) { rotationZ = fx.hotDeg.value }
-        FireLayer(R.drawable.widget_fire_core_shape) { val s = fx.fireCore.value; scaleX = s; scaleY = s }
+        if (fx.motion) {
+            FireLayer(R.drawable.widget_fire_glow_shape) { val s = fx.fireGlow.value; scaleX = s; scaleY = s }
+            FireLayer(R.drawable.widget_fire_sweep_shape) { rotationZ = fx.fireDeg.value }
+            FireLayer(R.drawable.widget_fire_hot_shape) { rotationZ = fx.hotDeg.value }
+            FireLayer(R.drawable.widget_fire_core_shape) { val s = fx.fireCore.value; scaleX = s; scaleY = s }
+        } else {
+            // Mirrors widget_fire_button_still: the fire disk, painted once.
+            FireLayer(R.drawable.widget_fire_sweep_shape) {}
+        }
         Image(
             painterResource(if (plus) R.drawable.widget_fire_glyph_plus else R.drawable.widget_fire_glyph_minus),
             contentDescription = if (plus) "+" else "−",

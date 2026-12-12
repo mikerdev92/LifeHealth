@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.components
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -63,6 +64,10 @@ fun GlowProgressRing(
     trackColor: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
+    if (com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.LOW) {
+        LowRing(fraction, color, modifier, centerColor, centerAlpha, gradient, gradientAbsolute, strokeRatio, trackColor, content)
+        return
+    }
     val motion = rememberMotionEnabled()
     val colors = LocalLifePlusColors.current
     val fill = trackColor
@@ -84,7 +89,7 @@ fun GlowProgressRing(
         bounce.animateTo(1f, spring(dampingRatio = 0.32f, stiffness = 320f))
     }
     val infinite = rememberInfiniteTransition(label = "ringShine")
-    val shine by infinite.animateFloat(
+    val shine by infinite.loopFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -93,7 +98,7 @@ fun GlowProgressRing(
         ),
         label = "ringShineSweep",
     )
-    val spin by infinite.animateFloat(
+    val spin by infinite.loopFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -102,7 +107,7 @@ fun GlowProgressRing(
         ),
         label = "ringFlameSpin",
     )
-    val flicker by infinite.animateFloat(
+    val flicker by infinite.loopFloat(
         initialValue = 0f,
         targetValue = (PI * 2).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -254,4 +259,54 @@ fun GlowProgressRing(
         }
         content()
     }
+}
+
+/**
+ * Low effects: the ring is painted by its own box (no canvas child, no graphics layer, no
+ * flame, halo, shine or bounce); only [content] is a child.
+ */
+@Composable
+private fun LowRing(
+    fraction: Float,
+    color: Color,
+    modifier: Modifier,
+    centerColor: Color?,
+    centerAlpha: Float,
+    gradient: List<Color>?,
+    gradientAbsolute: Boolean,
+    strokeRatio: Float,
+    trackColor: Color?,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val colors = LocalLifePlusColors.current
+    val base = centerColor ?: colors.glass
+    val fill = trackColor ?: base.copy(alpha = base.alpha * centerAlpha)
+    val track = colors.track
+    val sweep = 360f * fraction.coerceIn(0f, 1f)
+    Box(
+        modifier.drawBehind {
+            val stroke = size.minDimension * strokeRatio
+            val diameter = size.minDimension - stroke * 1.8f
+            val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+            val arc = Size(diameter, diameter)
+            drawCircle(fill, radius = diameter / 2f - stroke * 0.55f)
+            drawArc(track, -90f, 360f, false, topLeft, arc, style = Stroke(stroke))
+            if (sweep > 0.5f) {
+                val list = gradient?.takeIf { it.size >= 2 }
+                val stroked = Stroke(stroke, cap = StrokeCap.Round)
+                if (list != null) {
+                    val span = if (gradientAbsolute) 1f else (sweep / 360f).coerceIn(0.02f, 1f)
+                    val stops = list.mapIndexed { i, c -> (span * i / list.lastIndex) to c }.toMutableList()
+                    if (span < 1f) stops.add(1f to list.last())
+                    rotate(-90f) {
+                        drawArc(Brush.sweepGradient(*stops.toTypedArray(), center = center), 0f, sweep, false, topLeft, arc, style = stroked)
+                    }
+                } else {
+                    drawArc(color, -90f, sweep, false, topLeft, arc, style = stroked)
+                }
+            }
+        },
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
 }

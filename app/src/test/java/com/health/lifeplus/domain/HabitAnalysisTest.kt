@@ -44,6 +44,18 @@ class HabitAnalysisTest {
     }
 
     @Test
+    fun limitDaysAreMetOnlyAtOneHundredPercentAndOverIsSeparate() {
+        // Limit 4 cups: 1 (25 %), 2 (50 %), 4 (met), 6 (over the limit).
+        val coffee = water().copy(builtInKey = "coffee", goal = 4.0, goalType = GoalType.MAXIMUM)
+        val records = listOf(rec(-3, 1.0, 9), rec(-2, 2.0, 9), rec(-1, 4.0, 9), rec(0, 6.0, 9))
+        val a = buildHabitAnalysis(coffee, records, AnalysisRange.WEEK, today, Locale.US, TestContent.bundled)
+        assertEquals(1, a.metDays)
+        assertEquals(1, a.overDays)
+        assertEquals(listOf(false, false, true, false), a.days.takeLast(4).map { it.met })
+        assertEquals(listOf(false, false, false, true), a.days.takeLast(4).map { it.over })
+    }
+
+    @Test
     fun todayNotYetLoggedKeepsStreak() {
         val records = (1..4).map { rec(-it, 8.0, 9) }
         val a = buildHabitAnalysis(water(), records, AnalysisRange.WEEK, today, Locale.US, TestContent.bundled)

@@ -36,7 +36,8 @@ import kotlin.random.Random
 @Composable
 fun LivingAtmosphere(effect: AmbientEffect, colors: LifePlusColors, dark: Boolean, modifier: Modifier = Modifier) {
     if (effect == AmbientEffect.OFF || effect == AmbientEffect.AUTO) return
-    if (!rememberMotionEnabled()) return
+    // Redraws the whole screen every frame: High effects only.
+    if (!rememberAmbientMotion()) return
     val seconds = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }

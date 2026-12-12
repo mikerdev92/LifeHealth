@@ -1,5 +1,8 @@
 package com.health.lifeplus.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.health.lifeplus.domain.EffectsLevel
+import com.health.lifeplus.ui.theme.LocalEffectsLevel
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,10 +42,10 @@ class OnScreenTest {
     @get:Rule val rule = createComposeRule()
     private lateinit var scroll: ScrollState
 
-    private fun page() {
+    private fun page(level: EffectsLevel = EffectsLevel.HIGH) {
         rule.setContent {
             scroll = rememberScrollState()
-            Column(
+            CompositionLocalProvider(LocalEffectsLevel provides level) { Column(
                 Modifier.fillMaxSize().verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -54,7 +57,7 @@ class OnScreenTest {
                         }
                     }
                 }
-            }
+            } }
         }
         rule.waitForIdle()
     }
@@ -90,6 +93,22 @@ class OnScreenTest {
         rule.onNodeWithTag("part11").assertDoesNotExist()
         rule.onNodeWithTag("part0").assertExists()
         rule.onNodeWithTag("taps0", useUnmergedTree = true).assertTextEquals("2")
+    }
+
+    @Test
+    fun lowEffectsBuildsOnePartPerFrameAndKeepsTheSameRules() {
+        page(EffectsLevel.LOW)
+        rule.onNodeWithTag("part0").assertExists()
+        rule.onNodeWithTag("part2").assertExists()
+        rule.onNodeWithTag("part3").assertDoesNotExist()
+        assertTrue("built ${OnScreenStats.built}", OnScreenStats.built in 2..3)
+
+        rule.onNodeWithTag("part0").performClick()
+        scrollTo(scroll.maxValue)
+        rule.onNodeWithTag("part0").assertDoesNotExist()
+        rule.onNodeWithTag("part11").assertExists()
+        scrollTo(0)
+        rule.onNodeWithTag("taps0", useUnmergedTree = true).assertTextEquals("1")
     }
 
     @Test

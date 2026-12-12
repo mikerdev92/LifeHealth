@@ -19,6 +19,9 @@ enum class ProfileCreatePhase {
     FORM,
     SAVING,
     SUCCESS,
+
+    /** After the first profile: pick glass / animation level from the device check. */
+    EFFECTS,
 }
 
 data class OnboardingUiState(
@@ -111,8 +114,11 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun enterDashboard() {
+    fun showEffectsSetup() = _state.update { it.copy(phase = ProfileCreatePhase.EFFECTS) }
+
+    fun enterDashboard(effects: com.health.lifeplus.domain.EffectsLevel? = null) {
         viewModelScope.launch {
+            if (effects != null) preferences.setEffectsLevel(effects)
             preferences.setOnboardingComplete(true)
         }
     }

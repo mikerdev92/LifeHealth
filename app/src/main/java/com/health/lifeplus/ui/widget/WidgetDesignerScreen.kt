@@ -1,5 +1,9 @@
 package com.health.lifeplus.ui.widget
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.draw.alpha
+import com.health.lifeplus.ui.components.loopFloat
 import com.health.lifeplus.ui.components.OnScreen
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -165,11 +169,19 @@ fun WidgetDesignerScreen(
                 )
 
                 LifeText(stringResource(R.string.widget_style), LifePlusType.section)
+                // Low effects have no glass: the widget is always Solid, so the choice is locked.
+                val effectsLevel = com.health.lifeplus.ui.theme.LocalEffectsLevel.current
+                val styleAvailable = effectsLevel != com.health.lifeplus.domain.EffectsLevel.LOW
+                val shownStyle = com.health.lifeplus.widget.effectiveWidgetStyle(state.style, effectsLevel)
                 FullWidthChoices(
                     WidgetSurfaceStyle.entries.map { style ->
-                        WidthChoice(styleLabel(style), state.style == style) { viewModel.setStyle(style) }
+                        WidthChoice(styleLabel(style), shownStyle == style) { viewModel.setStyle(style) }
                     },
+                    enabled = styleAvailable,
                 )
+                if (!styleAvailable) {
+                    LifeText(stringResource(R.string.widget_style_needs_glass), LifePlusType.caption, muted = true)
+                }
 
                 LifeText(stringResource(R.string.widget_theme), LifePlusType.section)
                 OnScreen(placeholderHeight = 110.dp) { WidgetThemeRow(
@@ -561,7 +573,22 @@ private fun ItemToggleButton(selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FullWidthChoices(options: List<WidthChoice>, stacked: Boolean = false) {
+private fun FullWidthChoices(options: List<WidthChoice>, stacked: Boolean = false, enabled: Boolean = true) {
+    if (!enabled) {
+        // Locked: dimmed, and taps do nothing.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .alpha(0.4f)
+                .semantics { disabled() },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { option ->
+                CompactChip(label = option.label, filled = option.selected, onClick = {}, modifier = Modifier.weight(1f))
+            }
+        }
+        return
+    }
     if (stacked) {
         Column(
             Modifier.fillMaxWidth(),
@@ -677,7 +704,7 @@ private fun ShimmerProgress(
         animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
         label = "widgetProgress",
     )
-    val sheen by rememberInfiniteTransition(label = "widgetSheen").animateFloat(
+    val sheen by rememberInfiniteTransition(label = "widgetSheen").loopFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -685,6 +712,7 @@ private fun ShimmerProgress(
             repeatMode = RepeatMode.Restart,
         ),
         label = "widgetSheenShift",
+        enabled = com.health.lifeplus.ui.components.rememberMotionEnabled(),
     )
     Box(
         modifier
@@ -716,8 +744,9 @@ private fun WidgetPreviewCard(state: WidgetDesignerState) {
     val colors = LocalLifePlusColors.current
     val shape = RoundedCornerShape(22.dp)
     val ambientChoice = com.health.lifeplus.ui.theme.LocalAmbientChoice.current
+    val effectsLevel = com.health.lifeplus.ui.theme.LocalEffectsLevel.current
     // Built once per setting/data change; the preview animates without rebuilding it.
-    val renderState = remember(state, ambientChoice) {
+    val renderState = remember(state, ambientChoice, effectsLevel) {
         com.health.lifeplus.widget.WidgetRenderState(
             locked = false,
             lines = state.lines,
@@ -725,7 +754,10 @@ private fun WidgetPreviewCard(state: WidgetDesignerState) {
             style = state.style,
             opacityPercent = state.opacityPercent,
             environment = state.environment,
-            ambientEffect = ambientChoice.resolve(state.environment),
+            // Same rules as the home widget: living background on High only.
+            ambientEffect = if (effectsLevel == com.health.lifeplus.domain.EffectsLevel.HIGH) ambientChoice.resolve(state.environment)
+            else com.health.lifeplus.data.preferences.AmbientEffect.OFF,
+            effects = effectsLevel,
             showProgress = state.showProgress,
             showDate = state.showDate,
             showActions = state.showActions,

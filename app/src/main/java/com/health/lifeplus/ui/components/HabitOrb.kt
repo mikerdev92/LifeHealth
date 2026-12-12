@@ -1,5 +1,12 @@
 package com.health.lifeplus.ui.components
 
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -39,6 +46,27 @@ fun HabitOrb(
     val art = brandIconRes(iconKey)
     val customPainter = remember(iconKey) {
         HabitIcons.decodeBitmap(context, iconKey)?.asImageBitmap()?.let { BitmapPainter(it) }
+    }
+    if (com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.LOW && (customPainter != null || art != null)) {
+        // Low effects: one node paints the icon (no image child, gradient or graphics layer).
+        val painter = customPainter ?: painterResource(art!!)
+        val round = customPainter != null
+        val dim = if (dimWhenUnselected && !selected) 0.55f else 1f
+        Box(
+            modifier
+                .size(diameter)
+                .drawBehind {
+                    val s = size.minDimension * (if (dimWhenUnselected && !selected) 0.81f else 0.92f)
+                    val off = Offset((size.width - s) / 2f, (size.height - s) / 2f)
+                    if (round) {
+                        val path = Path().apply { addOval(Rect(off, Size(s, s))) }
+                        clipPath(path) { translate(off.x, off.y) { with(painter) { draw(Size(s, s), alpha = dim) } } }
+                    } else {
+                        translate(off.x, off.y) { with(painter) { draw(Size(s, s), alpha = dim) } }
+                    }
+                },
+        )
+        return
     }
     val pick by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,

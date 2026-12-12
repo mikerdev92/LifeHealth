@@ -1,5 +1,6 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.loopFloat
 import com.health.lifeplus.ui.components.OnScreen
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -112,7 +113,7 @@ fun FancyPageTitle(
     val dark = environment?.usesDarkTheme ?: colors.isDarkUi()
     val motion = rememberMotionEnabled()
     val transition = rememberInfiniteTransition(label = "titleFlow")
-    val flow by transition.animateFloat(
+    val flow by transition.loopFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -120,6 +121,7 @@ fun FancyPageTitle(
             repeatMode = RepeatMode.Reverse,
         ),
         label = "titleFlowX",
+        rest = 0.3f,
     )
     val look = titleLook(environment ?: LocalAppEnvironment.current, dark)
     val palette = look.colors
@@ -193,7 +195,7 @@ fun FancyPageTitle(
 fun ShiningSproutLogo(modifier: Modifier = Modifier) {
     val motion = rememberMotionEnabled()
     val transition = rememberInfiniteTransition(label = "logoShine")
-    val shine by transition.animateFloat(
+    val shine by transition.loopFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -201,8 +203,9 @@ fun ShiningSproutLogo(modifier: Modifier = Modifier) {
             repeatMode = RepeatMode.Restart,
         ),
         label = "shineSweep",
+        rest = 0.35f,
     )
-    val pulse by transition.animateFloat(
+    val pulse by transition.loopFloat(
         initialValue = 0.96f,
         targetValue = 1.05f,
         animationSpec = infiniteRepeatable(
@@ -210,6 +213,7 @@ fun ShiningSproutLogo(modifier: Modifier = Modifier) {
             repeatMode = RepeatMode.Reverse,
         ),
         label = "logoPulse",
+        rest = 1f,
     )
     // Read only while drawing (lambdas), so each frame redraws without recomposing.
     val scale = { if (motion) pulse else 1f }

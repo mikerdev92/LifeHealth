@@ -111,6 +111,8 @@ data class UserPreferences(
     val stepSyncEnabled: Boolean = false,
     val usageStatsSyncEnabled: Boolean = false,
     val lastUnlockedEpochMillis: Long = 0L,
+    /** Glass / animation level for this device; null until chosen (the recommendation applies). */
+    val effectsLevel: com.health.lifeplus.domain.EffectsLevel? = null,
 ) {
     fun hasAppLock(): Boolean = pinHash != null || patternHash != null
 
