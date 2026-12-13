@@ -1,5 +1,8 @@
 package com.health.lifeplus.ui.widget
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.draw.alpha
@@ -35,10 +38,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +97,13 @@ fun WidgetDesignerScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = LocalLifePlusColors.current
     val context = LocalContext.current
+    val pinScope = androidx.compose.runtime.rememberCoroutineScope()
+    // What the live preview draws, kept so "Add to Home screen" can send that same picture.
+    val previewLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    // Last picture of the live preview taken while it was on screen, and the design it shows.
+    val previewShot = remember { PreviewShot() }
+    val ambientChoice = com.health.lifeplus.ui.theme.LocalAmbientChoice.current
+    val effectsLevel = com.health.lifeplus.ui.theme.LocalEffectsLevel.current
     val canPin = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
         AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
     val scroll = rememberScrollState()
@@ -127,7 +139,7 @@ fun WidgetDesignerScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
             LifeText(stringResource(R.string.widget_preview), LifePlusType.section)
-            OnScreen(eager = true) { WidgetPreviewCard(state) }
+            OnScreen(eager = true) { WidgetPreviewCard(state, previewLayer, previewShot) }
 
                 LifeText(stringResource(R.string.widget_layout), LifePlusType.section)
                 FullWidthChoices(
@@ -253,7 +265,10 @@ fun WidgetDesignerScreen(
                     CompactChip(
                         label = stringResource(R.string.widget_add_home),
                         filled = false,
-                        onClick = { requestPinWidget(context) },
+                        onClick = {
+                            val design = designerRenderState(state, ambientChoice, effectsLevel)
+                            pinScope.launch { requestPinWidget(context, previewLayer, previewShot, design) }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         compact = true,
                     )
@@ -651,13 +666,66 @@ private fun WidgetThemeRow(
 }
 
 @Composable
-private fun WidgetPreviewCard(state: WidgetDesignerState) {
-    val colors = LocalLifePlusColors.current
-    val shape = RoundedCornerShape(22.dp)
+private fun WidgetPreviewCard(
+    state: WidgetDesignerState,
+    layer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    shot: PreviewShot,
+) {
     val ambientChoice = com.health.lifeplus.ui.theme.LocalAmbientChoice.current
     val effectsLevel = com.health.lifeplus.ui.theme.LocalEffectsLevel.current
     // Built once per setting/data change; the preview animates without rebuilding it.
-    val renderState = remember(state, ambientChoice, effectsLevel) {
+    val renderState = remember(state, ambientChoice, effectsLevel) { designerRenderState(state, ambientChoice, effectsLevel) }
+    // Keep a picture of each design while it is on screen (taken on a worker thread after it
+    // has drawn), so "Add to Home screen" has one even when the preview is scrolled away.
+    LaunchedEffect(renderState) {
+        kotlinx.coroutines.delay(700)
+        val bitmap = runCatching { capturePreview(layer) }.getOrNull() ?: return@LaunchedEffect
+        shot.bitmap = bitmap
+        shot.design = renderState
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Preview the chosen home size; on the Home screen the layout follows the real widget size.
+        val (w, h) = com.health.lifeplus.widget.WidgetGeometry.previewSize(state.layoutSize, maxWidth.value)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            WidgetLivePreview(
+                renderState,
+                widthDp = w,
+                heightDp = h,
+                // Records each frame into [layer] while drawing it as usual.
+                modifier = Modifier.drawWithContent {
+                    layer.record { this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                },
+            )
+        }
+    }
+}
+
+/** The live preview's last good picture and the design it shows. */
+private class PreviewShot {
+    @Volatile var bitmap: android.graphics.Bitmap? = null
+    @Volatile var design: com.health.lifeplus.widget.WidgetRenderState? = null
+}
+
+/** A software copy of what [layer] last drew, or null when it is empty or blank. */
+private suspend fun capturePreview(layer: androidx.compose.ui.graphics.layer.GraphicsLayer): android.graphics.Bitmap? {
+    if (layer.size.width <= 0 || layer.size.height <= 0) return null
+    val bitmap = layer.toImageBitmap().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+    // A preview scrolled out of the composition records nothing: an all-transparent picture.
+    val blank = (0 until 12).all { i ->
+        (0 until 12).all { j ->
+            android.graphics.Color.alpha(bitmap.getPixel(bitmap.width * (2 * i + 1) / 24, bitmap.height * (2 * j + 1) / 24)) == 0
+        }
+    }
+    return if (blank) null else bitmap
+}
+
+/** The widget as the designer's current (possibly unsaved) settings draw it. */
+private fun designerRenderState(
+    state: WidgetDesignerState,
+    ambientChoice: com.health.lifeplus.data.preferences.AmbientEffect,
+    effectsLevel: com.health.lifeplus.domain.EffectsLevel,
+): com.health.lifeplus.widget.WidgetRenderState =
         com.health.lifeplus.widget.WidgetRenderState(
             locked = false,
             lines = state.lines,
@@ -674,18 +742,12 @@ private fun WidgetPreviewCard(state: WidgetDesignerState) {
             showActions = state.showActions,
             emergencyEnabled = state.emergencyEnabled,
             emergencyNumbers = state.emergencyNumbers,
-            dateLabel = "",
+            dateLabel = java.time.LocalDate.now().format(
+                java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.getDefault()),
+            ),
             timeLabel = "",
+            tip = state.tip,
         )
-    }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Preview the chosen home size; on the Home screen the layout follows the real widget size.
-        val (w, h) = com.health.lifeplus.widget.WidgetGeometry.previewSize(state.layoutSize, maxWidth.value)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            WidgetLivePreview(renderState, widthDp = w, heightDp = h)
-        }
-    }
-}
 
 @Composable
 private fun EmergencyCallEditor(
@@ -800,9 +862,21 @@ private fun styleLabel(style: WidgetSurfaceStyle): String = when (style) {
     WidgetSurfaceStyle.SOLID -> stringResource(R.string.widget_style_solid)
 }
 
-private fun requestPinWidget(context: android.content.Context) {
+/**
+ * Asks the launcher to place the widget. The pin dialog's picture is passed with the request
+ * (EXTRA_APPWIDGET_PREVIEW): before Android 15 launchers otherwise show the static, empty
+ * preview layout. Where the widget lands (and whether a new page is made when the current
+ * one is full) is the launcher's decision; apps cannot choose it.
+ */
+private suspend fun requestPinWidget(
+    context: android.content.Context,
+    previewLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    previewShot: PreviewShot,
+    design: com.health.lifeplus.widget.WidgetRenderState,
+) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = AppWidgetManager.getInstance(context)
+    if (!manager.isRequestPinAppWidgetSupported) return
     val provider = ComponentName(context, LifePlusWidgetReceiver::class.java)
     val success = PendingIntent.getBroadcast(
         context,
@@ -810,5 +884,19 @@ private fun requestPinWidget(context: android.content.Context) {
         Intent(context, LifePlusWidgetReceiver::class.java),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
-    manager.requestPinAppWidget(provider, null, success)
+    // The picture in the launcher's dialog follows every designer setting, saved or not:
+    // 1. the live preview as drawn now; 2. its last picture taken on screen, if the design is
+    //    unchanged since; 3. a picture drawn from the current settings. Never an empty image.
+    val live = runCatching { capturePreview(previewLayer) }.getOrNull()
+    val shot = live ?: previewShot.bitmap?.takeIf { previewShot.design == design }
+    val preview = runCatching {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val picture = shot ?: com.health.lifeplus.widget.WidgetPickerPreview.renderBitmap(context.applicationContext, design)
+            com.health.lifeplus.widget.WidgetPickerPreview.previewViews(context, picture)
+        }
+    }.getOrNull()
+    val extras = preview?.let { views ->
+        android.os.Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, views) }
+    }
+    manager.requestPinAppWidget(provider, extras, success)
 }

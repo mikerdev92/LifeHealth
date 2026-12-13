@@ -50,6 +50,8 @@ data class WidgetDesignerState(
     val followActiveProfile: Boolean = true,
     val items: List<DesignerItem> = emptyList(),
     val lines: List<WidgetItemLine> = emptyList(),
+    /** Today's sliding tip, as the home widget shows it unlocked. */
+    val tip: String = "",
     val saving: Boolean = false,
     val savedMessage: String? = null,
 )
@@ -65,6 +67,7 @@ class WidgetDesignerViewModel @Inject constructor(
     private val saving = MutableStateFlow(false)
     private val savedMessage = MutableStateFlow<String?>(null)
     private val liveLines = MutableStateFlow<List<WidgetItemLine>>(emptyList())
+    private val liveTip = MutableStateFlow("")
 
     val state: StateFlow<WidgetDesignerState> = combine(
         profilesRepository.activeProfileId.flatMapLatest { profileId ->
@@ -73,7 +76,7 @@ class WidgetDesignerViewModel @Inject constructor(
         draft,
         saving,
         savedMessage,
-        liveLines,
+        combine(liveLines, liveTip, ::Pair),
     ) { catalog, config, isSaving, message, lines ->
         val selectedIds = config.itemIds
         val selectedSet = selectedIds.toSet()
@@ -98,7 +101,8 @@ class WidgetDesignerViewModel @Inject constructor(
             emergencyNumbers = config.emergencyNumbers,
             followActiveProfile = config.profileMode != "fixed",
             items = orderedSelected + rest,
-            lines = lines,
+            lines = lines.first,
+            tip = lines.second,
             saving = isSaving,
             savedMessage = message,
         )
@@ -122,6 +126,7 @@ class WidgetDesignerViewModel @Inject constructor(
                 liveLines.value = runCatching {
                     widgetRepository.widgetLines(profileId, config.itemIds, limit = 16)
                 }.getOrDefault(emptyList())
+                liveTip.value = runCatching { widgetRepository.todayTip(profileId, private = false) }.getOrDefault("")
             }
         }
     }

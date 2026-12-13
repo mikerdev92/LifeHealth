@@ -17,6 +17,19 @@ object WidgetAnimStore {
     /** App widget ids whose Glance composition is running and already follows [version]. */
     private val liveSessions = ConcurrentHashMap.newKeySet<Int>()
 
+    /**
+     * What one − / + changed: the tapped habit's new row, and today's tip worked out again
+     * from the same day copy (sent only if its wording changed).
+     */
+    data class StepPatch(val line: WidgetItemLine, val tip: String)
+
+    private val _stepPatches = kotlinx.coroutines.flow.MutableSharedFlow<StepPatch>(extraBufferCapacity = 32)
+    val stepPatches: kotlinx.coroutines.flow.SharedFlow<StepPatch> = _stepPatches
+
+    fun patch(patch: StepPatch) {
+        _stepPatches.tryEmit(patch)
+    }
+
     fun bump() {
         _version.update { it + 1L }
     }

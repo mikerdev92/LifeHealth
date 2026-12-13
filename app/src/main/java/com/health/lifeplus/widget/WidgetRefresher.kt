@@ -41,9 +41,26 @@ suspend fun refreshLifePlusWidgetsNow(context: Context) {
             appWidgetId == null || !WidgetAnimStore.isLive(appWidgetId)
         }
         if (idle.isEmpty()) return
-        withContext(Dispatchers.Main) {
+        // Only asks Glance to start those sessions; no main-thread hop needed.
+        withContext(Dispatchers.Default) {
             val widget = LifePlusWidget()
             idle.forEach { widget.update(appContext, it) }
         }
+    }
+}
+
+/** Starts widgets that have no running session (a running one is patched directly). */
+suspend fun startIdleLifePlusWidgets(context: Context) {
+    val appContext = context.applicationContext
+    if (!hasPlacedLifePlusWidgets(appContext)) return
+    val manager = GlanceAppWidgetManager(appContext)
+    val idle = manager.getGlanceIds(LifePlusWidget::class.java).filter { glanceId ->
+        val appWidgetId = runCatching { manager.getAppWidgetId(glanceId) }.getOrNull()
+        appWidgetId == null || !WidgetAnimStore.isLive(appWidgetId)
+    }
+    if (idle.isEmpty()) return
+    withContext(Dispatchers.Default) {
+        val widget = LifePlusWidget()
+        idle.forEach { widget.update(appContext, it) }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -194,6 +195,7 @@ private fun PreviewLarge(
 ) {
     Column(Modifier.fillMaxSize().padding(WidgetGeometry.PAD_DP.dp)) {
         PreviewHeader(state, ink, muted)
+        PreviewTip(state.tip, ink, 12f, Modifier.padding(bottom = 6.dp))
         if (state.lines.isEmpty()) {
             EmptyText(muted)
             return@Column
@@ -378,12 +380,15 @@ private fun PreviewRow(
 @Composable
 private fun PreviewMedium(state: WidgetRenderState, ink: Color, muted: Color, widthDp: Float, heightDp: Float, fx: FxClock) {
     val summary = remember(state.lines) { goalSummary(state.lines) }
-    val ringDp = WidgetGeometry.summaryRingDp(widthDp, heightDp)
-    val rowDp = WidgetGeometry.mediumRowDp(heightDp)
-    val rows = state.lines.take(WidgetGeometry.mediumRows(heightDp))
+    // Same as the home widget: the tip line along the bottom takes its height from the rest.
+    val bodyDp = heightDp - (if (state.tip.isBlank()) 0f else PREVIEW_TIP_DP)
+    val ringDp = WidgetGeometry.summaryRingDp(widthDp, bodyDp)
+    val rowDp = WidgetGeometry.mediumRowDp(bodyDp)
+    val rows = state.lines.take(WidgetGeometry.mediumRows(bodyDp))
     val scale = (ringDp / 120f).coerceIn(0.55f, 1.4f)
+    Column(Modifier.fillMaxSize().padding(WidgetGeometry.PAD_DP.dp)) {
     Row(
-        Modifier.fillMaxSize().padding(WidgetGeometry.PAD_DP.dp),
+        Modifier.fillMaxWidth().weight(1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(ringDp.dp)) {
@@ -454,6 +459,8 @@ private fun PreviewMedium(state: WidgetRenderState, ink: Color, muted: Color, wi
             }
         }
     }
+    PreviewTip(state.tip, ink, 11f, Modifier.padding(top = 4.dp))
+    }
 }
 
 // ------------------------------------------------------------------- 2×2
@@ -485,7 +492,10 @@ private fun PreviewSmall(state: WidgetRenderState, ink: Color, muted: Color, wid
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
+        // The gap between the ring and the name carries today's tip.
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
+            PreviewTip(state.tip, muted, (m.valueSp * 0.9f).coerceIn(9f, 11f))
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 BasicText(line.title, style = TextStyle(fontSize = m.titleSp.sp, fontWeight = FontWeight.Bold, color = ink), maxLines = 1)
@@ -500,6 +510,24 @@ private fun PreviewSmall(state: WidgetRenderState, ink: Color, muted: Color, wid
 }
 
 // ------------------------------------------------------------------- shared pieces
+
+/** Height of the tip line plus its gap, matching the home widget (TIP_DP). */
+private const val PREVIEW_TIP_DP = 22f
+
+/** Today's tip sliding sideways, like the home widget's marquee line. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PreviewTip(tip: String, color: Color, sizeSp: Float, modifier: Modifier = Modifier) {
+    if (tip.isBlank()) return
+    BasicText(
+        tip,
+        style = TextStyle(fontWeight = FontWeight.Medium, fontSize = sizeSp.sp, color = color),
+        maxLines = 1,
+        modifier = modifier
+            .fillMaxWidth()
+            .basicMarquee(iterations = Int.MAX_VALUE),
+    )
+}
 
 @Composable
 private fun EmptyText(muted: Color) {

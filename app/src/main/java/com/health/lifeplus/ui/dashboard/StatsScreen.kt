@@ -91,10 +91,12 @@ private const val LOAD_AHEAD = 2
  * Stats page. Long periods can hold a lot of data, so habit cards load in pages
  * ([STATS_PAGE_SIZE]): the first cards show right away and more are fetched and drawn
  * as you scroll near the end. Cards off screen are not composed (LazyColumn).
+ * A card opens habit detail as its own navigation page; Back returns to the same scroll spot.
  */
 @Composable
 fun StatsScreen(
     onOpenMe: () -> Unit,
+    onOpenHabit: (Long) -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
     phoneAccessViewModel: PhoneAccessPromptViewModel = hiltViewModel(),
     balanceViewModel: HabitBalanceViewModel = hiltViewModel(),
@@ -107,12 +109,6 @@ fun StatsScreen(
     val locale = LocalAppLocale.current
     val listState = rememberLazyListState()
     val cards = state.bundle?.items.orEmpty()
-    var openHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
-    openHabitId?.let { id ->
-        // The list state above is kept, so Back returns to the same scroll position.
-        HabitDetailScreen(itemId = id, onBack = { openHabitId = null })
-        return
-    }
 
     // Near the end of the list → ask for the next page (also fills a tall screen).
     val nearEnd by remember {
@@ -199,7 +195,7 @@ fun StatsScreen(
                             phoneAccess = phoneAccess.access,
                             // New pages rise in one after another, like the first one.
                             entranceIndex = index % STATS_PAGE_SIZE,
-                            onOpen = { openHabitId = stats.item.id },
+                            onOpen = { onOpenHabit(stats.item.id) },
                         )
                     }
                     if (state.hasMore) {

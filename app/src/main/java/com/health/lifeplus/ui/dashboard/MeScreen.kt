@@ -5,6 +5,13 @@ import com.health.lifeplus.ui.components.liquidGlass
 import com.health.lifeplus.ui.components.popupCard
 import com.health.lifeplus.ui.components.popupScrim
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -90,7 +97,7 @@ import com.health.lifeplus.domain.ProfileAvatars
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private enum class SettingsDestination {
+internal enum class SettingsDestination {
     Hub,
     Habits,
     Appearance,
@@ -176,47 +183,72 @@ fun MeScreen(
     }
 }
 
-@Composable
-fun SettingsScreen() {
-    var destName by rememberSaveable { mutableStateOf(SettingsDestination.Hub.name) }
-    var editItemId by rememberSaveable { mutableStateOf(0L) }
-    var draftCategory by rememberSaveable { mutableStateOf("") }
-    val dest = SettingsDestination.valueOf(destName)
+/** Compose Navigation routes for the Settings hub and its pages. */
+object SettingsRoutes {
+    const val HUB = "settings"
+    const val PREFIX = "settings/"
+    private const val ARG_ITEM = "itemId"
+    private const val ARG_CATEGORY = "category"
+    internal const val EDIT_ITEM = "settings/edit_item?$ARG_ITEM={$ARG_ITEM}&$ARG_CATEGORY={$ARG_CATEGORY}"
 
-    when (dest) {
-        SettingsDestination.Hub -> MeSettingsHub(
-            onNavigate = { destName = it.name },
+    internal fun page(dest: SettingsDestination): String =
+        if (dest == SettingsDestination.Hub) HUB else PREFIX + dest.name.lowercase()
+
+    internal fun editItem(itemId: Long, category: String): String =
+        "settings/edit_item?$ARG_ITEM=$itemId&$ARG_CATEGORY=${android.net.Uri.encode(category)}"
+
+    internal val editItemArguments = listOf(
+        navArgument(ARG_ITEM) {
+            type = NavType.LongType
+            defaultValue = 0L
+        },
+        navArgument(ARG_CATEGORY) {
+            type = NavType.StringType
+            defaultValue = ""
+        },
+    )
+
+    internal fun itemId(entry: NavBackStackEntry): Long = entry.arguments?.getLong(ARG_ITEM) ?: 0L
+
+    internal fun category(entry: NavBackStackEntry): String = entry.arguments?.getString(ARG_CATEGORY).orEmpty()
+}
+
+/**
+ * Settings hub and every settings page as Compose Navigation destinations, so the phone's
+ * Back button returns to the previous page instead of closing the app.
+ */
+fun NavGraphBuilder.settingsDestinations(navController: NavHostController) {
+    fun page(dest: SettingsDestination, content: @Composable (back: () -> Unit) -> Unit) {
+        composable(SettingsRoutes.page(dest)) {
+            // Ignore a second tap while the page is already leaving.
+            val back = dropUnlessResumed { navController.popBackStack() }
+            content(back)
+        }
+    }
+    page(SettingsDestination.Hub) {
+        MeSettingsHub(onNavigate = { navController.navigate(SettingsRoutes.page(it)) { launchSingleTop = true } })
+    }
+    page(SettingsDestination.Habits) { back ->
+        HabitsScreen(
+            onEditItem = { id -> navController.navigate(SettingsRoutes.editItem(id, "")) },
+            onAddHabit = { category -> navController.navigate(SettingsRoutes.editItem(0L, category)) },
+            onBack = back,
         )
-        SettingsDestination.Habits -> HabitsScreen(
-            onEditItem = { id ->
-                editItemId = id
-                draftCategory = ""
-                destName = SettingsDestination.EditItem.name
-            },
-            onAddHabit = { category ->
-                editItemId = 0L
-                draftCategory = category
-                destName = SettingsDestination.EditItem.name
-            },
-            onBack = { destName = SettingsDestination.Hub.name },
+    }
+    page(SettingsDestination.Profiles) { back -> ManageProfilesPage(onBack = back, viewModel = hiltViewModel()) }
+    page(SettingsDestination.Appearance) { back -> AppearanceScreen(onBack = back) }
+    page(SettingsDestination.Reminders) { back -> RemindersScreen(onBack = back) }
+    page(SettingsDestination.WidgetDesigner) { back -> WidgetDesignerMeScreen(onBack = back) }
+    page(SettingsDestination.Backup) { back -> BackupScreen(onBack = back) }
+    page(SettingsDestination.Security) { back -> SecurityScreen(onBack = back) }
+    composable(SettingsRoutes.EDIT_ITEM, arguments = SettingsRoutes.editItemArguments) { entry ->
+        val itemId = SettingsRoutes.itemId(entry)
+        val category = SettingsRoutes.category(entry)
+        EditItemScreen(
+            itemId = itemId,
+            draftCategory = category.takeIf { itemId <= 0L && it.isNotEmpty() },
+            onBack = dropUnlessResumed { navController.popBackStack() },
         )
-        SettingsDestination.Profiles -> ManageProfilesPage(
-            onBack = { destName = SettingsDestination.Hub.name },
-            viewModel = hiltViewModel(),
-        )
-        SettingsDestination.Appearance -> AppearanceScreen(onBack = { destName = SettingsDestination.Hub.name })
-        SettingsDestination.Reminders -> RemindersScreen(onBack = { destName = SettingsDestination.Hub.name })
-        SettingsDestination.WidgetDesigner -> WidgetDesignerMeScreen(onBack = { destName = SettingsDestination.Hub.name })
-        SettingsDestination.EditItem -> EditItemScreen(
-            itemId = editItemId,
-            draftCategory = draftCategory.takeIf { editItemId <= 0L && it.isNotEmpty() },
-            onBack = {
-                draftCategory = ""
-                destName = SettingsDestination.Habits.name
-            },
-        )
-        SettingsDestination.Backup -> BackupScreen(onBack = { destName = SettingsDestination.Hub.name })
-        SettingsDestination.Security -> SecurityScreen(onBack = { destName = SettingsDestination.Hub.name })
     }
 }
 

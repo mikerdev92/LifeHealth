@@ -8,31 +8,38 @@ import com.health.lifeplus.data.PhoneActivitySyncRepository
 import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.SessionsRepository
 import com.health.lifeplus.data.StepSyncRepository
+import com.health.lifeplus.data.RecordWrite
 import com.health.lifeplus.data.WriteUndo
 import com.health.lifeplus.data.preferences.PreferencesRepository
+import com.health.lifeplus.domain.Labels
 import com.health.lifeplus.domain.PresentedEntry
 import com.health.lifeplus.domain.PresentedFeature
 import com.health.lifeplus.domain.PresentedItem
 import com.health.lifeplus.domain.TrackingCategoryOrder
 import com.health.lifeplus.domain.formatPlain
 import com.health.lifeplus.domain.model.UndoKind
-import com.health.lifeplus.domain.presentToday
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class EditorUi(
     val recordId: Long,
@@ -105,25 +112,93 @@ class TodayViewModel @Inject constructor(
 ) : ViewModel() {
     private val day = MutableStateFlow(clock.today())
     private val chrome = MutableStateFlow(Chrome())
-    private val writeLock = Mutex()
     private var undoJob: Job? = null
 
+    /**
+     * Home's one in-memory copy of habits + the day's records. Every read and write of it
+     * happens on a worker thread under [storeLock]; +/- patch it instead of reloading.
+     */
+    private val store = HomeStore(repository::dashRecord, repository::dashNote)
+    private val storeLock = Mutex()
+    private val home = MutableStateFlow<HomeData?>(null)
+
     init {
+        viewModelScope.launch(Dispatchers.Default) { loadAndWatch() }
         refreshDeviceMetrics()
     }
 
-    val uiState: StateFlow<TodayUiState> = profilesRepository.activeProfileId.flatMapLatest { profileId ->
-        combine(
-            day.flatMapLatest { date -> repository.observe(profileId, date) },
-            sessionsRepository.observeActive(profileId),
-            sessionsRepository.observeNeedsConfirmation(profileId),
-            chrome,
-            preferences.observeHabitCategoryOrder(profileId),
-        ) { snapshot, sessions, pending, overlay, categoryOrder ->
-            val activeIds = sessions.map { it.itemId }.toSet()
-            toUi(snapshot, overlay, activeIds, pending, categoryOrder)
+    private val sessionsFlow = profilesRepository.activeProfileId.flatMapLatest { sessionsRepository.observeActive(it) }
+    private val pendingFlow = profilesRepository.activeProfileId.flatMapLatest {
+        sessionsRepository.observeNeedsConfirmation(it)
+    }
+    private val categoryOrderFlow = profilesRepository.activeProfileId.flatMapLatest {
+        preferences.observeHabitCategoryOrder(it)
+    }
+
+    val uiState: StateFlow<TodayUiState> = combine(
+        home.filterNotNull(),
+        sessionsFlow,
+        pendingFlow,
+        chrome,
+        categoryOrderFlow,
+    ) { data, sessions, pending, overlay, categoryOrder ->
+        val activeIds = sessions.map { it.itemId }.toSet()
+        toUi(data, overlay, activeIds, pending, categoryOrder)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
+
+    /**
+     * Loads habits once per profile and records once per day, then only listens:
+     * habits/note rows change rarely; for records just a fingerprint is watched, and the day is
+     * re-read only when it no longer matches the copy (a widget tap, a sync, a timer).
+     */
+    private suspend fun loadAndWatch() {
+        profilesRepository.activeProfileId.collectLatest { profileId ->
+            storeLock.withLock {
+                store.reset(profileId)
+                home.value = null
+            }
+            coroutineScope {
+                launch {
+                    repository.observeStatsItems(profileId).collect { items ->
+                        storeLock.withLock {
+                            store.setItems(items, Locale.getDefault())
+                            publish()
+                        }
+                    }
+                }
+                day.collectLatest { date -> watchDay(profileId, date) }
+            }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
+    }
+
+    private suspend fun watchDay(profileId: Long, date: LocalDate) {
+        storeLock.withLock {
+            store.setDay(date, repository.dayRecords(profileId, date), repository.dayNote(profileId, date))
+            publish()
+        }
+        coroutineScope {
+            launch {
+                repository.observeDayNote(profileId, date).collect { note ->
+                    storeLock.withLock { if (store.setNote(note)) publish() }
+                }
+            }
+            repository.observeDaySignature(profileId, date).collect { signature ->
+                storeLock.withLock {
+                    if (!store.matches(signature)) {
+                        store.replaceRecords(repository.dayRecords(profileId, date))
+                        publish()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Call with [storeLock] held. */
+    private fun publish() {
+        home.value = store.snapshot()
+    }
 
     fun onEvent(event: TodayEvent) {
         when (event) {
@@ -145,13 +220,17 @@ class TodayViewModel @Inject constructor(
             }
             is TodayEvent.Increase -> {
                 if (isAutoTracked(event.id)) return
-                val date = day.value
-                write(UndoKind.ENTRY) { id -> repository.applyStep(id, event.id, date, 1) }
+                write(UndoKind.ENTRY) { profileId, date ->
+                    val item = store.item(event.id) ?: return@write null
+                    repository.applyStep(profileId, item, date, store.recordsFor(item.id), 1)
+                }
             }
             is TodayEvent.Decrease -> {
                 if (isAutoTracked(event.id)) return
-                val date = day.value
-                write(UndoKind.ENTRY) { id -> repository.applyStep(id, event.id, date, -1) }
+                write(UndoKind.ENTRY) { profileId, date ->
+                    val item = store.item(event.id) ?: return@write null
+                    repository.applyStep(profileId, item, date, store.recordsFor(item.id), -1)
+                }
             }
             is TodayEvent.ToggleSession -> {
                 if (isAutoTracked(event.id)) return
@@ -182,23 +261,41 @@ class TodayViewModel @Inject constructor(
             }
             is TodayEvent.LogAmount -> {
                 if (isAutoTracked(event.itemId)) return
-                val date = day.value
-                write(UndoKind.ENTRY) { id -> repository.logAmount(id, event.itemId, date, event.amount) }
+                write(UndoKind.ENTRY) { profileId, date ->
+                    val item = store.item(event.itemId) ?: return@write null
+                    repository.logAmount(profileId, item, date, store.recordsFor(item.id), event.amount)
+                }
             }
             is TodayEvent.OpenEditor -> chrome.update { it.copy(editorId = event.recordId, quickAddOpen = false) }
             TodayEvent.CloseEditor -> chrome.update { it.copy(editorId = null) }
             is TodayEvent.SaveEditor -> {
                 val recordId = chrome.value.editorId ?: return
-                write(UndoKind.EDIT) { repository.updateRecord(recordId, event.value) }
+                write(UndoKind.EDIT) { _, _ ->
+                    val record = store.record(recordId) ?: return@write null
+                    val item = store.item(record.itemId) ?: return@write null
+                    repository.updateRecord(record, item, store.recordsFor(item.id), event.value)
+                }
                 chrome.update { it.copy(editorId = null) }
             }
             is TodayEvent.DeleteRecord -> {
                 chrome.update { it.copy(editorId = null) }
-                write(UndoKind.DELETE) { repository.deleteRecord(event.recordId) }
+                write(UndoKind.DELETE) { _, _ ->
+                    val record = store.record(event.recordId) ?: return@write null
+                    val item = store.item(record.itemId) ?: return@write null
+                    repository.deleteRecord(record, item, store.recordsFor(item.id))
+                }
             }
             is TodayEvent.SaveNote -> {
                 val date = day.value
-                write(UndoKind.NOTE) { id -> repository.saveNote(id, date, event.text) }
+                viewModelScope.launch {
+                    val undo = withContext(Dispatchers.Default) {
+                        runCatching {
+                            val profileId = profilesRepository.ensureActiveProfile()
+                            repository.saveNote(profileId, date, event.text)
+                        }.getOrNull()
+                    }
+                    if (undo != null) offerUndo(undo, UndoKind.NOTE)
+                }
             }
             TodayEvent.Undo -> undo()
             TodayEvent.DismissUndo -> {
@@ -215,7 +312,8 @@ class TodayViewModel @Inject constructor(
     }
 
     fun refreshDeviceMetrics() {
-        viewModelScope.launch {
+        // Call log, usage stats and the step sensor are read on a worker thread.
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 profilesRepository.ensureCatalogItems()
                 stepSyncRepository.syncTodayIfPossible()
@@ -227,13 +325,24 @@ class TodayViewModel @Inject constructor(
     private fun isAutoTracked(itemId: Long): Boolean =
         uiState.value.items.any { it.id == itemId && it.autoTracked }
 
-    private fun write(kind: UndoKind, block: suspend (Long) -> WriteUndo?) {
+    /**
+     * Runs one record write on a worker thread against the in-memory day: the database is
+     * written, then only the changed habit is re-presented (no reload).
+     */
+    private fun write(kind: UndoKind, block: suspend (profileId: Long, date: LocalDate) -> RecordWrite?) {
         viewModelScope.launch {
-            writeLock.withLock {
-                val id = profilesRepository.ensureActiveProfile()
-                val undo = block(id) ?: return@withLock
-                offerUndo(undo, kind)
+            val undo = withContext(Dispatchers.Default) {
+                storeLock.withLock {
+                    val date = store.date ?: return@withLock null
+                    val result = runCatching { block(store.profileId, date) }
+                        .onFailure { resyncLocked() }
+                        .getOrNull() ?: return@withLock null
+                    store.apply(result.change)
+                    publish()
+                    result.undo
+                }
             }
+            if (undo != null) offerUndo(undo, kind)
         }
     }
 
@@ -241,9 +350,25 @@ class TodayViewModel @Inject constructor(
         val action = chrome.value.undo ?: return
         undoJob?.cancel()
         chrome.update { it.copy(undo = null, undoKind = null) }
-        viewModelScope.launch {
-            writeLock.withLock { repository.undo(action) }
+        viewModelScope.launch(Dispatchers.Default) {
+            storeLock.withLock {
+                runCatching { repository.undo(action) }
+                    .onSuccess { change ->
+                        if (change != null) {
+                            store.apply(change)
+                            publish()
+                        }
+                    }
+                    .onFailure { resyncLocked() }
+            }
         }
+    }
+
+    /** After a failed write, take the database's rows again. Call with [storeLock] held. */
+    private suspend fun resyncLocked() {
+        val date = store.date ?: return
+        runCatching { store.replaceRecords(repository.dayRecords(store.profileId, date)) }
+        publish()
     }
 
     private fun offerUndo(undo: WriteUndo, kind: UndoKind) {
@@ -262,32 +387,35 @@ class TodayViewModel @Inject constructor(
     }
 
     private fun toUi(
-        snapshot: com.health.lifeplus.domain.DashboardSnapshot,
+        data: HomeData,
         overlay: Chrome,
         activeSessionItemIds: Set<Long>,
         pendingSessions: List<com.health.lifeplus.data.local.SessionEntity>,
         categoryOrder: List<String>,
     ): TodayUiState {
         val locale = Locale.getDefault()
-        val presentation = presentToday(snapshot, locale)
         val today = clock.today()
-        val editorRecord = overlay.editorId?.let { id -> snapshot.records.find { it.id == id } }
-        val editorItem = editorRecord?.let { record -> snapshot.items.find { it.id == record.itemId } }
+        val editorRecord = overlay.editorId?.let { id -> data.records[id] }
+        val editorItem = editorRecord?.let { record -> data.dashItems[record.itemId] }
         return TodayUiState(
             loading = false,
-            selectedDate = snapshot.date,
-            isToday = snapshot.date == today,
-            isYesterday = snapshot.date == today.minusDays(1),
-            items = presentation.items.map { item ->
-                item.copy(sessionActive = item.id in activeSessionItemIds)
+            selectedDate = data.date,
+            isToday = data.date == today,
+            isYesterday = data.date == today.minusDays(1),
+            items = if (activeSessionItemIds.isEmpty()) {
+                data.items
+            } else {
+                data.items.map { item ->
+                    if (item.id in activeSessionItemIds) item.copy(sessionActive = true) else item
+                }
             },
-            water = presentation.water,
-            coffee = presentation.coffee,
-            steps = presentation.steps,
-            sleep = presentation.sleep,
-            timeline = presentation.timeline,
-            noteText = presentation.noteText,
-            noteStamp = presentation.noteStamp,
+            water = data.water,
+            coffee = data.coffee,
+            steps = data.steps,
+            sleep = data.sleep,
+            timeline = data.timeline,
+            noteText = data.noteText,
+            noteStamp = data.noteStamp,
             quickAddOpen = overlay.quickAddOpen,
             quickAddItemId = overlay.quickAddItemId,
             editor = if (editorRecord != null && editorItem != null) {
@@ -304,7 +432,7 @@ class TodayViewModel @Inject constructor(
             },
             undoKind = overlay.undoKind,
             sessionConfirms = pendingSessions.map { session ->
-                val title = snapshot.items.find { it.id == session.itemId }?.title ?: com.health.lifeplus.domain.Labels.text("session", "Session")
+                val title = data.dashItems[session.itemId]?.title ?: Labels.text("session", "Session")
                 SessionConfirmUi(sessionId = session.id, itemTitle = title)
             },
             sessionMessage = overlay.sessionMessage,

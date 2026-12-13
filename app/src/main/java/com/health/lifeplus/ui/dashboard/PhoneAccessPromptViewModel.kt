@@ -7,6 +7,7 @@ import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.StepSyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,9 +36,7 @@ class PhoneAccessPromptViewModel @Inject constructor(
         PhoneAccessPromptUi(access = current, dismissedThisSession = dismissed)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhoneAccessPromptUi(access = readAccess()))
 
-    init {
-        refreshAndSync()
-    }
+    // Home's view model already syncs device data once at start; here only the access flags are read.
 
     fun refreshAccess() {
         access.value = readAccess()
@@ -47,8 +46,9 @@ class PhoneAccessPromptViewModel @Inject constructor(
         dismissedThisSession.value = true
     }
 
+    /** After a permission grant: re-read access, then sync on a worker thread. */
     fun refreshAndSync() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             access.value = readAccess()
             runCatching {
                 profilesRepository.ensureCatalogItems()

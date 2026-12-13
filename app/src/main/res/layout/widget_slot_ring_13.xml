@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated slot container (WidgetSlots): a tap replaces only its content. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/slot_ring_13"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent" />

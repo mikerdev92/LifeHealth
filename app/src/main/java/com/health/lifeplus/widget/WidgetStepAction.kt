@@ -26,9 +26,6 @@ internal object WidgetStepQueue {
     }
 
     fun submit(appContext: Context, glanceId: GlanceId, itemId: Long, direction: Int) {
-        // Any update event puts the live Glance session in its interactive mode (20 redraws
-        // a second for 5 s instead of 5), so the ease runs smoothly. Not waited for.
-        scope.launch { runCatching { LifePlusWidget().update(appContext, glanceId) } }
         steps.trySend {
             val repo = EntryPointAccessors.fromApplication(appContext, WidgetEntryPoint::class.java)
                 .widgetRepository()

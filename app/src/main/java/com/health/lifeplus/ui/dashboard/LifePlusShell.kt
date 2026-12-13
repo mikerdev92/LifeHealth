@@ -1,7 +1,18 @@
 package com.health.lifeplus.ui.dashboard
 
 import com.health.lifeplus.ui.components.captureBackdrop
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -42,7 +53,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,19 +88,67 @@ private enum class ShellTab {
     Settings,
 }
 
+/** Compose Navigation routes for the bottom-bar tabs and habit detail. */
+private object ShellRoutes {
+    const val TODAY = "today"
+    const val STATS = "stats"
+    const val INSIGHTS = "insights"
+    const val ME = "me"
+    private const val ARG_ITEM = "itemId"
+    const val HABIT = "habit/{$ARG_ITEM}"
+    /** Habit detail opened from Insights (keeps the Insights tab lit). */
+    const val INSIGHTS_HABIT = "insights/habit/{$ARG_ITEM}"
+
+    fun habit(itemId: Long) = "habit/$itemId"
+
+    fun insightsHabit(itemId: Long) = "insights/habit/$itemId"
+
+    fun habitId(entry: NavBackStackEntry): Long = entry.arguments?.getLong(ARG_ITEM) ?: 0L
+
+    val habitArguments = listOf(navArgument(ARG_ITEM) { type = NavType.LongType })
+
+    fun of(tab: ShellTab): String = when (tab) {
+        ShellTab.Today -> TODAY
+        ShellTab.Stats -> STATS
+        ShellTab.Insights -> INSIGHTS
+        ShellTab.Me -> ME
+        ShellTab.Settings -> SettingsRoutes.HUB
+    }
+
+    /** Tab lit in the bottom bar for [route] (none on Settings pages). */
+    fun tabFor(route: String?): ShellTab? = when {
+        route == null || route == TODAY -> ShellTab.Today
+        route == STATS || route == HABIT -> ShellTab.Stats
+        route == INSIGHTS || route == INSIGHTS_HABIT -> ShellTab.Insights
+        route == ME -> ShellTab.Me
+        else -> null
+    }
+}
+
 @Composable
 fun LifePlusShell(
     todayViewModel: TodayViewModel = hiltViewModel(),
     celebrateViewModel: GoalCelebrateViewModel = hiltViewModel(),
+    phoneAccessViewModel: PhoneAccessPromptViewModel = hiltViewModel(),
 ) {
-    var tabName by rememberSaveable { mutableStateOf(ShellTab.Today.name) }
-    val tab = ShellTab.valueOf(tabName)
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val selectedTab = ShellRoutes.tabFor(backStackEntry?.destination?.route)
     val state by todayViewModel.uiState.collectAsStateWithLifecycle()
     val celebrate by celebrateViewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = todayViewModel::onEvent
     val motion = rememberMotionEnabled()
+    // Tabs keep one copy each on the back stack: Back from any tab returns to Today,
+    // and Back on Today leaves the app.
+    val selectTab: (ShellTab) -> Unit = { tab ->
+        navController.navigate(ShellRoutes.of(tab)) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     val openSettings: () -> Unit = {
-        tabName = ShellTab.Settings.name
+        navController.navigate(SettingsRoutes.HUB) { launchSingleTop = true }
     }
     LaunchedEffect(state.loading, state.isToday, state.items, motion) {
         celebrateViewModel.considerToday(
@@ -108,27 +166,62 @@ fun LifePlusShell(
             modifier = Modifier.fillMaxSize().captureBackdrop(screenBackdrop),
             background = { SunsetSky(it) },
         ) {
-        when (tab) {
-            ShellTab.Today -> TodayScreen(
-                state = state,
-                onEvent = onEvent,
-                onOpenMe = openSettings,
-            )
-            ShellTab.Stats -> StatsScreen(onOpenMe = openSettings)
-            ShellTab.Insights -> InsightsScreen(onOpenMe = openSettings)
-            ShellTab.Me -> MeScreen(onOpenSettings = openSettings)
-            ShellTab.Settings -> SettingsScreen()
-        }
+            NavHost(
+                navController = navController,
+                startDestination = ShellRoutes.TODAY,
+                modifier = Modifier.fillMaxSize(),
+                // Instant switches, as before: no cross-fade work on every tab change.
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+            ) {
+                composable(ShellRoutes.TODAY) {
+                    TodayScreen(
+                        state = state,
+                        onEvent = onEvent,
+                        onOpenMe = openSettings,
+                        phoneAccessViewModel = phoneAccessViewModel,
+                    )
+                }
+                composable(ShellRoutes.STATS) {
+                    StatsScreen(
+                        onOpenMe = openSettings,
+                        onOpenHabit = { id -> navController.navigate(ShellRoutes.habit(id)) },
+                        phoneAccessViewModel = phoneAccessViewModel,
+                    )
+                }
+                composable(ShellRoutes.HABIT, arguments = ShellRoutes.habitArguments) { entry ->
+                    HabitDetailScreen(
+                        itemId = ShellRoutes.habitId(entry),
+                        onBack = dropUnlessResumed { navController.popBackStack() },
+                    )
+                }
+                composable(ShellRoutes.INSIGHTS) {
+                    InsightsScreen(
+                        onOpenMe = openSettings,
+                        onOpenHabit = { id -> navController.navigate(ShellRoutes.insightsHabit(id)) },
+                    )
+                }
+                composable(ShellRoutes.INSIGHTS_HABIT, arguments = ShellRoutes.habitArguments) { entry ->
+                    HabitDetailScreen(
+                        itemId = ShellRoutes.habitId(entry),
+                        onBack = dropUnlessResumed { navController.popBackStack() },
+                    )
+                }
+                composable(ShellRoutes.ME) { MeScreen(onOpenSettings = openSettings) }
+                settingsDestinations(navController)
+            }
         }
         ProvideGlassBackdrop(screenBackdrop) {
         LifeBottomBar(
-            selected = tab.takeUnless { it == ShellTab.Settings },
+            selected = selectedTab,
             onSelect = { next ->
                 if (next != ShellTab.Today) onEvent(TodayEvent.DismissTransient)
-                tabName = next.name
+                selectTab(next)
             },
             onQuickAdd = {
-                tabName = ShellTab.Today.name
+                selectTab(ShellTab.Today)
                 onEvent(TodayEvent.OpenQuickAdd(null))
             },
             modifier = Modifier
@@ -140,7 +233,7 @@ fun LifePlusShell(
                 .padding(bottom = 18.dp),
         )
         DashboardOverlays(state, onEvent)
-        PhoneAccessPromptOverlay()
+        PhoneAccessPromptOverlay(phoneAccessViewModel)
         // Topmost: above phone prompt, quick-add, and bottom bar.
         GoalCelebrateOverlay(
             visible = celebrate.visible,

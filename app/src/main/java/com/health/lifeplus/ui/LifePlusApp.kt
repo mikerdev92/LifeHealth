@@ -1,6 +1,12 @@
 package com.health.lifeplus.ui
 
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.isDarkUi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +42,7 @@ fun LifePlusApp(
     when {
         !prefs.onboardingComplete -> OnboardingRoute(onFinished = { })
         needsLock -> {
+            FullScreenSystemBars()
             LockScreen(
                 lockKind = prefs.lockCredentialKind,
                 pinEnabled = prefs.pinHash != null,
@@ -52,6 +59,34 @@ fun LifePlusApp(
                 },
             )
         }
-        else -> LifePlusNavHost()
+        else -> {
+            FullScreenSystemBars()
+            LifePlusNavHost()
+        }
+    }
+}
+
+/**
+ * Full screen: the splash paints the system bars white; once past it the bars go clear so
+ * the app's sky runs behind the status and navigation bars (screens pad their own content).
+ * Bar icons are dark on a light sky and light on a dark one.
+ */
+@Composable
+private fun FullScreenSystemBars() {
+    val view = LocalView.current
+    val darkUi = LocalLifePlusColors.current.isDarkUi()
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !darkUi
+        controller.isAppearanceLightNavigationBars = !darkUi
     }
 }

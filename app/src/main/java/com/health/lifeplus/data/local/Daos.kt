@@ -100,6 +100,30 @@ interface RecordDao {
     )
     fun observeDay(profileId: Long, localDate: String): Flow<List<RecordEntity>>
 
+    /** One day's records, read once (Home keeps them in memory). */
+    @Query(
+        "SELECT * FROM records WHERE profileId = :profileId AND localDate = :localDate " +
+            "ORDER BY localTime ASC, id ASC",
+    )
+    suspend fun forDay(profileId: Long, localDate: String): List<RecordEntity>
+
+    /**
+     * A tiny fingerprint of one day's records. Home watches this instead of the rows:
+     * when it matches the in-memory copy (our own +/-), nothing is reloaded.
+     */
+    @Query(
+        "SELECT COUNT(*) AS count, COALESCE(MAX(id), 0) AS maxId, COALESCE(SUM(id), 0) AS idSum, " +
+            "TOTAL(value) AS valueSum FROM records WHERE profileId = :profileId AND localDate = :localDate",
+    )
+    fun observeDaySignature(profileId: Long, localDate: String): Flow<DaySignature>
+
+    /** One-shot read of the same fingerprint (widget day copy check). */
+    @Query(
+        "SELECT COUNT(*) AS count, COALESCE(MAX(id), 0) AS maxId, COALESCE(SUM(id), 0) AS idSum, " +
+            "TOTAL(value) AS valueSum FROM records WHERE profileId = :profileId AND localDate = :localDate",
+    )
+    suspend fun daySignature(profileId: Long, localDate: String): DaySignature
+
     @Query(
         "SELECT * FROM records WHERE profileId = :profileId AND localDate >= :fromDate AND localDate <= :toDate " +
             "ORDER BY localDate ASC, localTime ASC, id ASC",
@@ -254,6 +278,14 @@ interface WidgetInstanceDao {
     @Query("SELECT * FROM widget_instances WHERE appWidgetId = :id LIMIT 1")
     fun observe(id: Int): Flow<WidgetInstanceEntity?>
 }
+
+/** Fingerprint of one day's records (see RecordDao.observeDaySignature). */
+data class DaySignature(
+    val count: Int,
+    val maxId: Long,
+    val idSum: Long,
+    val valueSum: Double,
+)
 
 /** One record reduced to what Stats needs (see RecordDao.observeStatsValues). */
 data class StatsValueRow(

@@ -1,12 +1,13 @@
 package com.health.lifeplus.widget
 
+import kotlinx.coroutines.flow.update
+import androidx.compose.runtime.collectAsState
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,20 +63,32 @@ import com.health.lifeplus.ui.theme.itemColor
 import com.health.lifeplus.ui.theme.resolveLifePlusColors
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlinx.coroutines.withContext
-
-/**
- * − / + ease length. Frames are paced by time, not counted: Glance redraws a live widget at
- * most 20 times a second (see WidgetStepAction), and each frame shows where the curve is at
- * that moment, so the motion keeps its shape even when the launcher is slow.
- */
-private const val BAR_EASE_MS = 360L
-private const val BAR_EASE_TICK_MS = 16L
 
 /** 4×4 layout: header height (logo + divider) and one habit row plus its gap, in dp. */
 private const val HEADER_DP = 66f
 private const val ROW_PITCH_DP = 70f
+
+/** Stable view ids of bar slides start here (one per tap), away from the bar's own 0. */
+private const val SLIDE_ID_BASE = 1000
+
+/** What decides a render: the clock fields are not drawn (TextClock shows the time). */
+private fun WidgetRenderState.stable(): WidgetRenderState =
+    copy(timeLabel = "", dateLabel = dateLabel, progressPhase = 0f, tickEpochMs = 0L)
+
+/** What was last sent to one tip line's view (text, colour and size). */
+private class TipSent {
+    var text: String? = null
+}
+
+
+/** The sliding "today" tip line: its height plus the gap under or above it, in dp. */
+private const val TIP_DP = 24f
+
+/** Height of the tip line for a text size: one line plus a little room. */
+private fun tipLineDp(sizeSp: Float): Float = (sizeSp * 1.45f).coerceAtLeast(13f)
 
 class LifePlusWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
@@ -93,54 +106,71 @@ class LifePlusWidget : GlanceAppWidget() {
         val initial = withContext(Dispatchers.IO) {
             repo.renderState(appWidgetId)
         }
-        provideContent {
-            // Reload from Room on every change signal, inside the live session. Loading only
-            // once in provideGlance left a long-lived session showing stale values forever.
-            DisposableEffect(appWidgetId) {
-                WidgetAnimStore.sessionStarted(appWidgetId)
-                onDispose { WidgetAnimStore.sessionEnded(appWidgetId) }
-            }
-            val version by WidgetAnimStore.version.collectAsState()
-            var shown by remember { mutableStateOf(initial) }
-            LaunchedEffect(version) {
-                val next = withContext(Dispatchers.IO) { repo.renderState(appWidgetId) }
-                // No render when nothing changed: every render resends the whole widget.
-                if (next == shown) return@LaunchedEffect
-                // Ease the tapped habit's bar and ring from what is on screen to the new value.
-                // Only that habit's numbers change between frames; the other rows are re-sent
-                // unchanged and the launcher reuses their views, so their effects keep running.
-                // The light stays at the final fill for every frame, so it restarts only once.
-                val from = shown.lines.associate { it.itemId to it.barFraction }
-                val moved = next.lines.any { line ->
-                    val old = from[line.itemId] ?: return@any false
-                    kotlin.math.abs(old - line.barFraction) > 0.002f
+        // State shared by every size the launcher asked for (portrait and landscape). Glance
+        // composes the content once per size; keeping the listeners and state OUT here means
+        // one change is one recomposition of all sizes together = ONE update to the launcher.
+        val latest = java.util.concurrent.atomic.AtomicReference(initial)
+        val drawTick = kotlinx.coroutines.flow.MutableStateFlow(0)
+        // Each tapped habit's latest bar slide. Kept across draws: the slid bar stays the same
+        // view (no replay, no rebuild) until that habit is tapped again.
+        val slides = java.util.concurrent.atomic.AtomicReference<Map<Long, BarSlide>>(emptyMap())
+        val slideSeq = java.util.concurrent.atomic.AtomicInteger()
+        val patchSeq = java.util.concurrent.atomic.AtomicInteger()
+        fun draw(state: WidgetRenderState, slide: Map<Long, BarSlide> = emptyMap()) {
+            if (slide.isNotEmpty()) slides.updateAndGet { it + slide }
+            latest.set(state)
+            drawTick.update { it + 1 }
+        }
+        // Marked live for exactly as long as this session runs (Glance ends idle sessions).
+        WidgetAnimStore.sessionStarted(appWidgetId)
+        try { kotlinx.coroutines.coroutineScope {
+            // Full reloads come only from changes made elsewhere (settings, other pages,
+            // profile, a new day), on a worker thread, and are dropped when nothing changed.
+            launch(Dispatchers.Default) {
+                WidgetAnimStore.version.collect {
+                    // A − / + landing during the load would be overwritten by older data:
+                    // load again in that case (rare; the load is cheap).
+                    var next: WidgetRenderState
+                    do {
+                        val seq = patchSeq.get()
+                        next = withContext(Dispatchers.IO) { repo.renderState(appWidgetId) }
+                    } while (seq != patchSeq.get())
+                    if (next.stable() != latest.get().stable()) draw(next)
                 }
-                // Low: jump straight to the new value (one render instead of an eased series).
-                if (moved && !next.locked && !shown.locked && next.effects != com.health.lifeplus.domain.EffectsLevel.LOW) {
-                    val start = android.os.SystemClock.uptimeMillis()
-                    while (true) {
-                        val t = ((android.os.SystemClock.uptimeMillis() - start) / BAR_EASE_MS.toFloat())
-                            .coerceIn(0f, 1f)
-                        if (t >= 1f) break
-                        // Ease out: moves at once, then lands softly (no slow start).
-                        val eased = 1f - (1f - t) * (1f - t) * (1f - t)
-                        shown = next.copy(
-                            lines = next.lines.map { line ->
-                                val old = from[line.itemId] ?: return@map line
-                                if (old == line.barFraction) return@map line
-                                line.copy(barFraction = old + (line.barFraction - old) * eased)
-                            },
-                        )
-                        kotlinx.coroutines.delay(BAR_EASE_TICK_MS)
+            }
+            // − / + on this widget: only the tapped habit's new row arrives (from the
+            // repository's day copy, no query). It is drawn at once in every size: one update.
+            // (A partial RemoteViews update is not used: with portrait + landscape sizes the
+            // launcher keeps one layout per size and a partial update reaches none of them.)
+            launch(Dispatchers.Default) {
+                WidgetAnimStore.stepPatches.collect { patch ->
+                    val current = latest.get()
+                    if (current.locked || current.lines.none { it.itemId == patch.line.itemId }) return@collect
+                    patchSeq.incrementAndGet()
+                    val old = current.lines.first { it.itemId == patch.line.itemId }
+                    val patched = current.copy(
+                        lines = current.lines.map { if (it.itemId == patch.line.itemId) patch.line else it },
+                        tip = patch.tip,
+                    )
+                    draw(patched, slide = mapOf(old.itemId to BarSlide(old.barFraction, patch.line.barFraction, slideSeq.incrementAndGet())))
+                }
+            }
+            provideContent {
+                // The tick's VALUE must be read here: that read is what makes each draw()
+                // recompose. (A `by` delegate that is never read subscribed to nothing, so a
+                // − / + on a running session was saved but never drawn.)
+                val shown = drawTick.collectAsState().value.let { latest.get() }
+                GlanceTheme {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalWidgetEffects provides shown.effects,
+                        LocalBarSlides provides slides.get(),
+                    ) {
+                        WidgetContent(shown)
                     }
                 }
-                shown = next
             }
-            GlanceTheme {
-                androidx.compose.runtime.CompositionLocalProvider(LocalWidgetEffects provides shown.effects) {
-                    WidgetContent(shown)
-                }
-            }
+        } } finally {
+            WidgetAnimStore.sessionEnded(appWidgetId)
         }
     }
 
@@ -248,10 +278,11 @@ class LifePlusWidget : GlanceAppWidget() {
             )?.let { atmosphere ->
                 AndroidRemoteViews(remoteViews = atmosphere, modifier = GlanceModifier.fillMaxSize())
             }
-            Box(
+            Column(
                 modifier = GlanceModifier.fillMaxSize().background(ColorProvider(frost)).padding(8.dp),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_widget_lock),
@@ -278,6 +309,9 @@ class LifePlusWidget : GlanceAppWidget() {
                         )
                     }
                 }
+                }
+                // Today's tip stays visible while locked (habit names only, no amounts).
+                TipLine(state.tip, ink, if (roomy) 12f else 10f)
             }
         }
     }
@@ -294,39 +328,43 @@ class LifePlusWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.Top,
         ) {
             Header(state, ink, muted)
+            TipLine(state.tip, ink, 12f, GlanceModifier.padding(bottom = 6.dp))
             if (state.lines.isEmpty()) {
                 EmptyText(muted)
                 return@Column
             }
             val theme = resolveLifePlusColors(state.environment.palette, state.environment.usesDarkTheme)
-            val rowInnerDp = WidgetGeometry.rowInnerDp(size.width.value)
-            val row: @Composable (WidgetItemLine) -> Unit = { line ->
+            val rowStyle = RowStyle(
+                rowInnerDp = WidgetGeometry.rowInnerDp(size.width.value),
+                showProgress = state.showProgress,
+                showActions = state.showActions,
+                ink = theme.ink.toArgb(),
+                muted = theme.muted.toArgb(),
+                motion = widgetMotion(),
+            )
+            val row: @Composable (WidgetItemLine, Int?) -> Unit = { line, slot ->
                 Column(
                     modifier = GlanceModifier
                         .fillMaxWidth()
                         .padding(bottom = WidgetGeometry.ROW_GAP_DP.dp),
                 ) {
-                    HabitRow(
-                        line = line,
-                        theme = theme,
-                        rowInnerDp = rowInnerDp,
-                        showProgress = state.showProgress,
-                        showActions = state.showActions,
-                    )
+                    HabitRow(line = line, style = rowStyle, slot = slot)
                 }
             }
             // A scrolling list routes every − / + tap through a hidden activity (Glance list
             // items can only start activities), which is slow and blocks the next tap until
             // it is done. When the rows fit, a plain column is used: taps go straight to a
             // broadcast and are handled at once. The list is only for more rows than fit.
-            val listDp = size.height.value - WidgetGeometry.PAD_DP * 2f - HEADER_DP
+            val listDp = size.height.value - WidgetGeometry.PAD_DP * 2f - HEADER_DP -
+                (if (state.tip.isBlank()) 0f else TIP_DP)
             if (state.lines.size * ROW_PITCH_DP <= listDp) {
                 Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    state.lines.forEach { row(it) }
+                    // Each row gets a fixed slot, so a tap can update just that row.
+                    state.lines.forEachIndexed { index, line -> row(line, index.takeIf { it < WidgetSlots.ROWS }) }
                 }
             } else {
                 LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    items(state.lines, itemId = { it.itemId }) { row(it) }
+                    items(state.lines, itemId = { it.itemId }) { row(it, null) }
                 }
             }
         }
@@ -410,62 +448,49 @@ class LifePlusWidget : GlanceAppWidget() {
         }
     }
 
-    /** One habit row built from native views only (no bitmaps), so the list can scroll. */
+    /**
+     * One habit row built from native views only (no bitmaps), so the list can scroll. With a
+     * [slot], each piece a tap can change sits in that slot's fixed container.
+     */
     @Composable
-    private fun HabitRow(
-        line: WidgetItemLine,
-        theme: com.health.lifeplus.ui.theme.LifePlusColors,
-        rowInnerDp: Float,
-        showProgress: Boolean,
-        showActions: Boolean,
-    ) {
+    private fun HabitRow(line: WidgetItemLine, style: RowStyle, slot: Int?) {
         val context = LocalContext.current
-        val metrics = WidgetDashboardChrome.rowMetrics(
-            rowInnerDp = rowInnerDp,
-            showActions = showActions && line.canAdjust,
-            showRing = showProgress && line.hasGoal,
-        )
-        val showBar = showProgress && line.hasGoal
-        val tint = habitTint(line)
-        val ink = theme.ink.toArgb()
-        val valueColor = if (line.hasData) ink else theme.muted.toArgb()
+        // The tapped habit's slide; ignored once its bar moved on without a tap (data reload).
+        val slide = LocalBarSlides.current[line.itemId]?.takeIf { it.to == line.barFraction }
+        val pieces = rowPieces(context, line, style, slide = slide)
+        val metrics = pieces.metrics
+        if (slot != null) LocalSlotRecords.current?.put(line.itemId, SlotRecord.Row(slot, style))
+        fun inSlot(piece: SlotPiece, views: RemoteViews): RemoteViews =
+            if (slot == null) views else WidgetSlots.wrap(context, piece, slot, views)
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HabitIcon(line, metrics.iconDp, tint, halo = true)
+            HabitIcon(line, metrics.iconDp, habitTint(line), halo = true)
             Spacer(GlanceModifier.width(metrics.textPadDp.dp))
             Column(modifier = GlanceModifier.width(metrics.textDp.dp)) {
                 AndroidRemoteViews(
-                    remoteViews = WidgetFx.rowText(
-                        context, line.title, line.totalText, ink, valueColor, metrics.titleSp, metrics.valueSp,
-                    ),
+                    remoteViews = inSlot(SlotPiece.TEXT, pieces.text),
                     modifier = GlanceModifier.fillMaxWidth(),
                 )
-                if (showBar) {
+                pieces.bar?.let { bar ->
                     Spacer(GlanceModifier.height(WidgetDashboardChrome.BAR_GAP_DP.dp))
-                    GoalBar(line, tint, metrics.textDp)
+                    AndroidRemoteViews(
+                        remoteViews = inSlot(SlotPiece.BAR, bar),
+                        modifier = GlanceModifier.width(metrics.textDp.dp).height(WidgetDashboardChrome.BAR_DP.dp),
+                    )
                 }
             }
             Spacer(GlanceModifier.defaultWeight())
-            if (metrics.showActions) {
-                StepButton(line.itemId, direction = -1, plus = false, enabled = line.canDecrease, diameterDp = metrics.stepDp)
+            if (pieces.minus != null && pieces.plus != null) {
+                StepButton(line.itemId, direction = -1, face = inSlot(SlotPiece.MINUS, pieces.minus), diameterDp = metrics.stepDp)
                 Spacer(GlanceModifier.width(metrics.stepGapDp.dp))
-                StepButton(line.itemId, direction = 1, plus = true, enabled = line.canIncrease, diameterDp = metrics.stepDp)
+                StepButton(line.itemId, direction = 1, face = inSlot(SlotPiece.PLUS, pieces.plus), diameterDp = metrics.stepDp)
             }
-            if (metrics.showRing) {
+            pieces.ring?.let { ring ->
                 Spacer(GlanceModifier.width(metrics.ringGapDp.dp))
                 AndroidRemoteViews(
-                    remoteViews = WidgetFx.ring(
-                        context,
-                        fraction = line.barFraction,
-                        tint = tint,
-                        label = "${line.percent ?: 0}%",
-                        labelColor = ink,
-                        labelSp = (metrics.ringDp * 0.24f).coerceIn(8f, 12f),
-                        shineFraction = line.shineFraction,
-                        motion = widgetMotion(),
-                    ),
+                    remoteViews = inSlot(SlotPiece.RING, ring),
                     modifier = GlanceModifier.size(metrics.ringDp.dp),
                 )
             }
@@ -495,31 +520,6 @@ class LifePlusWidget : GlanceAppWidget() {
         }
     }
 
-    @Composable
-    private fun GoalBar(line: WidgetItemLine, tint: Int, widthDp: Float) {
-        val context = LocalContext.current
-        val fillDp = widthDp * line.barFraction.coerceIn(0f, 1f)
-        Box(
-            modifier = GlanceModifier
-                .width(widthDp.dp)
-                .height(WidgetDashboardChrome.BAR_DP.dp),
-        ) {
-            AndroidRemoteViews(
-                remoteViews = WidgetFx.bar(context, line.barFraction, tint),
-                modifier = GlanceModifier.fillMaxSize(),
-            )
-            if (fillDp >= 6f && widgetMotion()) {
-                // Light sweeping along the filled part (launcher-animated).
-                AndroidRemoteViews(
-                    remoteViews = WidgetFx.sheen(context),
-                    modifier = GlanceModifier
-                        .width(fillDp.dp)
-                        .height(WidgetDashboardChrome.BAR_DP.dp),
-                )
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- 4×2
 
     /** Today's goal completion for the chosen habits, plus up to four of their values. */
@@ -527,13 +527,16 @@ class LifePlusWidget : GlanceAppWidget() {
     private fun MediumBody(state: WidgetRenderState, ink: Color, muted: Color, widthDp: Float, heightDp: Float) {
         val ctx = LocalContext.current
         val summary = goalSummary(state.lines)
-        val ringDp = WidgetGeometry.summaryRingDp(widthDp, heightDp)
-        val rowDp = WidgetGeometry.mediumRowDp(heightDp)
-        val rows = state.lines.take(WidgetGeometry.mediumRows(heightDp))
+        // The tip line along the bottom takes its height from the ring and rows.
+        val bodyDp = heightDp - (if (state.tip.isBlank()) 0f else TIP_DP)
+        val ringDp = WidgetGeometry.summaryRingDp(widthDp, bodyDp)
+        val rowDp = WidgetGeometry.mediumRowDp(bodyDp)
+        val rows = state.lines.take(WidgetGeometry.mediumRows(bodyDp))
+        Column(modifier = GlanceModifier.fillMaxSize().padding(WidgetGeometry.PAD_DP.dp)) {
         Row(
             modifier = GlanceModifier
-                .fillMaxSize()
-                .padding(WidgetGeometry.PAD_DP.dp)
+                .fillMaxWidth()
+                .defaultWeight()
                 .clickable(actionStartActivity(Intent(ctx, MainActivity::class.java))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -566,6 +569,8 @@ class LifePlusWidget : GlanceAppWidget() {
                 }
             }
         }
+        TipLine(state.tip, ink, 11f, GlanceModifier.padding(top = 4.dp))
+        }
     }
 
     // ---------------------------------------------------------------- 2×2
@@ -585,7 +590,16 @@ class LifePlusWidget : GlanceAppWidget() {
             }
             return
         }
-        val tint = habitTint(line)
+        val style = TileStyle(
+            widthDp = widthDp,
+            heightDp = heightDp,
+            ink = ink.toArgb(),
+            muted = muted.toArgb(),
+            motion = widgetMotion(),
+            showActions = state.showActions,
+        )
+        val pieces = tilePieces(ctx, line, style)
+        LocalSlotRecords.current?.put(line.itemId, SlotRecord.Tile(style))
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -594,50 +608,65 @@ class LifePlusWidget : GlanceAppWidget() {
         ) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 AndroidRemoteViews(
-                    remoteViews = WidgetFx.tileRing(
-                        ctx,
-                        fraction = line.barFraction,
-                        tint = tint,
-                        iconRes = WidgetGeometry.iconRes(line.iconKey),
-                        iconBitmap = WidgetGeometry.customIcon(ctx, line.iconKey, m.iconDp),
-                        sizeDp = m.ringDp,
-                        shineFraction = line.shineFraction,
-                        motion = widgetMotion(),
-                    ),
+                    remoteViews = WidgetSlots.wrap(ctx, SlotPiece.TILE_RING, 0, pieces.ring),
                     modifier = GlanceModifier.size(m.ringDp.dp),
                 )
                 Spacer(GlanceModifier.defaultWeight())
-                if (line.hasGoal) {
-                    Text(
-                        text = "${line.percent ?: 0}%",
-                        style = TextStyle(fontSize = m.percentSp.sp, fontWeight = FontWeight.Bold, color = ColorProvider(ink)),
-                        maxLines = 1,
-                    )
+                pieces.percent?.let {
+                    AndroidRemoteViews(remoteViews = WidgetSlots.wrap(ctx, SlotPiece.TILE_PERCENT, 0, it))
                 }
             }
-            Spacer(GlanceModifier.defaultWeight())
+            // The gap between the ring and the name carries today's tip.
+            Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.CenterStart) {
+                TipLine(state.tip, muted, (m.valueSp * 0.9f).coerceIn(9f, 11f))
+            }
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = GlanceModifier.defaultWeight()) {
-                    Text(
-                        text = line.title,
-                        style = TextStyle(fontSize = m.titleSp.sp, fontWeight = FontWeight.Bold, color = ColorProvider(ink)),
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = line.totalText,
-                        style = TextStyle(fontSize = m.valueSp.sp, fontWeight = FontWeight.Medium, color = ColorProvider(muted)),
-                        maxLines = 1,
-                    )
-                }
-                if (state.showActions && line.canAdjust) {
+                AndroidRemoteViews(
+                    remoteViews = WidgetSlots.wrap(ctx, SlotPiece.TILE_TEXT, 0, pieces.text),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+                pieces.plus?.let { plus ->
                     Spacer(GlanceModifier.width(6.dp))
-                    StepButton(line.itemId, direction = 1, plus = true, enabled = line.canIncrease, diameterDp = m.buttonDp)
+                    StepButton(line.itemId, direction = 1, face = WidgetSlots.wrap(ctx, SlotPiece.TILE_PLUS, 0, plus), diameterDp = m.buttonDp)
                 }
             }
         }
     }
 
     // ---------------------------------------------------------------- shared
+
+    /**
+     * Today's tip as one sideways-sliding line (native marquee; see widget_tip.xml).
+     * The height is fixed: an embedded view with no height fills the rest of a full-height
+     * column, which pushed the habit list off the 4×4 widget.
+     */
+    @Composable
+    private fun TipLine(tip: String, color: Color, sizeSp: Float, modifier: GlanceModifier = GlanceModifier) {
+        if (tip.isBlank()) return
+        val ctx = LocalContext.current
+        // The launcher reuses this TextView on every redraw, and setting its text (even the
+        // same text) restarts the slide from the beginning. So the text is sent only when it
+        // changed. The memory belongs to this spot in this size: a new place or size means a
+        // newly built, empty view, which always gets its text.
+        // Nothing at all is sent to the view unless its text, colour or size changed, so a
+        // redraw for any other reason (− / +, a habit row) leaves the slide running untouched.
+        val memory = remember(LocalSize.current) { TipSent() }
+        val look = "${color.toArgb()}|$sizeSp|$tip"
+        val fresh = memory.text != look
+        memory.text = look
+        Box(modifier = modifier.fillMaxWidth()) {
+            AndroidRemoteViews(
+                remoteViews = RemoteViews(ctx.packageName, R.layout.widget_tip).apply {
+                    if (fresh) {
+                        setTextViewText(R.id.widget_tip, tip)
+                        setTextColor(R.id.widget_tip, color.toArgb())
+                        setTextViewTextSize(R.id.widget_tip, android.util.TypedValue.COMPLEX_UNIT_SP, sizeSp)
+                    }
+                },
+                modifier = GlanceModifier.fillMaxWidth().height(tipLineDp(sizeSp).dp),
+            )
+        }
+    }
 
     @Composable
     private fun EmptyText(muted: Color) {
@@ -655,24 +684,11 @@ class LifePlusWidget : GlanceAppWidget() {
     private fun StepButton(
         itemId: Long,
         direction: Int,
-        plus: Boolean,
-        enabled: Boolean,
+        face: RemoteViews,
         diameterDp: Float,
     ) {
-        val context = LocalContext.current
-        if (!enabled) {
-            // A step that can't apply (e.g. already at zero) stays as a calm, dimmed button.
-            Box(modifier = GlanceModifier.size(diameterDp.dp), contentAlignment = Alignment.Center) {
-                Image(
-                    provider = ImageProvider(if (plus) R.drawable.widget_btn_plus_off else R.drawable.widget_btn_minus_off),
-                    contentDescription = if (plus) "+" else "−",
-                    modifier = GlanceModifier.size((diameterDp * WidgetFx.FIRE_DISK).dp),
-                    contentScale = ContentScale.Fit,
-                )
-            }
-            return
-        }
-        // Burning gradient button, animated by the launcher. Same step action as before.
+        // The tap target stays fixed; only [face] (burning or dimmed) changes on a tap. A step
+        // that can't apply is refused by the repository, so a dimmed button does nothing.
         Box(
             modifier = GlanceModifier
                 .size(diameterDp.dp)
@@ -686,12 +702,182 @@ class LifePlusWidget : GlanceAppWidget() {
                     R.drawable.widget_no_ripple,
                 ),
         ) {
-            AndroidRemoteViews(
-                remoteViews = WidgetFx.fireButton(context, plus, motion = widgetMotion()),
-                modifier = GlanceModifier.fillMaxSize(),
-            )
+            AndroidRemoteViews(remoteViews = face, modifier = GlanceModifier.fillMaxSize())
         }
     }
+}
+
+/** Slot of each habit in the widget being composed (see WidgetSlots). */
+/** Bars that slide from an old fill in this draw (only the draw right after a − / + tap). */
+internal val LocalBarSlides = androidx.compose.runtime.staticCompositionLocalOf<Map<Long, BarSlide>> { emptyMap() }
+
+/** One − / + bar slide: old and new fill, and the tap's number (a new tap = a new view). */
+internal data class BarSlide(val from: Float, val to: Float, val seq: Int)
+
+internal val LocalSlotRecords = androidx.compose.runtime.staticCompositionLocalOf<MutableMap<Long, SlotRecord>?> { null }
+
+/** How one drawn widget lays out its rows, kept so a tap rebuilds a row exactly the same. */
+internal data class RowStyle(
+    val rowInnerDp: Float,
+    val showProgress: Boolean,
+    val showActions: Boolean,
+    val ink: Int,
+    val muted: Int,
+    val motion: Boolean,
+)
+
+internal data class TileStyle(
+    val widthDp: Float,
+    val heightDp: Float,
+    val ink: Int,
+    val muted: Int,
+    val motion: Boolean,
+    val showActions: Boolean,
+)
+
+internal sealed interface SlotRecord {
+    data class Row(val slot: Int, val style: RowStyle) : SlotRecord
+    data class Tile(val style: TileStyle) : SlotRecord
+}
+
+private class RowPieces(
+    val metrics: WidgetDashboardChrome.RowMetrics,
+    val text: RemoteViews,
+    val bar: RemoteViews?,
+    val ring: RemoteViews?,
+    val minus: RemoteViews?,
+    val plus: RemoteViews?,
+)
+
+/** The pieces of one 4×4 habit row; the same for a full draw and for a tap's partial update. */
+private fun rowPieces(context: Context, line: WidgetItemLine, style: RowStyle, slide: BarSlide? = null): RowPieces {
+    val metrics = WidgetDashboardChrome.rowMetrics(
+        rowInnerDp = style.rowInnerDp,
+        showActions = style.showActions && line.canAdjust,
+        showRing = style.showProgress && line.hasGoal,
+    )
+    val tint = habitTint(line)
+    val valueColor = if (line.hasData) style.ink else style.muted
+    val showBar = style.showProgress && line.hasGoal
+    return RowPieces(
+        metrics = metrics,
+        text = WidgetFx.rowText(context, line.title, line.totalText, style.ink, valueColor, metrics.titleSp, metrics.valueSp),
+        bar = if (!showBar) null
+        else if (slide != null && slide.from != slide.to && android.os.Build.VERSION.SDK_INT >= 31) {
+            barSlidePiece(context, slide, tint, metrics.textDp, style.motion)
+        } else {
+            barPiece(context, line.barFraction, tint, metrics.textDp, style.motion)
+        },
+        ring = if (metrics.showRing) {
+            WidgetFx.ring(
+                context,
+                fraction = line.barFraction,
+                tint = tint,
+                label = "${line.percent ?: 0}%",
+                labelColor = style.ink,
+                labelSp = (metrics.ringDp * 0.24f).coerceIn(8f, 12f),
+                shineFraction = line.shineFraction,
+                motion = style.motion,
+            )
+        } else {
+            null
+        },
+        minus = if (metrics.showActions) stepFace(context, plus = false, line.canDecrease, metrics.stepDp, style.motion) else null,
+        plus = if (metrics.showActions) stepFace(context, plus = true, line.canIncrease, metrics.stepDp, style.motion) else null,
+    )
+}
+
+/** Goal bar with its sheen over the filled part (sheen sized natively on Android 12+). */
+private fun barPiece(context: Context, fraction: Float, tint: Int, widthDp: Float, motion: Boolean): RemoteViews =
+    RemoteViews(context.packageName, R.layout.widget_bar_fx).apply {
+        // Clear first: the launcher reuses this view on every redraw, and addView alone would
+        // stack one more fill and one more sheen each time (the "many lights" on a bar).
+        removeAllViews(R.id.bar_fx_bar)
+        removeAllViews(R.id.bar_fx_sheen)
+        addKept(R.id.bar_fx_bar, WidgetFx.bar(context, fraction, tint))
+        val fillDp = widthDp * fraction.coerceIn(0f, 1f)
+        if (fillDp >= 6f && motion && android.os.Build.VERSION.SDK_INT >= 31) {
+            addKept(R.id.bar_fx_sheen, WidgetFx.sheen(context))
+            setViewLayoutWidth(R.id.bar_fx_sheen, fillDp, android.util.TypedValue.COMPLEX_UNIT_DIP)
+        }
+    }
+
+/**
+ * The bar after a − / + tap: the fill slides once from [from] to [to], animated by the
+ * launcher (a view animation that starts when the new piece is first laid out). The app sends
+ * this one piece once; it draws no frames. Android 12+ (needs a runtime view width).
+ */
+private fun barSlidePiece(context: Context, slide: BarSlide, tint: Int, widthDp: Float, motion: Boolean): RemoteViews {
+    val a = slide.from.coerceIn(0f, 1f)
+    val b = slide.to.coerceIn(0f, 1f)
+    val longer = kotlin.math.max(a, b)
+    val ratio = if (longer <= 0f) 1f else kotlin.math.min(a, b) / longer
+    val step = (ratio * WidgetBarSlides.STEPS).roundToInt().coerceIn(0, WidgetBarSlides.STEPS)
+    val layout = if (b > a) WidgetBarSlides.grow[step] else WidgetBarSlides.shrink[step]
+    // A full fill (plus its sheen) in a box as long as the longer of the two fills; the
+    // launcher scales that box from the old length to the new one and keeps the end length.
+    val slideViews = RemoteViews(context.packageName, layout).apply {
+        removeAllViews(R.id.bar_slide_fill)
+        addKept(R.id.bar_slide_fill, WidgetFx.bar(context, 1f, tint), stableId = 0)
+        if (motion && widthDp * b >= 6f) addKept(R.id.bar_slide_fill, WidgetFx.sheen(context), stableId = 1)
+    }
+    return RemoteViews(context.packageName, R.layout.widget_bar_fx).apply {
+        removeAllViews(R.id.bar_fx_bar)
+        removeAllViews(R.id.bar_fx_sheen)
+        addKept(R.id.bar_fx_bar, WidgetFx.bar(context, 0f, tint))
+        // Its own id per tap: this tap builds the slide once (and it plays); later draws keep it.
+        addKept(R.id.bar_fx_sheen, slideViews, stableId = SLIDE_ID_BASE + slide.seq)
+        setViewLayoutWidth(R.id.bar_fx_sheen, widthDp * longer, android.util.TypedValue.COMPLEX_UNIT_DIP)
+    }
+}
+
+/** A − / + face: burning when the step can apply, a calm dimmed disk when it can't. */
+private fun stepFace(context: Context, plus: Boolean, enabled: Boolean, diameterDp: Float, motion: Boolean): RemoteViews {
+    if (enabled) return WidgetFx.fireButton(context, plus, motion = motion)
+    val pad = (diameterDp * (1f - WidgetFx.FIRE_DISK) / 2f * context.resources.displayMetrics.density).toInt()
+    return RemoteViews(context.packageName, R.layout.widget_btn_off).apply {
+        setImageViewResource(R.id.widget_btn_off_img, if (plus) R.drawable.widget_btn_plus_off else R.drawable.widget_btn_minus_off)
+        setViewPadding(R.id.widget_btn_off_img, pad, pad, pad, pad)
+        setContentDescription(R.id.widget_btn_off_img, if (plus) "+" else "−")
+    }
+}
+
+private class TilePieces(val ring: RemoteViews, val percent: RemoteViews?, val text: RemoteViews, val plus: RemoteViews?)
+
+/** The changeable pieces of the 2×2 tile. */
+private fun tilePieces(context: Context, line: WidgetItemLine, style: TileStyle): TilePieces {
+    val m = WidgetGeometry.tile(style.widthDp, style.heightDp)
+    val sp = android.util.TypedValue.COMPLEX_UNIT_SP
+    return TilePieces(
+        ring = WidgetFx.tileRing(
+            context,
+            fraction = line.barFraction,
+            tint = habitTint(line),
+            iconRes = WidgetGeometry.iconRes(line.iconKey),
+            iconBitmap = WidgetGeometry.customIcon(context, line.iconKey, m.iconDp),
+            sizeDp = m.ringDp,
+            shineFraction = line.shineFraction,
+            motion = style.motion,
+        ),
+        percent = if (line.hasGoal) {
+            RemoteViews(context.packageName, R.layout.widget_tile_percent).apply {
+                setTextViewText(R.id.widget_tile_percent, "${line.percent ?: 0}%")
+                setTextColor(R.id.widget_tile_percent, style.ink)
+                setTextViewTextSize(R.id.widget_tile_percent, sp, m.percentSp)
+            }
+        } else {
+            null
+        },
+        text = RemoteViews(context.packageName, R.layout.widget_tile_text).apply {
+            setTextViewText(R.id.widget_tile_title, line.title)
+            setTextColor(R.id.widget_tile_title, style.ink)
+            setTextViewTextSize(R.id.widget_tile_title, sp, m.titleSp)
+            setTextViewText(R.id.widget_tile_value, line.totalText)
+            setTextColor(R.id.widget_tile_value, style.muted)
+            setTextViewTextSize(R.id.widget_tile_value, sp, m.valueSp)
+        },
+        plus = if (style.showActions && line.canAdjust) stepFace(context, plus = true, line.canIncrease, m.buttonDp, style.motion) else null,
+    )
 }
 
 /** Effects level of the widget being composed (provided from its render state). */
@@ -801,10 +987,11 @@ class LifePlusWidgetReceiver : GlanceAppWidgetReceiver() {
         super.onDeleted(context, appWidgetIds)
         val entry = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
         val repo = entry.widgetRepository()
-        runBlocking {
-            appWidgetIds.forEach { id ->
-                repo.deleteInstance(id)
-            }
+        // Database work off the main thread. No goAsync here: Glance's receiver already took
+        // this broadcast's async slot (a second goAsync returns null and finishing it crashed
+        // the app each time a widget was removed). The delete is a few ms on IO.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            appWidgetIds.forEach { id -> runCatching { repo.deleteInstance(id) } }
         }
     }
 }

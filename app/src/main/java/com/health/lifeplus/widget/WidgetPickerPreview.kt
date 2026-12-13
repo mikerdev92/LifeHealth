@@ -25,26 +25,47 @@ import kotlinx.coroutines.withContext
 
 object WidgetPickerPreview {
     private const val PREVIEW_FILE = "widget_picker_preview.png"
+    private const val PIN_PREVIEW_MAX_PX = 420
 
     suspend fun publish(context: Context) {
         val appContext = context.applicationContext
-        val entry = EntryPointAccessors.fromApplication(appContext, WidgetEntryPoint::class.java)
-        val state = withContext(Dispatchers.IO) {
-            entry.widgetRepository().renderState(WIDGET_DESIGNER_TEMPLATE_ID)
-        }
-        val bitmap = withContext(Dispatchers.Default) {
-            renderBitmap(appContext, state)
-        }
+        val bitmap = previewBitmap(appContext)
         withContext(Dispatchers.IO) {
             appContext.openFileOutput(PREVIEW_FILE, Context.MODE_PRIVATE).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 92, out)
             }
         }
-        val views = RemoteViews(appContext.packageName, R.layout.widget_preview).apply {
+        publishToLauncher(appContext, viewsFor(appContext, bitmap))
+    }
+
+    /** The designed widget as a picture in RemoteViews (pin dialog and launcher picker). */
+    suspend fun previewViews(context: Context, picture: Bitmap? = null): RemoteViews {
+        val appContext = context.applicationContext
+        // [picture]: the Widget Designer's live preview as shown, with every unsaved setting.
+        val full = picture ?: previewBitmap(appContext)
+        // The picture travels through Binder with the pin request (about 1 MB at most).
+        val side = max(full.width, full.height)
+        val small = if (side <= PIN_PREVIEW_MAX_PX) full else Bitmap.createScaledBitmap(
+            full,
+            (full.width * PIN_PREVIEW_MAX_PX / side).coerceAtLeast(1),
+            (full.height * PIN_PREVIEW_MAX_PX / side).coerceAtLeast(1),
+            true,
+        )
+        return viewsFor(appContext, small)
+    }
+
+    private suspend fun previewBitmap(context: Context): Bitmap {
+        val entry = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
+        val state = withContext(Dispatchers.IO) {
+            entry.widgetRepository().renderState(WIDGET_DESIGNER_TEMPLATE_ID, preview = true)
+        }
+        return withContext(Dispatchers.Default) { renderBitmap(context, state) }
+    }
+
+    private fun viewsFor(context: Context, bitmap: Bitmap): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_preview).apply {
             setImageViewBitmap(R.id.widget_preview_image, bitmap)
         }
-        publishToLauncher(appContext, views)
-    }
 
     private fun publishToLauncher(context: Context, views: RemoteViews) {
         val manager = AppWidgetManager.getInstance(context)
@@ -213,6 +234,18 @@ object WidgetPickerPreview {
         canvas.drawLine(pad, lineY, width - pad, lineY, linePaint)
 
         y = lineY + dp(10f)
+
+        // Today's tip (on the home widget this line slides; a picture shows its start).
+        if (state.tip.isNotBlank()) {
+            val tipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ink
+                textSize = sp(context, 12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+            y += dp(4f)
+            canvas.drawText(ellipsize(state.tip, tipPaint, width - pad * 2f), pad, y - tipPaint.ascent(), tipPaint)
+            y += tipPaint.descent() - tipPaint.ascent() + dp(8f)
+        }
 
         val footer = 0f
         val lines = state.lines

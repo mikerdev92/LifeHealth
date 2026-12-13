@@ -122,28 +122,41 @@ fun presentToday(snapshot: DashboardSnapshot, locale: Locale): TodayPresentation
         presentItem(item, recordsByItem[item.id].orEmpty().map { it.value }, locale)
     }
     val byKey = items.associateBy { it.builtInKey }
+    val dashById = snapshot.items.associateBy { it.id }
+    fun feature(key: String, kind: FeatureKind): PresentedFeature? {
+        val presented = byKey[key] ?: return null
+        val item = dashById[presented.id] ?: return null
+        return presentFeature(presented, item, recordsByItem[item.id].orEmpty().map { it.value }, locale, kind)
+    }
     return TodayPresentation(
         items = items,
-        water = byKey["water"]?.let { featureFor(it, snapshot, locale, FeatureKind.VALUE) },
-        coffee = byKey["coffee"]?.let { featureFor(it, snapshot, locale, FeatureKind.VALUE) },
-        steps = byKey["steps"]?.let { featureFor(it, snapshot, locale, FeatureKind.COUNT) },
-        sleep = byKey["sleep"]?.let { featureFor(it, snapshot, locale, FeatureKind.DURATION) },
+        water = feature("water", FeatureKind.VALUE),
+        coffee = feature("coffee", FeatureKind.VALUE),
+        steps = feature("steps", FeatureKind.COUNT),
+        sleep = feature("sleep", FeatureKind.DURATION),
         timeline = presentTimeline(snapshot, locale),
         noteText = snapshot.note?.text?.takeIf { it.isNotBlank() },
         noteStamp = snapshot.note?.let { formatNoteStamp(it, locale) },
     )
 }
 
-private enum class FeatureKind { VALUE, COUNT, DURATION }
+enum class FeatureKind { VALUE, COUNT, DURATION }
 
-private fun featureFor(
+/** Built-in habits shown as feature cards on Home, and how each is formatted. */
+val FeatureKinds: Map<String, FeatureKind> = mapOf(
+    "water" to FeatureKind.VALUE,
+    "coffee" to FeatureKind.VALUE,
+    "steps" to FeatureKind.COUNT,
+    "sleep" to FeatureKind.DURATION,
+)
+
+fun presentFeature(
     presented: PresentedItem,
-    snapshot: DashboardSnapshot,
+    item: DashItem,
+    values: List<Double>,
     locale: Locale,
     kind: FeatureKind,
 ): PresentedFeature {
-    val item = snapshot.items.first { it.id == presented.id }
-    val values = snapshot.records.filter { it.itemId == item.id }.map { it.value }
     val total = dayTotal(values, item.aggregation)
     val primary = if (!total.hasData) {
         null
@@ -178,7 +191,7 @@ private fun featureFor(
     )
 }
 
-private fun presentItem(item: DashItem, values: List<Double>, locale: Locale): PresentedItem {
+fun presentItem(item: DashItem, values: List<Double>, locale: Locale): PresentedItem {
     val total = dayTotal(values, item.aggregation)
     val spec = GoalSpec(item.goalType, item.goal, item.goalMax)
     val goal = goalSnapshot(total, spec)
@@ -234,26 +247,51 @@ val AutoTrackedBuiltIns = setOf(
 
 private fun presentTimeline(snapshot: DashboardSnapshot, locale: Locale): List<PresentedEntry> {
     val items = snapshot.items.associateBy { it.id }
-    val timeFormat = DateTimeFormatter.ofPattern("h:mm a", locale)
-    val running = mutableMapOf<Long, MutableList<Double>>()
-    val chronological = snapshot.records.mapNotNull { record ->
-        val item = items[record.itemId] ?: return@mapNotNull null
-        val values = running.getOrPut(item.id) { mutableListOf() }
+    val timeFormat = timelineTimeFormat(locale)
+    val byItem = snapshot.records.groupBy { it.itemId }
+    val entries = byItem.flatMap { (itemId, records) ->
+        val item = items[itemId] ?: return@flatMap emptyList()
+        presentItemEntries(item, records, timeFormat, locale)
+    }
+    return mergeTimeline(entries)
+}
+
+fun timelineTimeFormat(locale: Locale): DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", locale)
+
+/** One timeline row with the moment it sorts by. */
+data class TimedEntry(val time: LocalTime, val entry: PresentedEntry)
+
+/** Timeline rows for one habit's day [records] (in time order), each with its running total. */
+fun presentItemEntries(
+    item: DashItem,
+    records: List<DashRecord>,
+    timeFormat: DateTimeFormatter,
+    locale: Locale,
+): List<TimedEntry> {
+    val values = ArrayList<Double>(records.size)
+    return records.map { record ->
         values += record.value
         val total = dayTotal(values.toList(), item.aggregation)
-        PresentedEntry(
-            id = record.id,
-            itemId = item.id,
-            iconKey = item.iconKey,
-            colorKey = item.colorKey,
-            timeText = record.time.format(timeFormat),
-            headline = entryHeadline(item, record.value, locale),
-            detail = formatValueLine(item, total, locale).orEmpty(),
-            value = record.value,
+        TimedEntry(
+            time = record.time,
+            entry = PresentedEntry(
+                id = record.id,
+                itemId = item.id,
+                iconKey = item.iconKey,
+                colorKey = item.colorKey,
+                timeText = record.time.format(timeFormat),
+                headline = entryHeadline(item, record.value, locale),
+                detail = formatValueLine(item, total, locale).orEmpty(),
+                value = record.value,
+            ),
         )
     }
-    return chronological.asReversed()
 }
+
+/** All habits' rows, newest first (same order as records sorted by time then id, reversed). */
+fun mergeTimeline(entries: List<TimedEntry>): List<PresentedEntry> =
+    entries.sortedWith(compareByDescending<TimedEntry> { it.time }.thenByDescending { it.entry.id })
+        .map { it.entry }
 
 internal fun formatValueLine(item: DashItem, total: DayTotal, locale: Locale): String? {
     if (!total.hasData) return null
@@ -326,7 +364,7 @@ fun formatMagnitude(value: Double, item: DashItem, locale: Locale): String {
 
 private fun pluralUnit(value: Double, unit: String): String = Labels.unit(unit, value)
 
-private fun formatNoteStamp(note: DashNote, locale: Locale): String {
+fun formatNoteStamp(note: DashNote, locale: Locale): String {
     val zoned = note.updatedAt.atZone(note.zone)
     return DateTimeFormatter.ofPattern("MMM d, h:mm a", locale).format(zoned)
 }

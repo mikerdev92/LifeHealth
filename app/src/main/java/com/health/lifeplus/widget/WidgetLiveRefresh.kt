@@ -22,6 +22,7 @@ class WidgetLiveRefresh @Inject constructor(
     @ApplicationContext private val context: Context,
     database: LifePlusDatabase,
     private val profilesRepository: ProfilesRepository,
+    private val widgetRepository: dagger.Lazy<WidgetRepository>,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -36,7 +37,7 @@ class WidgetLiveRefresh @Inject constructor(
                 "widget_instances",
             ) {
                 override fun onInvalidated(tables: Set<String>) {
-                    schedule()
+                    schedule(recordsOnly = tables.all { it == "records" })
                 }
             },
         )
@@ -53,11 +54,15 @@ class WidgetLiveRefresh @Inject constructor(
         WidgetClock.schedule(context)
     }
 
-    private fun schedule() {
+    private fun schedule(recordsOnly: Boolean = false) {
         synchronized(this) {
             job?.cancel()
             job = scope.launch {
                 delay(120)
+                // The widget's own − / + is already drawn from its day copy: no reload.
+                if (recordsOnly && runCatching { widgetRepository.get().dayCopyIsCurrent() }.getOrDefault(false)) {
+                    return@launch
+                }
                 runCatching { refreshLifePlusWidgetsNow(context) }
                 WidgetClock.schedule(context)
             }
