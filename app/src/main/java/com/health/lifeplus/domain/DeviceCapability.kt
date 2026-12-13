@@ -119,3 +119,12 @@ private fun capOf(reason: EffectsReason): EffectsLevel = when (reason) {
     EffectsReason.STRONG -> EffectsLevel.HIGH
     else -> EffectsLevel.MEDIUM
 }
+
+/**
+ * The recommended level is also the highest one this device may use: levels above it
+ * are switched off in the picker, and a stored choice above it is lowered to it.
+ */
+fun EffectsRecommendation.allows(choice: EffectsLevel): Boolean = choice <= level
+
+/** The stored choice capped to what this device can run; the cap itself when nothing is stored. */
+fun EffectsRecommendation.clamp(stored: EffectsLevel?): EffectsLevel = stored?.let { minOf(it, level) } ?: level

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -34,6 +35,7 @@ import com.health.lifeplus.domain.DeviceSpec
 import com.health.lifeplus.domain.EffectsLevel
 import com.health.lifeplus.domain.EffectsReason
 import com.health.lifeplus.domain.EffectsRecommendation
+import com.health.lifeplus.domain.clamp
 import com.health.lifeplus.domain.recommendEffects
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glassSurface
@@ -75,7 +77,10 @@ class EffectsViewModel @Inject constructor(
         }
     }
 
-    fun recommended(): EffectsLevel = _check.value?.recommendation?.level ?: profiler.quickRecommendation().level
+    fun recommended(): EffectsLevel = limit().level
+
+    /** The device's cap: the full check once read, the quick one before. */
+    fun limit(): EffectsRecommendation = _check.value?.recommendation ?: profiler.quickRecommendation()
 
     fun choose(level: EffectsLevel) {
         viewModelScope.launch { preferences.setEffectsLevel(level) }
@@ -84,17 +89,20 @@ class EffectsViewModel @Inject constructor(
 
 /**
  * Low / Medium / High picker with the recommended one marked, then what this device
- * reported and why that level is recommended.
+ * reported and why that level is recommended. Levels above [maxLevel] cannot run well on
+ * this device: they are shown greyed out and cannot be picked, with a note saying so.
  */
 @Composable
 fun EffectsPanel(
     selected: EffectsLevel,
     onSelect: (EffectsLevel) -> Unit,
     check: DeviceCheck?,
+    maxLevel: EffectsLevel,
     modifier: Modifier = Modifier,
 ) {
     val recommended = check?.recommendation?.level
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (maxLevel < EffectsLevel.HIGH) LimitNotice(maxLevel)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -107,6 +115,7 @@ fun EffectsPanel(
                     level = level,
                     selected = level == selected,
                     recommended = level == recommended,
+                    enabled = level <= maxLevel,
                     onClick = { onSelect(level) },
                 )
             }
@@ -120,22 +129,50 @@ fun EffectsPanel(
 fun EffectsSettingsSection(viewModel: EffectsViewModel = hiltViewModel()) {
     val chosen by viewModel.chosen.collectAsStateWithLifecycle()
     val check by viewModel.check.collectAsStateWithLifecycle()
+    val limit = check?.recommendation ?: viewModel.limit()
     EffectsPanel(
-        selected = chosen ?: check?.recommendation?.level ?: viewModel.recommended(),
+        // A stored level this device cannot run shows (and applies) as the highest it can.
+        selected = limit.clamp(chosen),
         onSelect = viewModel::choose,
         check = check,
+        maxLevel = limit.level,
+    )
+}
+
+/** Says which levels are switched off on this device; the reasons are in the device card. */
+@Composable
+private fun LimitNotice(maxLevel: EffectsLevel) {
+    val colors = LocalLifePlusColors.current
+    LifeText(
+        stringResource(
+            if (maxLevel == EffectsLevel.LOW) R.string.effects_limit_medium_high else R.string.effects_limit_high,
+        ),
+        LifePlusType.caption,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.sun.copy(alpha = 0.12f))
+            .border(1.dp, colors.sun.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
 
 @Composable
-private fun LevelOption(level: EffectsLevel, selected: Boolean, recommended: Boolean, onClick: () -> Unit) {
+private fun LevelOption(
+    level: EffectsLevel,
+    selected: Boolean,
+    recommended: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val colors = LocalLifePlusColors.current
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) colors.sun.copy(alpha = 0.14f) else Color.Transparent)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -166,6 +203,9 @@ private fun LevelOption(level: EffectsLevel, selected: Boolean, recommended: Boo
                 }
             }
             LifeText(stringResource(levelBody(level)), LifePlusType.caption, muted = true)
+            if (!enabled) {
+                LifeText(stringResource(R.string.effects_unavailable_badge), LifePlusType.caption, color = colors.sun)
+            }
         }
     }
 }

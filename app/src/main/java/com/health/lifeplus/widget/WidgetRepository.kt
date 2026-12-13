@@ -207,7 +207,7 @@ class WidgetRepository @Inject constructor(
         val phase = ((nowMs % 2_600L) / 2_600f).coerceIn(0f, 1f)
         val environment = storedWidgetEnvironment(config.palette)
         val profilePrefs = preferences.preferencesForProfile(profileId)
-        val effects = profilePrefs.effectsLevel ?: deviceProfiler.quickRecommendation().level
+        val effects = deviceProfiler.effectiveLevel(profilePrefs.effectsLevel)
         // The living background runs only on High, as in the app.
         val ambient = if (effects == com.health.lifeplus.domain.EffectsLevel.HIGH) profilePrefs.ambientEffect.resolve(environment)
         else com.health.lifeplus.data.preferences.AmbientEffect.OFF

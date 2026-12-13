@@ -6,6 +6,7 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
 import android.os.Build
+import com.health.lifeplus.domain.clamp
 import com.health.lifeplus.domain.DeviceSpec
 import com.health.lifeplus.domain.EffectsRecommendation
 import com.health.lifeplus.domain.recommendEffects
@@ -33,6 +34,10 @@ class DeviceProfiler @Inject constructor(
     val quickSpec: DeviceSpec by lazy { readBasic() }
 
     fun quickRecommendation(): EffectsRecommendation = recommendEffects(full ?: quickSpec)
+
+    /** The level to draw with: the stored choice, never above what this device can run. */
+    fun effectiveLevel(stored: com.health.lifeplus.domain.EffectsLevel?): com.health.lifeplus.domain.EffectsLevel =
+        quickRecommendation().clamp(stored)
 
     /** Full read including the GPU (a tiny off-screen GL context); cached after the first call. */
     suspend fun spec(): DeviceSpec = full ?: lock.withLock {

@@ -73,8 +73,9 @@ class MainActivity : FragmentActivity() {
                     themeMode = prefs.themeMode,
                     environment = prefs.environment,
                     ambientEffect = prefs.ambientEffect,
-                    // Until the user picks a level, the device's own recommendation applies.
-                    effects = prefs.effectsLevel ?: deviceProfiler.quickRecommendation().level,
+                    // Until the user picks a level, the device's own recommendation applies; a choice
+                    // above what the device can run is lowered to it.
+                    effects = deviceProfiler.effectiveLevel(prefs.effectsLevel),
                 ) {
                     LifePlusApp(viewModel = appViewModel)
                 }

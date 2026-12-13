@@ -522,6 +522,9 @@
     <string name="effects_medium_body">Frosted glass and short transitions. No moving background or looping shine.</string>
     <string name="effects_high_body">Full liquid glass with refraction, a living background and looping shine. Best on recent, fast phones.</string>
     <string name="effects_recommended_badge">Recommended</string>
+    <string name="effects_unavailable_badge">Not available on this phone</string>
+    <string name="effects_limit_medium_high">This phone is not powerful enough for Medium or High, so they are turned off. The reasons are listed below.</string>
+    <string name="effects_limit_high">This phone is not powerful enough for High, so it is turned off. The reasons are listed below.</string>
     <string name="effects_device_title">Your device</string>
     <string name="effects_checking">Checking this device…</string>
     <string name="effects_spec_android">Android</string>

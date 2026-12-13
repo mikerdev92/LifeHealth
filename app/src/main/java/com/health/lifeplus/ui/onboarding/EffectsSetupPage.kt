@@ -46,7 +46,9 @@ fun EffectsSetupPage(
     val check by viewModel.check.collectAsStateWithLifecycle()
     // Follows the recommendation until the user taps a level themselves.
     var picked by rememberSaveable { mutableStateOf<EffectsLevel?>(null) }
-    val selected = picked ?: check?.recommendation?.level ?: viewModel.recommended()
+    val maxLevel = check?.recommendation?.level ?: viewModel.recommended()
+    // The full check can lower the cap after a pick; never keep a level the device cannot run.
+    val selected = picked?.let { minOf(it, maxLevel) } ?: maxLevel
     Box(
         Modifier
             .fillMaxSize()
@@ -74,6 +76,7 @@ fun EffectsSetupPage(
                     selected = selected,
                     onSelect = { picked = it },
                     check = check,
+                    maxLevel = maxLevel,
                 )
             }
             val label = stringResource(R.string.effects_setup_continue)

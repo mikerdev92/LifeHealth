@@ -48,7 +48,7 @@ class WidgetConfigureActivity : ComponentActivity() {
         setContent {
             com.health.lifeplus.data.text.ProvideAppText {
                 val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(null)
-                LifePlusTheme(effects = prefs?.effectsLevel ?: deviceProfiler.quickRecommendation().level) {
+                LifePlusTheme(effects = deviceProfiler.effectiveLevel(prefs?.effectsLevel)) {
                 LaunchedEffect(appWidgetId) {
                     withContext(Dispatchers.IO) {
                         widgetRepository.provisionInstanceForWidget(appWidgetId)
