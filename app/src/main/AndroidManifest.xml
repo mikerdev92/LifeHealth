@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- minSdk 19 is below what Compose, Glance and current AndroidX declare. -->
+    <uses-sdk tools:overrideLibrary="androidx.hilt.lifecycle.viewmodel.compose,androidx.hilt.lifecycle.viewmodel,androidx.navigation,androidx.navigation.common,androidx.navigation.compose,androidx.glance.appwidget,androidx.glance,androidx.work.ktx,androidx.work,androidx.activity.ktx,androidx.core.remoteviews,com.kyant.backdrop,org.jetbrains.androidx.compose.foundation.layout,org.jetbrains.androidx.compose.foundation,org.jetbrains.androidx.compose.animation,org.jetbrains.androidx.compose.animation.core,androidx.compose.animation.core,androidx.compose.animation,androidx.compose.foundation.layout,androidx.compose.foundation,org.jetbrains.androidx.compose.ui.unit,org.jetbrains.androidx.compose.ui.geometry,org.jetbrains.androidx.compose.ui.util,org.jetbrains.androidx.compose.ui.graphics,com.kyant.shapes,org.jetbrains.androidx.compose.ui,org.jetbrains.androidx.compose.ui.text,androidx.compose.ui.text,androidx.compose.ui.util" />
+
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />

@@ -69,7 +69,7 @@ Touch targets are at least 48 dp. Type uses sp. Buttons and icons have content d
 
 ## Architecture
 
-Kotlin, Jetpack Compose, MVVM, Hilt, Navigation Compose, Room, DataStore, Coroutines, Flow. Min SDK 24 with Java time desugaring. Compile and target SDK stay on the project’s current stable level. Release builds use R8 and resource shrinking.
+Kotlin, Jetpack Compose, MVVM, Hilt, Navigation Compose, Room, DataStore, Coroutines, Flow. Min SDK 19 with multidex and Java time desugaring. Compile and target SDK stay on the project’s current stable level. Release builds use R8 and resource shrinking.
 
 - `domain` — totals, goal math, insight rules, backup crypto. No Android imports, so unit tests run on the JVM.
 - `data` — Room, DataStore, repositories, step sync, usage-stats sync, JSON/CSV backup.

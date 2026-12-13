@@ -20,6 +20,7 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
+        multiDexEnabled = true
         versionName = "0.1.0"
     }
 
