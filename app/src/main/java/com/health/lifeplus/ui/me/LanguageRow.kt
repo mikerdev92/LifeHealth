@@ -28,7 +28,9 @@ import com.health.lifeplus.data.text.LanguageEntity
 import com.health.lifeplus.data.text.TextRepository
 import com.health.lifeplus.ui.components.BrandIcon
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.PartTints
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.partTint
 import com.health.lifeplus.ui.components.riseIn
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
@@ -59,6 +61,7 @@ fun LanguageRow(index: Int, showHeader: Boolean = true, viewModel: LanguageViewM
         Modifier
             .fillMaxWidth()
             .glassSurface(22.dp)
+            .partTint(PartTints.Language, RoundedCornerShape(22.dp))
             .padding(14.dp)
             .riseIn(index),
     ) {

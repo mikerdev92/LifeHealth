@@ -187,6 +187,9 @@ fun MeScreen(
 object SettingsRoutes {
     const val HUB = "settings"
     const val PREFIX = "settings/"
+
+    /** True for the Settings hub and every page under it. */
+    fun isSettings(route: String?): Boolean = route != null && (route == HUB || route.startsWith(PREFIX))
     private const val ARG_ITEM = "itemId"
     private const val ARG_CATEGORY = "category"
     internal const val EDIT_ITEM = "settings/edit_item?$ARG_ITEM={$ARG_ITEM}&$ARG_CATEGORY={$ARG_CATEGORY}"

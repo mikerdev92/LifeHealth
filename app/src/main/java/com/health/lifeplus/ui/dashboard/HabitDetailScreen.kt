@@ -163,7 +163,7 @@ private fun HeroCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(24.dp)
+            .glassSurface(24.dp, partColor = tint)
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),

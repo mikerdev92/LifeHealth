@@ -563,7 +563,7 @@ private fun HabitStatsCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(18.dp)
+            .glassSurface(18.dp, partColor = tint)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClickLabel = openLabel, onClick = onOpen)
             .padding(horizontal = 10.dp, vertical = 8.dp)

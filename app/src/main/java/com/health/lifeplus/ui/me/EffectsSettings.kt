@@ -38,7 +38,10 @@ import com.health.lifeplus.domain.EffectsRecommendation
 import com.health.lifeplus.domain.clamp
 import com.health.lifeplus.domain.recommendEffects
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.PartTints
+import com.health.lifeplus.ui.components.effectsTint
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.partTint
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -109,6 +112,7 @@ fun EffectsPanel(
                 .glassSurface(22.dp)
                 .padding(6.dp)
                 .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             EffectsLevel.entries.forEach { level ->
                 LevelOption(
@@ -170,7 +174,7 @@ private fun LevelOption(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) colors.sun.copy(alpha = 0.14f) else Color.Transparent)
+            .partTint(effectsTint(level), RoundedCornerShape(16.dp), selected = selected && enabled)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -181,10 +185,10 @@ private fun LevelOption(
                 .padding(top = 2.dp)
                 .size(20.dp)
                 .clip(CircleShape)
-                .border(2.dp, if (selected) colors.sun else colors.muted.copy(alpha = 0.6f), CircleShape),
+                .border(2.dp, if (selected) effectsTint(level) else colors.muted.copy(alpha = 0.6f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(colors.sun))
+            if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(effectsTint(level)))
         }
         Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,6 +220,7 @@ private fun DeviceCard(check: DeviceCheck?) {
         Modifier
             .fillMaxWidth()
             .glassSurface(22.dp)
+            .partTint(PartTints.Device, RoundedCornerShape(22.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

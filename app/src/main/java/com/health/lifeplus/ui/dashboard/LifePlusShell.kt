@@ -6,6 +6,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -80,7 +81,7 @@ import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.readableMuted
 
-private enum class ShellTab {
+internal enum class ShellTab {
     Today,
     Stats,
     Insights,
@@ -89,7 +90,7 @@ private enum class ShellTab {
 }
 
 /** Compose Navigation routes for the bottom-bar tabs and habit detail. */
-private object ShellRoutes {
+internal object ShellRoutes {
     const val TODAY = "today"
     const val STATS = "stats"
     const val INSIGHTS = "insights"
@@ -125,6 +126,29 @@ private object ShellRoutes {
     }
 }
 
+/**
+ * Bottom-bar tab switch.
+ * - Settings pages belong to no tab: they are closed first, so no tab saves them and a
+ *   later tap on that tab never reopens Settings.
+ * - Today always goes to the dashboard itself, dropping every page above it.
+ * - Tapping the tab already shown goes back to that tab's first page.
+ * - Another tab comes back with the pages it had (e.g. a habit page under Stats).
+ */
+internal fun NavController.selectShellTab(tab: ShellTab) {
+    while (SettingsRoutes.isSettings(currentBackStackEntry?.destination?.route) && popBackStack()) Unit
+    val route = ShellRoutes.of(tab)
+    val shown = ShellRoutes.tabFor(currentBackStackEntry?.destination?.route)
+    if (tab != ShellTab.Today && shown == tab) {
+        popBackStack(route, inclusive = false)
+        return
+    }
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = tab != ShellTab.Today
+    }
+}
+
 @Composable
 fun LifePlusShell(
     todayViewModel: TodayViewModel = hiltViewModel(),
@@ -141,11 +165,9 @@ fun LifePlusShell(
     // Tabs keep one copy each on the back stack: Back from any tab returns to Today,
     // and Back on Today leaves the app.
     val selectTab: (ShellTab) -> Unit = { tab ->
-        navController.navigate(ShellRoutes.of(tab)) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
+        // Today always means the dashboard itself, on today's date, with sheets closed.
+        if (tab == ShellTab.Today) onEvent(TodayEvent.JumpToToday)
+        navController.selectShellTab(tab)
     }
     val openSettings: () -> Unit = {
         navController.navigate(SettingsRoutes.HUB) { launchSingleTop = true }
@@ -221,7 +243,11 @@ fun LifePlusShell(
                 selectTab(next)
             },
             onQuickAdd = {
-                selectTab(ShellTab.Today)
+                // Keeps the day being viewed, so quick add logs to that day.
+                navController.navigate(ShellRoutes.TODAY) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                }
                 onEvent(TodayEvent.OpenQuickAdd(null))
             },
             modifier = Modifier

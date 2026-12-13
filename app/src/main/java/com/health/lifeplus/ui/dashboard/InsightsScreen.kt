@@ -226,7 +226,7 @@ private fun InsightCard(finding: InsightFinding, index: Int) {
     Row(
         Modifier
             .fillMaxWidth()
-            .glassSurface(22.dp)
+            .glassSurface(22.dp, partColor = tint)
             .padding(14.dp)
             .riseIn(index),
         verticalAlignment = Alignment.CenterVertically,

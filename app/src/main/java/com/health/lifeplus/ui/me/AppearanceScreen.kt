@@ -63,7 +63,11 @@ import com.health.lifeplus.R
 import com.health.lifeplus.data.preferences.AppEnvironment
 import com.health.lifeplus.ui.components.BrandIcon
 import com.health.lifeplus.ui.components.LifeText
+import com.health.lifeplus.ui.components.PartTints
+import com.health.lifeplus.ui.components.ambientTint
+import com.health.lifeplus.ui.components.environmentTint
 import com.health.lifeplus.ui.components.glassSurface
+import com.health.lifeplus.ui.components.partTint
 import com.health.lifeplus.ui.dashboard.DashboardBarClearance
 import com.health.lifeplus.ui.dashboard.SettingsPageHeader
 import com.health.lifeplus.ui.dashboard.ShiningSproutLogo
@@ -151,6 +155,7 @@ fun AppearanceScreen(
             Modifier
                 .fillMaxWidth()
                 .glassSurface(22.dp)
+                .partTint(PartTints.Access, RoundedCornerShape(22.dp))
                 .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             AccessSwitchRow(
@@ -200,14 +205,18 @@ private fun AmbientEffectPicker(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
-        effects.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth()) {
+        effects.chunked(2).forEachIndexed { i, pair ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 pair.forEach { effect ->
                     AmbientRadioRow(
                         label = stringResource(ambientLabel(effect)),
                         selected = effect == selected,
                         onClick = { onSelect(effect) },
                         enabled = enabled,
+                        tint = ambientTint(effect),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -222,6 +231,7 @@ private fun AmbientRadioRow(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    tint: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
@@ -230,6 +240,7 @@ private fun AmbientRadioRow(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(14.dp))
+            .partTint(tint, RoundedCornerShape(14.dp), selected = selected)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -366,6 +377,7 @@ private fun EnvironmentPicker(
                     .width(108.dp)
                     .clip(shape)
                     .background(colors.glass.copy(alpha = 0.72f))
+                    .partTint(environmentTint(environment), shape)
                     .then(
                         if (isSelected) Modifier.border(2.dp, colors.sun, shape)
                         else Modifier.border(1.dp, colors.glassBorder, shape),

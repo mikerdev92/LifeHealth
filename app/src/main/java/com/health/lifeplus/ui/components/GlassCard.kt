@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.domain.EffectsLevel
+import com.health.lifeplus.ui.theme.LocalAppEnvironment
 import com.health.lifeplus.ui.theme.LocalEffectsLevel
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.kyant.backdrop.Backdrop
@@ -91,22 +92,42 @@ fun ProvideGlassBackdrop(backdrop: Backdrop, content: @Composable () -> Unit) {
 
 private val renderEffects = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+/** How much of the wash color shows through a panel: the environment's, or a part's own. */
+private const val ENVIRONMENT_WASH = 0.20f
+private const val PART_WASH = 0.30f
+
+/**
+ * The panel fill: white (or night purple on dark themes) washed with [wash] so that, at
+ * [alpha], about [strength] of the color shows whatever the glass level. Thin live glass
+ * needs a stronger mix than the dense flat fill to look the same.
+ */
+private fun washedFill(dark: Boolean, wash: Color, strength: Float, alpha: Float): Color {
+    val base = if (dark) Color(0xFF14101F) else Color.White
+    val mix = (strength / alpha).coerceAtMost(if (dark) 0.5f else 0.8f)
+    return androidx.compose.ui.graphics.lerp(base, wash, mix).copy(alpha = alpha)
+}
+
 /**
  * Liquid glass surface in [shape]. Children are clipped to the shape.
  * [strong] is for popups and sheets that sit over busy content: a denser tint.
  * [accent] colors the glass (primary buttons).
+ * [partColor] gives a part its own soft color (e.g. a habit card); otherwise the panel
+ * takes a soft wash of the current environment's color instead of plain white.
  */
 @Composable
 fun Modifier.liquidGlass(
     shape: Shape,
     strong: Boolean = false,
     accent: Color? = null,
+    partColor: Color? = null,
 ): Modifier {
     val colors = LocalLifePlusColors.current
     val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
+    val wash = partColor ?: environmentTint(LocalAppEnvironment.current)
+    val strength = if (partColor != null) PART_WASH else ENVIRONMENT_WASH
     if (LocalEffectsLevel.current == EffectsLevel.LOW) {
         // Low effects: one clipped fill, no backdrop node or graphics layer.
-        val flat = if (dark) Color(0xFF14101F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.80f)
+        val flat = washedFill(dark, wash, strength, if (dark) 0.86f else 0.80f)
         val fill = if (accent != null) androidx.compose.ui.graphics.lerp(flat, accent.copy(alpha = 1f), 0.70f) else flat
         return this.background(fill, shape).clip(shape)
     }
@@ -120,7 +141,7 @@ fun Modifier.liquidGlass(
         strong -> if (dark) 0.52f else 0.46f
         else -> if (dark) 0.30f else 0.24f
     }
-    val tint = if (dark) Color(0xFF14101F).copy(alpha = tintAlpha) else Color.White.copy(alpha = tintAlpha)
+    val tint = washedFill(dark, wash, strength, tintAlpha)
     // Lens refraction only on High; Medium keeps the frosted blur.
     val refracts = shape is CornerBasedShape && LocalEffectsLevel.current == EffectsLevel.HIGH
     return this
@@ -158,10 +179,13 @@ fun Modifier.liquidGlass(
         .clip(shape)
 }
 
-/** Rounded liquid glass panel (the shared card surface of every screen). */
+/**
+ * Rounded liquid glass panel (the shared card surface of every screen), softly colored
+ * by the environment, or by [partColor] for a part with a color of its own.
+ */
 @Composable
-fun Modifier.glassSurface(corner: Dp = 28.dp): Modifier =
-    liquidGlass(RoundedCornerShape(corner))
+fun Modifier.glassSurface(corner: Dp = 28.dp, partColor: Color? = null): Modifier =
+    liquidGlass(RoundedCornerShape(corner), partColor = partColor)
 
 /**
  * Classic frosted glassmorphism (no lens, no refraction) for panels that sit on a glass
@@ -172,12 +196,15 @@ fun Modifier.glassSurface(corner: Dp = 28.dp): Modifier =
 fun Modifier.frostedGlass(shape: Shape, inset: Boolean = false): Modifier {
     val colors = LocalLifePlusColors.current
     val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
-    val fill = when {
-        dark && inset -> Color.White.copy(alpha = 0.08f)
-        dark -> Color.White.copy(alpha = 0.10f)
-        inset -> Color.White.copy(alpha = 0.30f)
-        else -> Color.White.copy(alpha = 0.22f)
+    val wash = environmentTint(LocalAppEnvironment.current)
+    val alpha = when {
+        dark && inset -> 0.08f
+        dark -> 0.10f
+        inset -> 0.30f
+        else -> 0.22f
     }
+    // Lightly colored by the environment, like the glass panels it sits on.
+    val fill = androidx.compose.ui.graphics.lerp(Color.White, wash, if (dark) 0.35f else 0.25f).copy(alpha = alpha)
     val sheenTop = Color.White.copy(alpha = if (dark) 0.10f else if (inset) 0.10f else 0.26f)
     val rim = Brush.linearGradient(
         listOf(
