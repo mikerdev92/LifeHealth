@@ -24,7 +24,7 @@ internal object WidgetStepQueue {
     init {
         scope.launch {
             for (step in steps) {
-                runCatching { step() }.onFailure { Log.e("LifeHealthWidget", "applyStep failed", it) }
+                runCatching { step() }.onFailure { Log.e("LifePlusWidget", "applyStep failed", it) }
             }
         }
     }

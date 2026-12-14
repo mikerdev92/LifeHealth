@@ -1,6 +1,6 @@
-# LifeHealth
+# LifePlus
 
-LifeHealth is a private habit and health tracker for Android, with home-screen widgets. You log drinks, sleep, steps, phone use and your own habits. The app shows how close you are to each daily goal and how steady you have been over days and weeks.
+LifePlus is a private habit and health tracker for Android, with home-screen widgets. You log drinks, sleep, steps, phone use and your own habits. The app shows how close you are to each daily goal and how steady you have been over days and weeks.
 
 - Everything stays on the phone. There is no account and no cloud.
 - It is not a medical app. It gives no health score and no diagnosis.
@@ -302,7 +302,7 @@ The widget is the most important part of the app: you can log a habit without op
 ### Add a widget
 
 1. Open **Settings › Widgets** and design the widget (below).
-2. Tap **Add widget to Home screen**. On launchers that do not support this, long-press the Home screen, choose **Widgets** and pick **LifeHealth**.
+2. Tap **Add widget to Home screen**. On launchers that do not support this, long-press the Home screen, choose **Widgets** and pick **LifePlus**.
 
 ### Widget designer
 
