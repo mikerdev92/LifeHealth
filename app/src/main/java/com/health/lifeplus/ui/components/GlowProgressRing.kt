@@ -72,11 +72,9 @@ fun GlowProgressRing(
     val fill = trackColor
         ?: (centerColor ?: colors.glass).copy(alpha = (centerColor ?: colors.glass).alpha * centerAlpha)
     val target = fraction.coerceIn(0f, 1f)
-    val animated by animateFloatAsState(
-        targetValue = target,
-        animationSpec = if (animate && motion) tween(durationMillis = 720, easing = FastOutSlowInEasing) else snap(),
-        label = "glowRing",
-    )
+    // Eased in both directions with a speed-keeping spring; read only in the Canvas below,
+    // so each frame redraws the ring without recomposing it or its content.
+    val animated by rememberAnimatedFraction(target, durationMillis = 720, enabled = animate && motion)
     val bounce = remember { Animatable(1f) }
     LaunchedEffect(target, plumpKey, plump, motion) {
         if (!plump || !motion || target <= 0.001f) {
@@ -281,9 +279,11 @@ private fun LowRing(
     val base = centerColor ?: colors.glass
     val fill = trackColor ?: base.copy(alpha = base.alpha * centerAlpha)
     val track = colors.track
-    val sweep = 360f * fraction.coerceIn(0f, 1f)
+    // Low keeps the value change (one short draw-only ease) but no loops: no more jumps.
+    val shown = rememberAnimatedFraction(fraction)
     Box(
         modifier.drawBehind {
+            val sweep = 360f * shown.value
             val stroke = size.minDimension * strokeRatio
             val diameter = size.minDimension - stroke * 1.8f
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)

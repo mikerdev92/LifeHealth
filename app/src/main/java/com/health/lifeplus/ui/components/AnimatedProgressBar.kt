@@ -66,7 +66,9 @@ fun AnimatedProgressBar(
     if (!motion) {
         // No animations: one node paints the track and the fill (no canvas child or loops).
         val track = colors.track
-        val fill = (targetFill * fillProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+        val intro = fillProgress.coerceIn(0f, 1f)
+        // Low effects: still eases between values (draw-only), just without the loops.
+        val shown = rememberAnimatedFraction(targetFill, enabled = rememberSystemMotion() && intro >= 0.995f)
         Box(
             modifier
                 .height(6.dp)
@@ -74,6 +76,7 @@ fun AnimatedProgressBar(
                 .drawBehind {
                     val r = CornerRadius(size.height / 2f, size.height / 2f)
                     drawRoundRect(track, cornerRadius = r)
+                    val fill = (shown.value * intro).coerceIn(0f, 1f)
                     if (fill > 0.001f) drawRoundRect(color, size = Size(size.width * fill, size.height), cornerRadius = r)
                 },
         )
@@ -90,10 +93,9 @@ fun AnimatedProgressBar(
             fractionAnim.snapTo(targetFill)
             return@LaunchedEffect
         }
-        fractionAnim.animateTo(
-            targetValue = targetFill,
-            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-        )
+        // Spring keeps the current speed when a new value lands mid-flight (rapid − / +),
+        // so the fill glides on instead of stopping and restarting.
+        fractionAnim.animateTo(targetValue = targetFill, animationSpec = progressSpring(480))
     }
     val finished = fillProgress >= 0.995f && targetFill > 0.001f
     var celebrateDone by rememberSaveable(replayKey) { mutableStateOf(false) }

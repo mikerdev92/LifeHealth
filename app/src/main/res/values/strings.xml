@@ -273,6 +273,9 @@
     <string name="widget_today_progress">Today\'s progress</string>
     <string name="widget_goals_count">%1$d of %2$d goals</string>
     <string name="widget_locked_short">Locked</string>
+    <string name="widget_page_prev">Previous page</string>
+    <string name="widget_page_next">Next page</string>
+    <string name="widget_page_of">Page %1$d of %2$d</string>
     <string name="widget_designer_title">Widget designer</string>
     <string name="widget_preview">Preview</string>
     <string name="widget_layout">Layout size</string>

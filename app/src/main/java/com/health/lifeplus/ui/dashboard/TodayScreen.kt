@@ -634,6 +634,9 @@ private fun ItemRow(
         ),
         label = "iconPulseScale",
         rest = 1f,
+        // Only a habit over its goal shows the pulse: other rows run no frame loop at all
+        // (before, every row animated an invisible pulse and redrew its icon each frame).
+        enabled = item.aboveGoal && com.health.lifeplus.ui.components.rememberAmbientMotion(),
     )
     // Read inside graphicsLayer only: the pulse redraws the icon without recomposing the row.
     val overPulse = { if (item.aboveGoal && motion) pulseAnim else 1f }

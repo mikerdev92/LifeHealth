@@ -97,6 +97,20 @@ private const val ENVIRONMENT_WASH = 0.20f
 private const val PART_WASH = 0.30f
 
 /**
+ * Share of the color in a flat, nearly opaque fill (Low, and glass that cannot blur).
+ * Nothing shows through it, so the color has to live in the fill itself.
+ */
+private const val ENVIRONMENT_FLAT_MIX = 0.32f
+private const val PART_FLAT_MIX = 0.45f
+
+/** A flat fill at [alpha] holding a clear share of [wash], softer on dark themes. */
+private fun flatFill(dark: Boolean, wash: Color, part: Boolean, alpha: Float): Color {
+    val base = if (dark) Color(0xFF14101F) else Color.White
+    val mix = (if (part) PART_FLAT_MIX else ENVIRONMENT_FLAT_MIX) * (if (dark) 0.7f else 1f)
+    return androidx.compose.ui.graphics.lerp(base, wash, mix).copy(alpha = alpha)
+}
+
+/**
  * The panel fill: white (or night purple on dark themes) washed with [wash] so that, at
  * [alpha], about [strength] of the color shows whatever the glass level. Thin live glass
  * needs a stronger mix than the dense flat fill to look the same.
@@ -127,7 +141,7 @@ fun Modifier.liquidGlass(
     val strength = if (partColor != null) PART_WASH else ENVIRONMENT_WASH
     if (LocalEffectsLevel.current == EffectsLevel.LOW) {
         // Low effects: one clipped fill, no backdrop node or graphics layer.
-        val flat = washedFill(dark, wash, strength, if (dark) 0.86f else 0.80f)
+        val flat = flatFill(dark, wash, partColor != null, if (dark) 0.86f else 0.80f)
         val fill = if (accent != null) androidx.compose.ui.graphics.lerp(flat, accent.copy(alpha = 1f), 0.70f) else flat
         return this.background(fill, shape).clip(shape)
     }
@@ -141,7 +155,7 @@ fun Modifier.liquidGlass(
         strong -> if (dark) 0.52f else 0.46f
         else -> if (dark) 0.30f else 0.24f
     }
-    val tint = washedFill(dark, wash, strength, tintAlpha)
+    val tint = if (live) washedFill(dark, wash, strength, tintAlpha) else flatFill(dark, wash, partColor != null, tintAlpha)
     // Lens refraction only on High; Medium keeps the frosted blur.
     val refracts = shape is CornerBasedShape && LocalEffectsLevel.current == EffectsLevel.HIGH
     return this

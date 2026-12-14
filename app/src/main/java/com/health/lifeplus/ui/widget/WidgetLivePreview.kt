@@ -32,6 +32,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -174,7 +177,7 @@ fun WidgetLivePreview(state: WidgetRenderState, widthDp: Float, heightDp: Float,
                 }
             }
             when (bucket) {
-                WidgetLayoutSize.LARGE -> PreviewLarge(state, theme, palette.ink, palette.muted, widthDp, fx)
+                WidgetLayoutSize.LARGE -> PreviewLarge(state, theme, palette.ink, palette.muted, widthDp, heightDp, fx)
                 WidgetLayoutSize.MEDIUM -> PreviewMedium(state, palette.ink, palette.muted, widthDp, heightDp, fx)
                 WidgetLayoutSize.SMALL -> PreviewSmall(state, palette.ink, palette.muted, widthDp, heightDp, fx)
             }
@@ -191,6 +194,7 @@ private fun PreviewLarge(
     ink: Color,
     muted: Color,
     widthDp: Float,
+    heightDp: Float,
     fx: FxClock,
 ) {
     Column(Modifier.fillMaxSize().padding(WidgetGeometry.PAD_DP.dp)) {
@@ -201,12 +205,22 @@ private fun PreviewLarge(
             return@Column
         }
         val rowInnerDp = WidgetGeometry.rowInnerDp(widthDp)
-        // Scrolls like the home widget's list.
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-            state.lines.forEach { line ->
-                PreviewRow(line, theme, rowInnerDp, state.showProgress, state.showActions, fx)
-                Spacer(Modifier.height(WidgetGeometry.ROW_GAP_DP.dp))
+        // Same pages as the home widget (WidgetPages): rows that fit, plus ‹ n / m ›.
+        val pages = remember(heightDp, state.tip.isNotBlank(), state.lines.size) {
+            com.health.lifeplus.widget.WidgetPages.layout(heightDp, state.tip.isNotBlank(), state.lines.size)
+        }
+        var pageState by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val page = pages.clamp(pageState)
+        Column(Modifier.fillMaxWidth().weight(1f)) {
+            state.lines.drop(page * pages.perPage).take(pages.perPage).forEach { line ->
+                androidx.compose.runtime.key(line.itemId) {
+                    PreviewRow(line, theme, rowInnerDp, state.showProgress, state.showActions, fx)
+                    Spacer(Modifier.height(WidgetGeometry.ROW_GAP_DP.dp))
+                }
             }
+        }
+        if (pages.paged) {
+            PreviewPager(page, pages.pageCount, ink, muted) { pageState = it }
         }
     }
 }
@@ -372,6 +386,47 @@ private fun PreviewRow(
                 )
             }
         }
+    }
+}
+
+/** Mirrors the widget pager: ‹ n / m › with wrap-around arrows. */
+@Composable
+private fun PreviewPager(page: Int, pageCount: Int, ink: Color, muted: Color, onPage: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(com.health.lifeplus.widget.PAGER_DP.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PreviewPagerArrow(R.drawable.ic_widget_page_prev, stringResource(R.string.widget_page_prev), ink) {
+            onPage((page - 1 + pageCount) % pageCount)
+        }
+        BasicText(
+            "${page + 1} / $pageCount",
+            style = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted, textAlign = TextAlign.Center),
+            modifier = Modifier.width(64.dp),
+        )
+        PreviewPagerArrow(R.drawable.ic_widget_page_next, stringResource(R.string.widget_page_next), ink) {
+            onPage((page + 1) % pageCount)
+        }
+    }
+}
+
+@Composable
+private fun PreviewPagerArrow(icon: Int, description: String, ink: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(com.health.lifeplus.widget.PAGER_DP.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(ink.copy(alpha = 0.10f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painterResource(icon),
+            contentDescription = description,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -581,6 +636,8 @@ private fun PreviewRing(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val arcColor = if (TINT_SUPPORTED) tint else DEFAULT_ARC
+    // Value changes ease in both directions; read in the Canvas only (redraw, no recompose).
+    val shown = com.health.lifeplus.ui.components.rememberAnimatedFraction(fraction)
     Box(Modifier.size(diameterDp.dp)) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.minDimension
@@ -590,7 +647,7 @@ private fun PreviewRing(
             drawArc(
                 arcColor,
                 startAngle = -90f,
-                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
+                sweepAngle = 360f * shown.value,
                 useCenter = false,
                 topLeft = Offset(center.x - radius, center.y - radius),
                 size = Size(radius * 2f, radius * 2f),
@@ -634,49 +691,49 @@ private fun BoxScope.Glint(fx: FxClock, fraction: Float, innerRatio: Float, thic
     }
 }
 
-/** Mirrors widget_bar_progress + widget_fx_sheen. */
+/**
+ * Mirrors widget_bar_progress + widget_fx_sheen. The fill is painted (not sized as a child
+ * box), so an eased value change only redraws this bar: no relayout per frame.
+ */
 @Composable
 private fun PreviewBar(fraction: Float, tint: Color, widthDp: Float, fx: FxClock) {
     val base = if (TINT_SUPPORTED) tint else DEFAULT_ARC
-    val fillDp = widthDp * fraction.coerceIn(0f, 1f)
+    val shown = com.health.lifeplus.ui.components.rememberAnimatedFraction(fraction)
+    val fillBrushColors = remember(base) { listOf(base.copy(alpha = 0.72f), base, base.copy(alpha = 0.8f)) }
     Box(
         Modifier
             .width(widthDp.dp)
             .height(WidgetDashboardChrome.BAR_DP.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(TRACK),
-    ) {
-        if (fillDp > 0.5f) {
-            Box(
-                Modifier
-                    .width(fillDp.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Brush.horizontalGradient(listOf(base.copy(alpha = 0.72f), base, base.copy(alpha = 0.8f))))
-                    .drawBehind {
-                        // Glossy highlight on the top half (widget_bar_progress).
-                        drawRect(
-                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.Transparent)),
-                            size = size.copy(height = (size.height - 2.dp.toPx()).coerceAtLeast(0f)),
-                        )
-                        if (fillDp < 6f || !fx.motion) return@drawBehind
-                        val w = size.width * fx.sheen.value
-                        if (w > 1f) {
-                            drawRect(
-                                Brush.horizontalGradient(
-                                    0f to Color.Transparent,
-                                    0.84f to Color.White.copy(alpha = 0.08f),
-                                    1f to Color.White.copy(alpha = 0.95f),
-                                    startX = 0f,
-                                    endX = w,
-                                ),
-                                size = size.copy(width = w),
-                            )
-                        }
-                    },
-            )
-        }
-    }
+            .background(TRACK)
+            .drawBehind {
+                val fillW = size.width * shown.value
+                if (fillW <= 0.5f.dp.toPx()) return@drawBehind
+                val r = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                val fillSize = size.copy(width = fillW)
+                drawRoundRect(Brush.horizontalGradient(fillBrushColors, endX = fillW), size = fillSize, cornerRadius = r)
+                // Glossy highlight on the top half (widget_bar_progress).
+                drawRoundRect(
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.Transparent)),
+                    size = fillSize.copy(height = (size.height - 2.dp.toPx()).coerceAtLeast(0f)),
+                    cornerRadius = r,
+                )
+                if (fillW < 6.dp.toPx() || !fx.motion) return@drawBehind
+                val w = fillW * fx.sheen.value
+                if (w > 1f) {
+                    drawRect(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.84f to Color.White.copy(alpha = 0.08f),
+                            1f to Color.White.copy(alpha = 0.95f),
+                            startX = 0f,
+                            endX = w,
+                        ),
+                        size = size.copy(width = w),
+                    )
+                }
+            },
+    )
 }
 
 /** Mirrors widget_fire_button: glow, fire sweep, hot spot, core pulse, glyph. Disabled stays calm. */

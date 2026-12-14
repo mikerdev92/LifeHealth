@@ -1,5 +1,6 @@
 package com.health.lifeplus.widget
 
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import androidx.compose.runtime.collectAsState
 import android.content.Context
@@ -38,8 +39,6 @@ import androidx.glance.background
 import kotlin.math.min
 import androidx.glance.text.TextAlign
 import androidx.glance.layout.fillMaxHeight
-import androidx.glance.appwidget.lazy.items
-import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -67,9 +66,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withContext
 
-/** 4×4 layout: header height (logo + divider) and one habit row plus its gap, in dp. */
-private const val HEADER_DP = 66f
-private const val ROW_PITCH_DP = 70f
 
 /** Stable view ids of bar slides start here (one per tap), away from the bar's own 0. */
 private const val SLIDE_ID_BASE = 1000
@@ -84,8 +80,6 @@ private class TipSent {
 }
 
 
-/** The sliding "today" tip line: its height plus the gap under or above it, in dp. */
-private const val TIP_DP = 24f
 
 /** Height of the tip line for a text size: one line plus a little room. */
 private fun tipLineDp(sizeSp: Float): Float = (sizeSp * 1.45f).coerceAtLeast(13f)
@@ -121,11 +115,38 @@ class LifePlusWidget : GlanceAppWidget() {
             latest.set(state)
             drawTick.update { it + 1 }
         }
-        // Marked live for exactly as long as this session runs (Glance ends idle sessions).
-        WidgetAnimStore.sessionStarted(appWidgetId)
+        // The session counts as live only once it really listens (see below), and stops
+        // counting the moment it ends: other code skips Glance's update() for live widgets.
+        val listening = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var live = false
         try { kotlinx.coroutines.coroutineScope {
+            // − / + on this widget: only the tapped habit's new row arrives (from the
+            // repository's day copy, no query). It is drawn at once in every size: one update.
+            // (A partial RemoteViews update is not used: with portrait + landscape sizes the
+            // launcher keeps one layout per size and a partial update reaches none of them.)
+            launch(Dispatchers.Default) {
+                WidgetAnimStore.stepPatches.onSubscription { listening.complete(Unit) }.collect { patch ->
+                    val current = latest.get()
+                    if (current.locked || current.lines.none { it.itemId == patch.line.itemId }) return@collect
+                    patchSeq.incrementAndGet()
+                    val old = current.lines.first { it.itemId == patch.line.itemId }
+                    val patched = current.copy(
+                        lines = current.lines.map { if (it.itemId == patch.line.itemId) patch.line else it },
+                        tip = patch.tip,
+                    )
+                    draw(patched, slide = mapOf(old.itemId to BarSlide(old.barFraction, patch.line.barFraction, slideSeq.incrementAndGet())))
+                }
+            }
+            // Marked live only after the patch listener is subscribed. Before, the id was
+            // marked first, so a − / + saved in that gap was neither patched (nobody listened)
+            // nor redrawn (the widget looked live): the tap seemed to do nothing.
+            listening.await()
+            WidgetAnimStore.sessionStarted(appWidgetId)
+            live = true
             // Full reloads come only from changes made elsewhere (settings, other pages,
             // profile, a new day), on a worker thread, and are dropped when nothing changed.
+            // The first value arrives at once: it reconciles anything saved between the
+            // initial load and the moment this session started listening.
             launch(Dispatchers.Default) {
                 WidgetAnimStore.version.collect {
                     // A − / + landing during the load would be overwritten by older data:
@@ -136,23 +157,6 @@ class LifePlusWidget : GlanceAppWidget() {
                         next = withContext(Dispatchers.IO) { repo.renderState(appWidgetId) }
                     } while (seq != patchSeq.get())
                     if (next.stable() != latest.get().stable()) draw(next)
-                }
-            }
-            // − / + on this widget: only the tapped habit's new row arrives (from the
-            // repository's day copy, no query). It is drawn at once in every size: one update.
-            // (A partial RemoteViews update is not used: with portrait + landscape sizes the
-            // launcher keeps one layout per size and a partial update reaches none of them.)
-            launch(Dispatchers.Default) {
-                WidgetAnimStore.stepPatches.collect { patch ->
-                    val current = latest.get()
-                    if (current.locked || current.lines.none { it.itemId == patch.line.itemId }) return@collect
-                    patchSeq.incrementAndGet()
-                    val old = current.lines.first { it.itemId == patch.line.itemId }
-                    val patched = current.copy(
-                        lines = current.lines.map { if (it.itemId == patch.line.itemId) patch.line else it },
-                        tip = patch.tip,
-                    )
-                    draw(patched, slide = mapOf(old.itemId to BarSlide(old.barFraction, patch.line.barFraction, slideSeq.incrementAndGet())))
                 }
             }
             provideContent {
@@ -170,7 +174,7 @@ class LifePlusWidget : GlanceAppWidget() {
                 }
             }
         } } finally {
-            WidgetAnimStore.sessionEnded(appWidgetId)
+            if (live) WidgetAnimStore.sessionEnded(appWidgetId)
         }
     }
 
@@ -351,22 +355,69 @@ class LifePlusWidget : GlanceAppWidget() {
                     HabitRow(line = line, style = rowStyle, slot = slot)
                 }
             }
-            // A scrolling list routes every − / + tap through a hidden activity (Glance list
-            // items can only start activities), which is slow and blocks the next tap until
-            // it is done. When the rows fit, a plain column is used: taps go straight to a
-            // broadcast and are handled at once. The list is only for more rows than fit.
-            val listDp = size.height.value - WidgetGeometry.PAD_DP * 2f - HEADER_DP -
-                (if (state.tip.isBlank()) 0f else TIP_DP)
-            if (state.lines.size * ROW_PITCH_DP <= listDp) {
-                Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    // Each row gets a fixed slot, so a tap can update just that row.
-                    state.lines.forEachIndexed { index, line -> row(line, index.takeIf { it < WidgetSlots.ROWS }) }
-                }
-            } else {
-                LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    items(state.lines, itemId = { it.itemId }) { row(it, null) }
-                }
+            // Rows are always plain views, so each − / + goes straight to a broadcast. More
+            // habits than fit are split into pages (see WidgetPages for why not a scrolling list).
+            val pages = WidgetPages.layout(size.height.value, hasTip = state.tip.isNotBlank(), count = state.lines.size)
+            val page = pages.clamp(state.pageIndex)
+            val shown = state.lines.drop(page * pages.perPage).take(pages.perPage)
+            Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                // Each row gets a fixed slot (its place on the page).
+                shown.forEachIndexed { index, line -> row(line, index.takeIf { it < WidgetSlots.ROWS }) }
             }
+            if (pages.paged) Pager(page, pages.pageCount, ink, muted)
+        }
+    }
+
+    /** ‹ 2 / 3 › under the rows. Both arrows wrap around, so neither is ever a dead button. */
+    @Composable
+    private fun Pager(page: Int, pageCount: Int, ink: Color, muted: Color) {
+        val ctx = LocalContext.current
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().height(PAGER_DP.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PagerArrow(
+                icon = R.drawable.ic_widget_page_prev,
+                description = com.health.lifeplus.data.text.AppText.string(ctx, R.string.widget_page_prev),
+                target = (page - 1 + pageCount) % pageCount,
+                ink = ink,
+            )
+            Text(
+                text = "${page + 1} / $pageCount",
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ColorProvider(muted), textAlign = TextAlign.Center),
+                maxLines = 1,
+                modifier = GlanceModifier.width(64.dp),
+            )
+            PagerArrow(
+                icon = R.drawable.ic_widget_page_next,
+                description = com.health.lifeplus.data.text.AppText.string(ctx, R.string.widget_page_next),
+                target = (page + 1) % pageCount,
+                ink = ink,
+            )
+        }
+    }
+
+    @Composable
+    private fun PagerArrow(icon: Int, description: String, target: Int, ink: Color) {
+        // A 34dp tap target around an 18dp chevron, tinted to the widget's ink.
+        Box(
+            modifier = GlanceModifier
+                .size(PAGER_DP.dp)
+                .cornerRadius(17.dp)
+                .background(ColorProvider(ink.copy(alpha = 0.10f)))
+                .clickable(
+                    actionRunCallback<WidgetPageAction>(actionParametersOf(WidgetPageAction.PAGE to target.toString())),
+                    R.drawable.widget_no_ripple,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(icon),
+                contentDescription = description,
+                colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(ink)),
+                modifier = GlanceModifier.size(18.dp),
+            )
         }
     }
 
@@ -991,7 +1042,10 @@ class LifePlusWidgetReceiver : GlanceAppWidgetReceiver() {
         // this broadcast's async slot (a second goAsync returns null and finishing it crashed
         // the app each time a widget was removed). The delete is a few ms on IO.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
-            appWidgetIds.forEach { id -> runCatching { repo.deleteInstance(id) } }
+            appWidgetIds.forEach { id ->
+                runCatching { repo.deleteInstance(id) }
+                WidgetPages.clear(context, id)
+            }
         }
     }
 }

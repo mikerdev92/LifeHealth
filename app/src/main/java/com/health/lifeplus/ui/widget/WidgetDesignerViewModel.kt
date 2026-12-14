@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -120,12 +122,23 @@ class WidgetDesignerViewModel @Inject constructor(
                 savedMessage.value = null
             }
         }
+        // Only the habit selection changes the preview rows. Before, every draft change (each
+        // tick of the opacity slider, every switch) reloaded all rows and rebuilt the whole
+        // insights report for the tip, one after another, so the preview lagged behind.
         viewModelScope.launch {
-            draft.collect { config ->
-                val profileId = editingProfileId ?: widgetRepository.activeProfileId()
+            combine(
+                profilesRepository.activeProfileId.distinctUntilChanged(),
+                draft.map { it.itemIds }.distinctUntilChanged(),
+                ::Pair,
+            ).collectLatest { (profileId, itemIds) ->
                 liveLines.value = runCatching {
-                    widgetRepository.widgetLines(profileId, config.itemIds, limit = 16)
+                    widgetRepository.widgetLines(profileId, itemIds, limit = 16)
                 }.getOrDefault(emptyList())
+            }
+        }
+        // The tip depends on the profile's day, not on the design: once per profile.
+        viewModelScope.launch {
+            profilesRepository.activeProfileId.distinctUntilChanged().collectLatest { profileId ->
                 liveTip.value = runCatching { widgetRepository.todayTip(profileId, private = false) }.getOrDefault("")
             }
         }

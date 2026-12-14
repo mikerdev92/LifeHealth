@@ -198,7 +198,8 @@ class WidgetRepository @Inject constructor(
             val rows = if (locked) emptyList() else linesFrom(cache, config.itemIds, MAX_WIDGET_LINES)
             rows to runCatching { tipFrom(cache, private = locked) }.getOrDefault("")
         }
-        val pageIndex = 0
+        // 4×4 page shown when the habits do not all fit (clamped to the drawn size's pages).
+        val pageIndex = if (appWidgetId >= 0) WidgetPages.get(context, appWidgetId) else 0
         val pageCount = 1
         val now = java.time.LocalTime.now()
         val dateLabel = clock.today().format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
@@ -395,8 +396,24 @@ class WidgetRepository @Inject constructor(
      * − / + from the widget: saves one record using the cached day, patches the cache, then
      * hands running widgets only that habit's new row and the tip, for one partial update.
      */
+    /**
+     * − / + tapped on the home widget [appWidgetId]. The step goes to the profile THAT widget
+     * shows: a widget pinned to a fixed profile used to step the active profile instead, where
+     * its habit does not exist, so its buttons stopped working after a profile switch.
+     */
+    suspend fun applyWidgetStep(appWidgetId: Int, itemId: Long, direction: Int): Boolean {
+        val binding = database.widgetInstances().get(appWidgetId)?.takeIf { appWidgetId >= 0 }
+        return applyStep(widgetProfileId(binding), itemId, direction)
+    }
+
     suspend fun applyStep(profileId: Long, itemId: Long, direction: Int): Boolean {
-        if (isWidgetLocked()) return false
+        if (isWidgetLocked()) {
+            // The unlock window ran out but the launcher still shows values (the relock job
+            // can run late): redraw now so the tap shows the lock instead of doing nothing.
+            refreshLifePlusWidgetsNow(context)
+            return false
+        }
+        var delivered = false
         val saved = dayLock.withLock {
             val cache = dayFor(profileId)
             val item = cache.items.find { it.id == itemId } ?: return@withLock false
@@ -406,7 +423,7 @@ class WidgetRepository @Inject constructor(
             cache.apply(itemId, write.change)
             // Running widgets get only what changed: this habit's row and the tip, both from
             // the day copy (no query). The widget sends the tip only if its wording changed.
-            WidgetAnimStore.patch(
+            delivered = WidgetAnimStore.patch(
                 WidgetAnimStore.StepPatch(
                     line = lineFor(item, cache.records[itemId].orEmpty(), Locale.getDefault()),
                     tip = runCatching { tipFrom(cache, private = false) }.getOrDefault(""),
@@ -414,8 +431,14 @@ class WidgetRepository @Inject constructor(
             )
             true
         }
-        // A widget with no running session has nothing to patch: it is started once.
-        if (saved) startIdleLifePlusWidgets(context)
+        when {
+            // A widget with no running session has nothing to patch: it is started once.
+            saved -> startIdleLifePlusWidgets(context)
+            // Refused (habit removed, limit reached, day rolled over): the widget showed an
+            // outdated row. Reload it so what is on screen matches what a tap can do.
+            else -> refreshLifePlusWidgetsNow(context)
+        }
+        if (saved && !delivered) WidgetAnimStore.bump()
         return saved
     }
 }
