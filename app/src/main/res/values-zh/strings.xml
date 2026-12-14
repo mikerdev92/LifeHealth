@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Only the launcher label lives here: the system reads it from resources before the app runs.
+    All in-app Chinese text comes from the text database (lifeplus_text.db, lang "zh").
+-->
+<resources>
+    <string name="app_name">生活+</string>
+</resources>
