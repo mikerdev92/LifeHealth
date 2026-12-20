@@ -8,7 +8,7 @@ data class HabitIconOption(
     @DrawableRes val resId: Int,
     private val englishLabel: String,
 ) {
-    /** Name from the text database (`label.icon.<key>`). */
+    /** Name in the chosen language (`label_icon_<key>` in strings.xml). */
     val label: String get() = Labels.text("icon.$key", englishLabel)
 }
 

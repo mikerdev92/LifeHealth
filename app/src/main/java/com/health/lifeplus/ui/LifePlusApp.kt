@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.health.lifeplus.ui.dashboard.LifePlusShell
 import com.health.lifeplus.ui.lock.LockScreen
 import com.health.lifeplus.ui.onboarding.OnboardingRoute
 import com.health.lifeplus.ui.splash.SplashScreen
@@ -61,7 +62,7 @@ fun LifePlusApp(
         }
         else -> {
             FullScreenSystemBars()
-            LifePlusNavHost()
+            LifePlusShell()
         }
     }
 }

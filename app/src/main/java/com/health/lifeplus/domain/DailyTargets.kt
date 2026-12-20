@@ -32,7 +32,7 @@ data class ProfileMetrics(
 }
 
 /**
- * Numbers come from the `healthReference.*` rows of the text database (from the reference document),
+ * Numbers come from the `healthReference` section of strings.xml (from the reference document),
  * so editing that file changes every recommended target. The fallbacks below only apply if
  * a key is missing from the file.
  */

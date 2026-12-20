@@ -473,7 +473,7 @@
     <string name="habit_analysis_day_one">%1$d day</string>
     <string name="habit_analysis_days">%1$d days</string>
     <string name="habit_analysis_over_days">Over your limit on %1$d logged days.</string>
-    <string name="habit_analysis_missing_note">The ring is the average of every day\'s completion. A day\'s completion is amount ÷ goal, e.g. 1 of 4 is 25%; 25% yesterday and 25% today give (25 + 25) ÷ 7 = 7% for 7 days. Past the goal counts as 100%; a day without a record counts as 0%.</string>
+    <string name="habit_analysis_missing_note" formatted="false">The ring is the average of every day\'s completion. A day\'s completion is amount ÷ goal, e.g. 1 of 4 is 25%; 25% yesterday and 25% today give (25 + 25) ÷ 7 = 7% for 7 days. Past the goal counts as 100%; a day without a record counts as 0%.</string>
     <string name="habit_analysis_trend">Daily trend</string>
     <string name="habit_analysis_trend_weekly">Weekly trend</string>
     <string name="habit_analysis_trend_stable">Steady</string>
@@ -557,4 +557,451 @@
     <string name="effects_setup_continue">Start</string>
     <string name="appearance_ambient_needs_high">Living effect runs only on High effects. Switch Effects &amp; animations to High to choose one.</string>
     <string name="widget_style_needs_glass">Low effects have no glass, so the widget is always Solid. Choose Medium or High to change the style.</string>
+
+    <!-- Small labels: categories, themes, icons, built-in habits and units (see domain/Labels.kt). -->
+    <string name="label_category_activity">Physical activity</string>
+    <string name="label_category_body">Body functions</string>
+    <string name="label_category_care">Personal care</string>
+    <string name="label_category_digital">Digital habits</string>
+    <string name="label_category_drinks">Drinks</string>
+    <string name="label_category_environment">Environment</string>
+    <string name="label_category_meals">Meals</string>
+    <string name="label_category_measurements">Body measurements</string>
+    <string name="label_category_sleep">Sleep</string>
+    <string name="label_category_smoking">Smoking</string>
+    <string name="label_duration_h">{h} h</string>
+    <string name="label_duration_hm">{h} h {m} m</string>
+    <string name="label_duration_m">{m} m</string>
+    <string name="label_environment_autumn">Autumn</string>
+    <string name="label_environment_boy">Boy</string>
+    <string name="label_environment_dark">Dark</string>
+    <string name="label_environment_girl">Girl</string>
+    <string name="label_environment_light">Light</string>
+    <string name="label_environment_spring">Spring</string>
+    <string name="label_environment_summer">Summer</string>
+    <string name="label_environment_winter">Winter</string>
+    <string name="label_goal">Goal</string>
+    <string name="label_habit_call_minutes">Call time</string>
+    <string name="label_habit_calls">Calls</string>
+    <string name="label_habit_cigarettes">Cigarettes</string>
+    <string name="label_habit_coffee">Coffee</string>
+    <string name="label_habit_messages">Messages</string>
+    <string name="label_habit_reading">Reading</string>
+    <string name="label_habit_screen">Screen on</string>
+    <string name="label_habit_sleep">Sleep</string>
+    <string name="label_habit_steps">Steps</string>
+    <string name="label_habit_water">Water</string>
+    <string name="label_icon_analytics_chart">Chart</string>
+    <string name="label_icon_bell_reminder">Reminder</string>
+    <string name="label_icon_blood_pressure">Blood</string>
+    <string name="label_icon_calendar">Calendar</string>
+    <string name="label_icon_calories_fire">Calories</string>
+    <string name="label_icon_checkmark">Check</string>
+    <string name="label_icon_cigarette">Cigarette</string>
+    <string name="label_icon_clock">Clock</string>
+    <string name="label_icon_coffee_cup">Coffee</string>
+    <string name="label_icon_heart_health">Heart</string>
+    <string name="label_icon_home">Home</string>
+    <string name="label_icon_meditation">Meditation</string>
+    <string name="label_icon_moon">Moon</string>
+    <string name="label_icon_plant_sprout">Sprout</string>
+    <string name="label_icon_plus_add">Plus</string>
+    <string name="label_icon_profile_user">Profile</string>
+    <string name="label_icon_reading_book">Reading</string>
+    <string name="label_icon_settings_gear">Settings</string>
+    <string name="label_icon_sleep">Sleep</string>
+    <string name="label_icon_star_achievement">Star</string>
+    <string name="label_icon_steps">Steps</string>
+    <string name="label_icon_water_droplet">Water</string>
+    <string name="label_icon_weight">Weight</string>
+    <string name="label_new_habit">New habit</string>
+    <string name="label_off">Off</string>
+    <string name="label_on">On</string>
+    <string name="label_session">Session</string>
+    <string name="label_unit_cm">cm</string>
+    <plurals name="label_unit_cups">
+        <item quantity="one">cup</item>
+        <item quantity="other">cups</item>
+    </plurals>
+    <string name="label_unit_kg">kg</string>
+    <string name="label_unit_min">min</string>
+    <string name="label_unit_ml">ml</string>
+    <plurals name="label_unit_servings">
+        <item quantity="one">serving</item>
+        <item quantity="other">servings</item>
+    </plurals>
+    <plurals name="label_unit_steps">
+        <item quantity="one">step</item>
+        <item quantity="other">steps</item>
+    </plurals>
+    <string name="label_unit_times">times</string>
+    <string name="label_widget_theme_boy">Guy</string>
+
+    <!-- Insights page. Lines not for translation are numbers used by the rules. -->
+    <string name="insights_action_behind_body" formatted="false">{percent}% of your {goal} goal, behind pace for this time of day. Do some now.</string>
+    <string name="insights_action_behind_title">{title}: {remaining} to go</string>
+    <string name="insights_action_near_limit_body" formatted="false">{value} of {goal} used ({percent}%). Only {left} left for today.</string>
+    <string name="insights_action_near_limit_title">{title}: close to your limit</string>
+    <string name="insights_action_not_started_body">Nothing logged yet today. Goal: {goal}.</string>
+    <string name="insights_action_not_started_title">Start {title}</string>
+    <string name="insights_action_over_limit_body">{value} today against a limit of {goal}. Hold off for the rest of today.</string>
+    <string name="insights_action_over_limit_title">{title}: {over} over your limit</string>
+    <string name="insights_action_progress_body" formatted="false">{percent}% of your {goal} goal so far. You\'re on pace.</string>
+    <string name="insights_action_progress_title">{title}: {remaining} to go</string>
+    <string name="insights_empty_body">Log a few days on Today and Insights will compare your habits with the previous period.</string>
+    <string name="insights_empty_title">Waiting on logs</string>
+    <string name="insights_habits_cigarettes_over_limit_body">This period is above the cigarette limit you set. Pause before the next one.</string>
+    <string name="insights_habits_cigarettes_over_limit_title">Above your cigarette limit</string>
+    <string name="insights_habits_cigarettes_trending_down_body">Your logged cigarettes are down compared with the previous period.</string>
+    <string name="insights_habits_cigarettes_trending_down_title">Cigarettes trending down</string>
+    <string name="insights_habits_coffee_over_goal_body">This period is above your coffee goal. If you want to stay within it, the later cups are the ones to skip.</string>
+    <string name="insights_habits_coffee_over_goal_title">Coffee above your goal</string>
+    <string name="insights_habits_sleep_below_goal_body">A steadier bedtime and winding down earlier can help you reach your personal sleep goal.</string>
+    <string name="insights_habits_sleep_below_goal_title">Sleep below your goal</string>
+    <string name="insights_habits_steps_streak_body">You hit your steps goal for {streak} days in a row.</string>
+    <string name="insights_habits_steps_streak_min_streak" translatable="false">3</string>
+    <string name="insights_habits_steps_streak_title">Steps streak</string>
+    <string name="insights_habits_water_streak_body">You met your water goal for {streak} days in a row ending this period.</string>
+    <string name="insights_habits_water_streak_min_streak" translatable="false">3</string>
+    <string name="insights_habits_water_streak_title">Hydration streak</string>
+    <string name="insights_lately_gap_body">Last logged {days} days ago. Pick it up again today.</string>
+    <string name="insights_lately_gap_title">{title}: {days} days since last log</string>
+    <string name="insights_lately_missed_often_body">Goal reached on {met} of the {days} days you logged this week. Try a smaller step each day.</string>
+    <string name="insights_lately_missed_often_title">{title} goal often missed</string>
+    <string name="insights_lately_none_body">Nothing logged for {title} in the last {days} days. Log it on Today, or turn it off in Settings if you no longer track it.</string>
+    <string name="insights_lately_none_title">No {title} in {days} days</string>
+    <string name="insights_max_findings" translatable="false">8</string>
+    <string name="insights_over_limit_body" formatted="false">{value} logged today, {over} above your limit of {goal} ({percent}%).</string>
+    <string name="insights_over_limit_title">{title} over limit</string>
+    <string name="insights_over_plenty_body" formatted="false">{value} logged today, {percent}% of your {goal} goal. That\'s plenty for today.</string>
+    <string name="insights_over_plenty_title">{title} well past goal</string>
+    <string name="insights_over_range_body">{value} logged today, {over} above the top of your range ({goal}).</string>
+    <string name="insights_over_range_title">{title} above your range</string>
+    <string name="insights_section_count_done">On track</string>
+    <string name="insights_section_count_in_progress">In progress</string>
+    <string name="insights_section_count_not_started">Not started</string>
+    <string name="insights_section_count_over">Over limit</string>
+    <string name="insights_section_lately">Not done lately</string>
+    <string name="insights_section_next">Do next</string>
+    <string name="insights_section_next_empty">Nothing urgent: every goal is met or within its limit.</string>
+    <string name="insights_section_next_subtitle">The quickest wins for the rest of today. Tap one to open the habit.</string>
+    <string name="insights_section_today">Today at a glance</string>
+    <string name="insights_section_too_much">Too much today</string>
+    <string name="insights_section_trends">This week\'s trends</string>
+    <string name="insights_thresholds_behind_margin_percent" translatable="false">20</string>
+    <string name="insights_thresholds_gap_days" translatable="false">3</string>
+    <string name="insights_thresholds_max_actions" translatable="false">5</string>
+    <string name="insights_thresholds_missed_often_max_met" translatable="false">2</string>
+    <string name="insights_thresholds_missed_often_min_days" translatable="false">3</string>
+    <string name="insights_thresholds_near_limit_percent" translatable="false">80</string>
+    <string name="insights_thresholds_pace_end_hour" translatable="false">22</string>
+    <string name="insights_thresholds_pace_start_hour" translatable="false">7</string>
+    <string name="insights_thresholds_plenty_percent" translatable="false">150</string>
+    <string name="insights_tip_all_clear">All goals on track today. Keep it up!</string>
+    <string name="insights_tip_max_tips" translatable="false">3</string>
+    <string name="insights_tip_no_goals">Set habit goals in LifePlus to get a daily tip here.</string>
+    <string name="insights_tip_open_behind">{title}: {remaining} to go, behind pace, do some now</string>
+    <string name="insights_tip_open_near_limit">Go easy on {title}: only {left} left today</string>
+    <string name="insights_tip_open_not_started">Start {title} today: goal {goal}</string>
+    <string name="insights_tip_open_over_limit">Stop {title} for today: {over} over your limit</string>
+    <string name="insights_tip_open_progress">{title}: {remaining} to go</string>
+    <string name="insights_tip_private_behind">{title} is behind pace, do some now</string>
+    <string name="insights_tip_private_near_limit">Go easy on {title} today</string>
+    <string name="insights_tip_private_not_started">Start {title} today</string>
+    <string name="insights_tip_private_over_limit">Stop {title} for the rest of today</string>
+    <string name="insights_tip_private_progress">Keep going with {title}</string>
+    <string name="insights_tip_separator">"   •   "</string>
+    <string name="insights_today_all_done">Every goal is on track today. Nice work.</string>
+    <string name="insights_today_hours_left">{hours} h left today</string>
+    <string name="insights_today_no_goals">No habits with goals yet. Add goals in Settings to see your status here.</string>
+    <string name="insights_today_summary">{done} of {total} goals on track. {left} still need attention today.</string>
+    <string name="insights_today_summary_over">{over} habit(s) went over the limit you set today. See “Too much today” below.</string>
+    <string name="insights_trend_changed_title">{title} changed</string>
+    <string name="insights_trend_declining_title">{title} needs attention</string>
+    <string name="insights_trend_improving_title">{title} improving</string>
+    <string name="insights_trend_stable_min_days" translatable="false">3</string>
+    <string name="insights_trend_stable_title">{title} steady</string>
+    <string name="insights_trend_reason_fell">Average fell compared with the previous period.</string>
+    <string name="insights_trend_reason_moved_down">Average moved down from the previous period.</string>
+    <string name="insights_trend_reason_moved_up">Average moved up from the previous period.</string>
+    <string name="insights_trend_reason_near_zero_both">Average stayed near zero across both periods.</string>
+    <string name="insights_trend_reason_no_previous">Need a previous period with data to compare.</string>
+    <string name="insights_trend_reason_no_records">No records in this period yet.</string>
+    <string name="insights_trend_reason_not_enough_days">Not enough days with data to compare yet.</string>
+    <string name="insights_trend_reason_rose">Average rose compared with the previous period.</string>
+    <string name="insights_trend_reason_within_stable" formatted="false">Average is within 10% of the previous period.</string>
+
+    <!-- Habit page advice. -->
+    <string name="habit_page_dayparts_afternoon">afternoon</string>
+    <string name="habit_page_dayparts_evening">evening</string>
+    <string name="habit_page_dayparts_late">late evening</string>
+    <string name="habit_page_dayparts_morning">morning</string>
+    <string name="habit_page_dayparts_night">night</string>
+    <string name="habit_page_goal_phrase_maximum">stayed at or under {goal}</string>
+    <string name="habit_page_goal_phrase_maximum_zero">stayed at zero</string>
+    <string name="habit_page_goal_phrase_minimum">reached {goal}</string>
+    <string name="habit_page_goal_phrase_none">met your goal</string>
+    <string name="habit_page_goal_phrase_range">landed in your target range</string>
+    <string name="habit_page_habits_maximum_good_0">Staying within your own limit keeps this habit in balance</string>
+    <string name="habit_page_habits_maximum_good_1">Knowing when it happens makes it easier to cut back</string>
+    <string name="habit_page_habits_maximum_not_good_0">Going over your limit often makes it harder to keep under control</string>
+    <string name="habit_page_habits_maximum_source">Your own goal settings</string>
+    <string name="habit_page_habits_maximum_timing_why">Limits are easier to keep when you know your trigger times. Use the chart above to see when it happens most, and decide in advance what you will do instead.</string>
+    <string name="habit_page_habits_maximum_timing_window">Plan the moments it usually happens</string>
+    <string name="habit_page_habits_minimum_good_0">Doing it regularly builds the habit until it feels automatic</string>
+    <string name="habit_page_habits_minimum_good_1">Reaching your goal most days adds up to real progress</string>
+    <string name="habit_page_habits_minimum_not_good_0">Skipping several days in a row makes it harder to restart</string>
+    <string name="habit_page_habits_minimum_source">Your own goal settings</string>
+    <string name="habit_page_habits_minimum_timing_why">Habits stick best when they follow something you already do every day — after breakfast, after work, before bed. Pick one slot and set a reminder for it.</string>
+    <string name="habit_page_habits_minimum_timing_window">A fixed time tied to a routine</string>
+    <string name="habit_page_habits_call_minutes_same_as" translatable="false">calls</string>
+    <string name="habit_page_habits_calls_good_0">Staying in touch with people supports wellbeing</string>
+    <string name="habit_page_habits_calls_good_1">Keeping it within your limit means fewer interruptions and better focus</string>
+    <string name="habit_page_habits_calls_not_good_0">Constant notifications break concentration and can raise stress</string>
+    <string name="habit_page_habits_calls_not_good_1">Late-night messaging can cut into sleep</string>
+    <string name="habit_page_habits_calls_source">General digital-wellbeing guidance</string>
+    <string name="habit_page_habits_calls_timing_why">Checking and replying in a few planned blocks causes fewer interruptions than reacting all day. Keep the hour before bed and meal times phone-free.</string>
+    <string name="habit_page_habits_calls_timing_window">Batched into set times</string>
+    <string name="habit_page_habits_cigarettes_good_0">Within 20 minutes of not smoking, heart rate and blood pressure start to fall</string>
+    <string name="habit_page_habits_cigarettes_good_1">Within weeks, circulation and lung function improve</string>
+    <string name="habit_page_habits_cigarettes_good_2">Quitting lowers the risk of heart disease, stroke, lung disease and many cancers</string>
+    <string name="habit_page_habits_cigarettes_not_good_0">There is no safe level of smoking — even a few cigarettes a day raise heart-disease risk</string>
+    <string name="habit_page_habits_cigarettes_not_good_1">Smoking damages nearly every organ in the body</string>
+    <string name="habit_page_habits_cigarettes_not_good_2">Second-hand smoke harms the people around you</string>
+    <string name="habit_page_habits_cigarettes_source">WHO tobacco fact sheet; CDC — Health effects of cigarette smoking</string>
+    <string name="habit_page_habits_cigarettes_timing_why">Every cigarette you skip helps. Use the time-of-day chart to spot your trigger moments and plan a replacement for them: a short walk, a glass of water, or a call. Free help is available from national quit lines.</string>
+    <string name="habit_page_habits_cigarettes_timing_window">There is no safe time — the goal is zero</string>
+    <string name="habit_page_habits_coffee_good_0">Up to about 400 mg caffeine a day (≈ 4 cups of brewed coffee) is considered safe for most healthy adults</string>
+    <string name="habit_page_habits_coffee_good_1">A morning cup can improve alertness and reaction time</string>
+    <string name="habit_page_habits_coffee_good_2">Staying within your limit protects sleep quality</string>
+    <string name="habit_page_habits_coffee_not_good_0">Too much can cause jitters, a racing heart, anxiety and upset stomach</string>
+    <string name="habit_page_habits_coffee_not_good_1">Caffeine late in the day delays sleep and makes it lighter</string>
+    <string name="habit_page_habits_coffee_not_good_2">Lower limits apply in pregnancy and for some health conditions — check with a professional</string>
+    <string name="habit_page_habits_coffee_source">U.S. FDA caffeine guidance (400 mg/day); EFSA scientific opinion on caffeine safety</string>
+    <string name="habit_page_habits_coffee_timing_why">Caffeine stays in the body for many hours (about half is still there after 5 hours), so coffee after mid-afternoon can delay sleep and make it lighter. Waiting an hour after waking is a common way to keep the morning cup effective.</string>
+    <string name="habit_page_habits_coffee_timing_window">Morning to early afternoon — finish by 2 PM</string>
+    <string name="habit_page_habits_messages_same_as" translatable="false">calls</string>
+    <string name="habit_page_habits_reading_good_0">Keeps the mind active and supports focus and vocabulary</string>
+    <string name="habit_page_habits_reading_good_1">A calm reading routine helps you wind down and relax</string>
+    <string name="habit_page_habits_reading_good_2">Swapping screen time for a book before bed can help sleep</string>
+    <string name="habit_page_habits_reading_not_good_0">Skipping it is not harmful in itself, but you miss a simple way to relax</string>
+    <string name="habit_page_habits_reading_not_good_1">Reading in poor light or for long stretches can tire the eyes — take breaks</string>
+    <string name="habit_page_habits_reading_source">General wellbeing guidance; American Academy of Ophthalmology (eye breaks)</string>
+    <string name="habit_page_habits_reading_timing_why">A quiet reading slot before bed (ideally on paper or with a warm screen) helps you switch off. Tying it to an existing routine — after dinner, on the commute — makes it stick.</string>
+    <string name="habit_page_habits_reading_timing_window">Evening wind-down, or a fixed daily break</string>
+    <string name="habit_page_habits_screen_good_0">Less screen time leaves more time for movement, sleep and people</string>
+    <string name="habit_page_habits_screen_good_1">Regular breaks reduce eye strain and dry eyes</string>
+    <string name="habit_page_habits_screen_good_2">Screen-free evenings help you fall asleep sooner</string>
+    <string name="habit_page_habits_screen_not_good_0">Long sessions can cause eye strain, headaches and neck or back tension</string>
+    <string name="habit_page_habits_screen_not_good_1">Screens late at night delay sleep</string>
+    <string name="habit_page_habits_screen_not_good_2">Heavy use can crowd out activity and rest</string>
+    <string name="habit_page_habits_screen_source">American Academy of Ophthalmology (20-20-20 rule); sleep-hygiene guidance from the CDC</string>
+    <string name="habit_page_habits_screen_timing_why">Follow the 20-20-20 rule: every 20 minutes, look at something 20 feet away for 20 seconds. Screens late in the evening delay sleep, so keep the last hour screen-free.</string>
+    <string name="habit_page_habits_screen_timing_window">Short sessions, none in the hour before bed</string>
+    <string name="habit_page_habits_sleep_good_0">7–9 hours supports memory, focus and emotional balance</string>
+    <string name="habit_page_habits_sleep_good_1">Good sleep helps the immune system and body recovery</string>
+    <string name="habit_page_habits_sleep_good_2">Regular sleep supports healthy appetite and weight</string>
+    <string name="habit_page_habits_sleep_not_good_0">Short sleep lowers attention and reaction time the next day</string>
+    <string name="habit_page_habits_sleep_not_good_1">Ongoing short sleep is linked with higher risk of heart disease, diabetes and low mood</string>
+    <string name="habit_page_habits_sleep_not_good_2">Irregular bed and wake times can upset the body clock even with enough hours</string>
+    <string name="habit_page_habits_sleep_source">American Academy of Sleep Medicine / Sleep Research Society consensus; CDC sleep guidance</string>
+    <string name="habit_page_habits_sleep_timing_why">Adults do best with 7–9 hours. Keeping the same schedule on weekdays and weekends steadies the body clock; dim lights and put screens away about an hour before bed.</string>
+    <string name="habit_page_habits_sleep_timing_window">Same bedtime and wake time every day</string>
+    <string name="habit_page_habits_steps_good_0">Regular walking supports heart health, blood pressure and blood sugar</string>
+    <string name="habit_page_habits_steps_good_1">Improves mood and sleep, and helps manage weight</string>
+    <string name="habit_page_habits_steps_good_2">Studies link roughly 7,000–8,000+ steps a day with lower health risks in adults</string>
+    <string name="habit_page_habits_steps_not_good_0">Long periods of sitting are linked with higher heart and metabolic risk</string>
+    <string name="habit_page_habits_steps_not_good_1">Low activity can lower energy and worsen sleep</string>
+    <string name="habit_page_habits_steps_not_good_2">Build up gradually if you are increasing a lot — sudden jumps can strain joints</string>
+    <string name="habit_page_habits_steps_source">WHO physical activity guidelines (150+ min/week); JAMA Network Open 2021 step-count study</string>
+    <string name="habit_page_habits_steps_timing_why">A brisk walk in the morning boosts energy, and 10–15 minutes of walking after a meal helps the body handle blood sugar. Breaking long sitting periods with short walks counts too.</string>
+    <string name="habit_page_habits_steps_timing_window">Morning, and a short walk after meals</string>
+    <string name="habit_page_habits_water_good_0">Keeps you hydrated, which supports energy, focus and mood</string>
+    <string name="habit_page_habits_water_good_1">Helps digestion and regular bowel movements</string>
+    <string name="habit_page_habits_water_good_2">Supports kidney function and body-temperature control</string>
+    <string name="habit_page_habits_water_not_good_0">Too little can cause tiredness, headaches and poorer concentration</string>
+    <string name="habit_page_habits_water_not_good_1">Dark urine and thirst are early signs of not drinking enough</string>
+    <string name="habit_page_habits_water_not_good_2">Very large amounts in a short time are not helpful either — spread it out</string>
+    <string name="habit_page_habits_water_source">NHS Eatwell Guide (6–8 glasses a day); EFSA dietary reference values for water</string>
+    <string name="habit_page_habits_water_timing_why">Have a glass soon after you wake up, then spread the rest across the day — with meals and between them. Ease off in the last hour before bed so you are not woken up at night.</string>
+    <string name="habit_page_habits_water_timing_window">Through the day, starting at waking</string>
+    <string name="habit_page_notes_change_down" formatted="false">down {pct}%</string>
+    <string name="habit_page_notes_change_unknown">noticeably</string>
+    <string name="habit_page_notes_change_up" formatted="false">up {pct}%</string>
+    <string name="habit_page_notes_consistency_body" formatted="false">Your average daily completion is {rate}%. Consistency matters more than any single day.</string>
+    <string name="habit_page_notes_consistency_min_rate" translatable="false">80</string>
+    <string name="habit_page_notes_consistency_title">Strong consistency</string>
+    <string name="habit_page_notes_declining_body">Your daily average moved {change} compared with the previous {days} days, away from your goal.</string>
+    <string name="habit_page_notes_declining_title">Slipping compared with before</string>
+    <string name="habit_page_notes_early_pays_body" formatted="false">On days you started before noon you reached the goal {earlyRate}% of the time, versus {lateRate}% when you started later.</string>
+    <string name="habit_page_notes_early_pays_title">Starting early pays off</string>
+    <string name="habit_page_notes_higher_body">Your average moved {change} compared with the previous {days} days.</string>
+    <string name="habit_page_notes_higher_title">Higher than before</string>
+    <string name="habit_page_notes_improving_body">Your daily average moved {change} compared with the previous {days} days — in the direction your goal asks for.</string>
+    <string name="habit_page_notes_improving_title">Trending the right way</string>
+    <string name="habit_page_notes_late_works_body" formatted="false">On days you started after noon you reached the goal {lateRate}% of the time, versus {earlyRate}% for morning starts.</string>
+    <string name="habit_page_notes_late_works_title">Later starts work for you</string>
+    <string name="habit_page_notes_lower_body">Your average moved {change} compared with the previous {days} days.</string>
+    <string name="habit_page_notes_lower_title">Lower than before</string>
+    <string name="habit_page_notes_missing_days_body">Days with no record are not counted as zero. If you did {title} but did not log it, the real picture may be better than shown.</string>
+    <string name="habit_page_notes_missing_days_title">{missing} days without a record</string>
+    <string name="habit_page_notes_no_previous_body">Keep logging; once the previous {days} days have records, the trend will show here.</string>
+    <string name="habit_page_notes_no_previous_title">No earlier period to compare</string>
+    <string name="habit_page_notes_not_enough_data_body">Patterns become reliable after about a week of logs. Each day you record makes this analysis sharper.</string>
+    <string name="habit_page_notes_not_enough_data_title">Not enough data yet</string>
+    <string name="habit_page_notes_over_limit_body">Look at the times below to spot when it tends to happen, and plan an alternative for that moment.</string>
+    <string name="habit_page_notes_over_limit_title">Over the limit on {over} {dayWord}</string>
+    <string name="habit_page_notes_regular_day_body">You log {title} most often on {best} and least on {weak}.</string>
+    <string name="habit_page_notes_regular_day_title">Most regular on {best}</string>
+    <string name="habit_page_notes_stable_body" formatted="false">Your average stayed within 10% of the previous {days} days.</string>
+    <string name="habit_page_notes_stable_title">Steady</string>
+    <string name="habit_page_notes_strong_day_body">You met the goal on {bestMet} of {bestCount} {best}s, but only {weakMet} of {weakCount} {weak}s. Plan ahead for {weak} — a reminder or a fixed slot helps most there.</string>
+    <string name="habit_page_notes_strong_day_title">{best} is your strongest day</string>
+    <string name="habit_page_pattern_mostly" formatted="false">You do it mostly in the {daypart} ({share}% of logs).</string>
+    <string name="habit_page_pattern_typical">" Your first log of the day is usually around {time}."</string>
+    <string name="habit_page_summary_day_many">days</string>
+    <string name="habit_page_summary_day_one">day</string>
+    <string name="habit_page_summary_empty">There are no {title} records in the last {days} days. Log it on Today and this page will show when you do it, how often you reach your goal, and what to adjust.</string>
+    <string name="habit_page_summary_goal">" You {goalPhrase} on {met} {dayWord}."</string>
+    <string name="habit_page_summary_logged">You logged {title} on {logged} of the last {days} days, averaging {avg} on those days.</string>
+    <string name="habit_page_verdict_getting_there">Getting there</string>
+    <string name="habit_page_verdict_getting_there_rate" translatable="false">0.5</string>
+    <string name="habit_page_verdict_improving">Improving</string>
+    <string name="habit_page_verdict_needs_attention">Needs attention</string>
+    <string name="habit_page_verdict_no_goal">Tracking well</string>
+    <string name="habit_page_verdict_no_records">No records yet</string>
+    <string name="habit_page_verdict_on_track">On track</string>
+    <string name="habit_page_verdict_on_track_rate" translatable="false">0.8</string>
+    <string name="habit_page_verdict_starting">Just getting started</string>
+    <string name="habit_page_verdict_within_limit">Within your limit</string>
+
+    <!-- Daily Health Targets reference. Lines not for translation are numbers used for the targets. -->
+    <string name="health_reference_cigarettes_summary_0">Target = 0 for everyone</string>
+    <string name="health_reference_cigarettes_summary_1">There is no safe daily amount. Even 1–5 cigarettes a day substantially increases the risk of cardiovascular disease, cancer and earlier death compared with never-smokers</string>
+    <string name="health_reference_cigarettes_target" translatable="false">0</string>
+    <string name="health_reference_coffee_adult_cups" translatable="false">4</string>
+    <string name="health_reference_coffee_child_max_age" translatable="false">12</string>
+    <string name="health_reference_coffee_mg_per_cup" translatable="false">95</string>
+    <string name="health_reference_coffee_summary_0">Healthy adults (any gender): ≤ 400 mg caffeine a day ≈ 4 cups (240 ml) of brewed coffee (~95–100 mg each)</string>
+    <string name="health_reference_coffee_summary_1">Pregnant or trying to conceive: ≤ 200 mg a day; breastfeeding: ≤ 200–300 mg a day</string>
+    <string name="health_reference_coffee_summary_2">Children &amp; teens: 2.5–3 mg per kg body weight a day (practical teen ceiling ~100 mg; avoid for young children)</string>
+    <string name="health_reference_coffee_summary_3">No strong independent effect of height or gender (except pregnancy)</string>
+    <string name="health_reference_coffee_teen_default_weight_kg" translatable="false">50</string>
+    <string name="health_reference_coffee_teen_max_age" translatable="false">17</string>
+    <string name="health_reference_coffee_teen_max_cups" translatable="false">1</string>
+    <string name="health_reference_coffee_teen_mg_cap" translatable="false">100</string>
+    <string name="health_reference_coffee_teen_mg_per_kg" translatable="false">2.5</string>
+    <string name="health_reference_disclaimer">These are general population guidelines based on established reference values and research. Individual needs vary with health conditions, medications, climate, pregnancy, and personal response. This is not medical advice. Consult a healthcare professional for personalized recommendations.</string>
+    <string name="health_reference_intro">Standard daily amounts based on age, gender, height and weight. Values drawn from National Academies (IOM/NASEM), EFSA, FDA, AASM/CDC, and large meta-analyses on steps.</string>
+    <string name="health_reference_reading_minutes" translatable="false">30</string>
+    <string name="health_reference_reading_summary_0">A daily reading habit of about 30 minutes is a common, achievable goal</string>
+    <string name="health_reference_recommended_label">Recommended for you: {target}</string>
+    <string name="health_reference_sleep_bands_0_max_age" translatable="false">2</string>
+    <string name="health_reference_sleep_bands_0_value" translatable="false">12</string>
+    <string name="health_reference_sleep_bands_1_max_age" translatable="false">5</string>
+    <string name="health_reference_sleep_bands_1_value" translatable="false">11</string>
+    <string name="health_reference_sleep_bands_2_max_age" translatable="false">12</string>
+    <string name="health_reference_sleep_bands_2_value" translatable="false">10</string>
+    <string name="health_reference_sleep_bands_3_max_age" translatable="false">17</string>
+    <string name="health_reference_sleep_bands_3_value" translatable="false">9</string>
+    <string name="health_reference_sleep_bands_4_max_age" translatable="false">64</string>
+    <string name="health_reference_sleep_bands_4_value" translatable="false">8</string>
+    <string name="health_reference_sleep_bands_5_max_age" translatable="false">200</string>
+    <string name="health_reference_sleep_bands_5_value" translatable="false">7.5</string>
+    <string name="health_reference_sleep_default_hours" translatable="false">8</string>
+    <string name="health_reference_sleep_summary_0">Strictly age-based (AASM / CDC consensus); gender, height and weight do not change the ranges</string>
+    <string name="health_reference_sleep_summary_1">Most adults do best around 7.5–8 hours</string>
+    <string name="health_reference_sleep_summary_2">Consistency and quality matter as much as total hours</string>
+    <string name="health_reference_sleep_table_columns_0">Age</string>
+    <string name="health_reference_sleep_table_columns_1">Sleep</string>
+    <string name="health_reference_sleep_table_rows_0_0">0–3 months</string>
+    <string name="health_reference_sleep_table_rows_0_1">14–17 hours</string>
+    <string name="health_reference_sleep_table_rows_1_0">4–12 months</string>
+    <string name="health_reference_sleep_table_rows_1_1">12–16 hours (incl. naps)</string>
+    <string name="health_reference_sleep_table_rows_2_0">1–2 years</string>
+    <string name="health_reference_sleep_table_rows_2_1">11–14 hours (incl. naps)</string>
+    <string name="health_reference_sleep_table_rows_3_0">3–5 years</string>
+    <string name="health_reference_sleep_table_rows_3_1">10–13 hours (incl. naps)</string>
+    <string name="health_reference_sleep_table_rows_4_0">6–12 years</string>
+    <string name="health_reference_sleep_table_rows_4_1">9–12 hours</string>
+    <string name="health_reference_sleep_table_rows_5_0">13–18 years</string>
+    <string name="health_reference_sleep_table_rows_5_1">8–10 hours</string>
+    <string name="health_reference_sleep_table_rows_6_0">18–60 years</string>
+    <string name="health_reference_sleep_table_rows_6_1">7 or more hours</string>
+    <string name="health_reference_sleep_table_rows_7_0">61–64 years</string>
+    <string name="health_reference_sleep_table_rows_7_1">7–9 hours</string>
+    <string name="health_reference_sleep_table_rows_8_0">65+ years</string>
+    <string name="health_reference_sleep_table_rows_8_1">7–8 hours</string>
+    <string name="health_reference_sleep_table_title">Recommended sleep per 24 hours</string>
+    <string name="health_reference_steps_bands_0_max_age" translatable="false">12</string>
+    <string name="health_reference_steps_bands_0_value" translatable="false">12000</string>
+    <string name="health_reference_steps_bands_1_max_age" translatable="false">17</string>
+    <string name="health_reference_steps_bands_1_value" translatable="false">11000</string>
+    <string name="health_reference_steps_bands_2_max_age" translatable="false">59</string>
+    <string name="health_reference_steps_bands_2_value" translatable="false">9000</string>
+    <string name="health_reference_steps_bands_3_max_age" translatable="false">200</string>
+    <string name="health_reference_steps_bands_3_value" translatable="false">7000</string>
+    <string name="health_reference_steps_default" translatable="false">8000</string>
+    <string name="health_reference_steps_summary_0">Aim for ≥150 min of moderate-intensity aerobic activity per week, plus muscle-strengthening on ≥2 days</string>
+    <string name="health_reference_steps_summary_1">Any increase from a low baseline is beneficial</string>
+    <string name="health_reference_steps_summary_2">Height and weight do not change the step goal (they affect stride length only)</string>
+    <string name="health_reference_steps_table_columns_0">Age</string>
+    <string name="health_reference_steps_table_columns_1">Daily steps</string>
+    <string name="health_reference_steps_table_rows_0_0">Children 6–12</string>
+    <string name="health_reference_steps_table_rows_0_1" translatable="false">11,000–15,000+</string>
+    <string name="health_reference_steps_table_rows_1_0">Teens 13–17</string>
+    <string name="health_reference_steps_table_rows_1_1" translatable="false">10,000–12,000</string>
+    <string name="health_reference_steps_table_rows_2_0">Adults 18–59</string>
+    <string name="health_reference_steps_table_rows_2_1">7,000–10,000 (optimal ~8,000–10,000)</string>
+    <string name="health_reference_steps_table_rows_3_0">Adults 60+</string>
+    <string name="health_reference_steps_table_rows_3_1" translatable="false">6,000–8,000</string>
+    <string name="health_reference_steps_table_title">Recommended daily steps by age</string>
+    <string name="health_reference_title">Daily Health Targets Reference</string>
+    <string name="health_reference_water_fallback_ml_default" translatable="false">2500</string>
+    <string name="health_reference_water_fallback_ml_female" translatable="false">2200</string>
+    <string name="health_reference_water_fallback_ml_male" translatable="false">3000</string>
+    <string name="health_reference_water_max_cups" translatable="false">15</string>
+    <string name="health_reference_water_max_ml" translatable="false">3500</string>
+    <string name="health_reference_water_min_cups" translatable="false">7</string>
+    <string name="health_reference_water_min_ml" translatable="false">1600</string>
+    <string name="health_reference_water_ml_per_cup" translatable="false">240</string>
+    <string name="health_reference_water_ml_per_kg_default" translatable="false">33</string>
+    <string name="health_reference_water_ml_per_kg_female" translatable="false">32</string>
+    <string name="health_reference_water_ml_per_kg_male" translatable="false">35</string>
+    <string name="health_reference_water_summary_0">Drinks target in ml = body weight (kg) × 30–35</string>
+    <string name="health_reference_water_summary_1">Sedentary / low activity: weight × 30; moderate activity: weight × 33–35</string>
+    <string name="health_reference_water_summary_2">Add 350–500 ml per 30–60 min of exercise, and 250–500 ml in hot climates</string>
+    <string name="health_reference_water_summary_3">Practical floor ≈ 1,600 ml; typical range 1.6–3.5 L from drinks</string>
+    <string name="health_reference_water_summary_4">Height is not used directly — weight already captures body size</string>
+    <string name="health_reference_water_table_columns_0">Age</string>
+    <string name="health_reference_water_table_columns_1">Female total</string>
+    <string name="health_reference_water_table_columns_2">Male total</string>
+    <string name="health_reference_water_table_columns_3">Female drinks</string>
+    <string name="health_reference_water_table_columns_4">Male drinks</string>
+    <string name="health_reference_water_table_rows_0_0">1–3 years</string>
+    <string name="health_reference_water_table_rows_0_1" translatable="false">1.3 L</string>
+    <string name="health_reference_water_table_rows_0_2" translatable="false">1.3 L</string>
+    <string name="health_reference_water_table_rows_0_3" translatable="false">~1.0 L</string>
+    <string name="health_reference_water_table_rows_0_4" translatable="false">~1.0 L</string>
+    <string name="health_reference_water_table_rows_1_0">4–8 years</string>
+    <string name="health_reference_water_table_rows_1_1" translatable="false">1.7 L</string>
+    <string name="health_reference_water_table_rows_1_2" translatable="false">1.7 L</string>
+    <string name="health_reference_water_table_rows_1_3" translatable="false">~1.3–1.4 L</string>
+    <string name="health_reference_water_table_rows_1_4" translatable="false">~1.3–1.4 L</string>
+    <string name="health_reference_water_table_rows_2_0">9–13 years</string>
+    <string name="health_reference_water_table_rows_2_1" translatable="false">2.1 L</string>
+    <string name="health_reference_water_table_rows_2_2" translatable="false">2.4 L</string>
+    <string name="health_reference_water_table_rows_2_3" translatable="false">~1.6–1.7 L</string>
+    <string name="health_reference_water_table_rows_2_4" translatable="false">~1.9 L</string>
+    <string name="health_reference_water_table_rows_3_0">14–18 years</string>
+    <string name="health_reference_water_table_rows_3_1" translatable="false">2.3 L</string>
+    <string name="health_reference_water_table_rows_3_2" translatable="false">3.3 L</string>
+    <string name="health_reference_water_table_rows_3_3" translatable="false">~1.8 L</string>
+    <string name="health_reference_water_table_rows_3_4" translatable="false">~2.6 L</string>
+    <string name="health_reference_water_table_rows_4_0">19+ years</string>
+    <string name="health_reference_water_table_rows_4_1" translatable="false">2.7 L</string>
+    <string name="health_reference_water_table_rows_4_2" translatable="false">3.7 L</string>
+    <string name="health_reference_water_table_rows_4_3" translatable="false">~2.2 L</string>
+    <string name="health_reference_water_table_rows_4_4" translatable="false">~3.0 L</string>
+    <string name="health_reference_water_table_title">Official baseline total water by age &amp; gender</string>
 </resources>

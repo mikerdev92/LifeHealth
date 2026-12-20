@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.InvalidationTracker
 import com.health.lifeplus.data.ProfilesRepository
 import com.health.lifeplus.data.local.LifePlusDatabase
+import com.health.lifeplus.data.text.AppText
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -50,6 +52,9 @@ class WidgetLiveRefresh @Inject constructor(
         // Widgets follow the active profile: repaint with that profile's data and design.
         scope.launch {
             profilesRepository.activeProfileId.distinctUntilChanged().drop(1).collect { schedule() }
+        }
+        scope.launch {
+            AppText.state.distinctUntilChangedBy { it.lang }.drop(1).collect { schedule() }
         }
         WidgetClock.schedule(context)
     }

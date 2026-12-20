@@ -64,7 +64,7 @@ class HabitDetailViewModel @Inject constructor(
         val from = today.minusDays(chosen.days - 1L)
         // Load the previous period too, for the trend comparison.
         val (prevFrom, _) = previousBounds(from, today)
-        // Every text on the page comes from the text database; edits re-render it.
+        // Every text on the page comes from strings.xml; a language change re-renders it.
         combine(
             repository.observeItem(id),
             repository.observeItemTimeline(profileId, id, prevFrom, today),

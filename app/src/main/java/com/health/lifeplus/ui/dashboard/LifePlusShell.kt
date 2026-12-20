@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -162,6 +163,12 @@ fun LifePlusShell(
     val celebrate by celebrateViewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = todayViewModel::onEvent
     val motion = rememberMotionEnabled()
+    // Saved across a rotation or language change, but not while the lock screen replaces this.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) todayViewModel.onShellOpened()
+        opened = true
+    }
     // Tabs keep one copy each on the back stack: Back from any tab returns to Today,
     // and Back on Today leaves the app.
     val selectTab: (ShellTab) -> Unit = { tab ->

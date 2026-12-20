@@ -1,8 +1,11 @@
 package com.health.lifeplus.data
 
+import android.content.Context
+import android.content.res.Resources
 import com.health.lifeplus.data.text.AppText
-import com.health.lifeplus.data.text.TextRepository
 import com.health.lifeplus.domain.HealthContent
+import com.health.lifeplus.domain.healthContentStrings
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -15,20 +18,23 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Advice text and health-reference values, read from the text database
- * (`insights.*`, `habitPage.*`, `healthReference.*` rows of `app_text`) in the chosen
- * language. Editing a row updates Insights, the habit pages and the recommended targets.
+ * Advice text and health-reference values, read from
+ * strings.xml in the chosen language.
  */
 @Singleton
 class HealthContentRepository @Inject constructor(
-    private val texts: TextRepository,
+    @ApplicationContext private val context: Context,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val content: StateFlow<HealthContent> = AppText.state
-        .distinctUntilChangedBy { it.version }
-        .map { HealthContent.fromFlat(it.values) }
-        .stateIn(scope, SharingStarted.Eagerly, HealthContent.fromFlat(AppText.current.values))
+        .distinctUntilChangedBy { it.lang }
+        .map { load(it.resources) }
+        .stateIn(scope, SharingStarted.Eagerly, load(AppText.current.resources))
 
-    fun refresh() = texts.refresh()
+    /** Anything the chosen language leaves out (the numbers, for example) comes from English. */
+    private fun load(resources: Resources?): HealthContent {
+        val source = resources ?: context.resources
+        return HealthContent.fromFlat(healthContentStrings.mapValues { source.getString(it.value) })
+    }
 }

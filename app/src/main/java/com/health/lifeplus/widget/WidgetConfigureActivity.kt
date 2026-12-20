@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.health.lifeplus.ui.components.GlassBackdropHost
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.R
+import com.health.lifeplus.data.text.applyAppLanguage
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.glassSurface
@@ -33,6 +35,11 @@ class WidgetConfigureActivity : ComponentActivity() {
     @Inject lateinit var preferencesRepository: com.health.lifeplus.data.preferences.PreferencesRepository
     @Inject lateinit var deviceProfiler: com.health.lifeplus.data.DeviceProfiler
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyAppLanguage()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appWidgetId = intent?.extras?.getInt(
@@ -46,7 +53,7 @@ class WidgetConfigureActivity : ComponentActivity() {
         }
         setResult(RESULT_CANCELED)
         setContent {
-            com.health.lifeplus.data.text.ProvideAppText {
+            com.health.lifeplus.data.text.ProvideAppLocale {
                 val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(null)
                 LifePlusTheme(effects = deviceProfiler.effectiveLevel(prefs?.effectsLevel)) {
                 LaunchedEffect(appWidgetId) {

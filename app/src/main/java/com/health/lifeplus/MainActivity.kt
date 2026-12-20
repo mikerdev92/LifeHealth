@@ -1,5 +1,6 @@
 package com.health.lifeplus
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
@@ -13,9 +14,10 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.health.lifeplus.data.HealthContentRepository
 import com.health.lifeplus.data.text.AppText
-import com.health.lifeplus.data.text.ProvideAppText
+import com.health.lifeplus.data.text.LanguageRepository
+import com.health.lifeplus.data.text.ProvideAppLocale
+import com.health.lifeplus.data.text.applyAppLanguage
 import androidx.compose.runtime.LaunchedEffect
 import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.data.preferences.UserPreferences
@@ -28,10 +30,16 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     @Inject lateinit var preferencesRepository: PreferencesRepository
-    @Inject lateinit var healthContentRepository: HealthContentRepository
+    @Inject lateinit var languageRepository: LanguageRepository
     @Inject lateinit var deviceProfiler: com.health.lifeplus.data.DeviceProfiler
     private var shownLanguage: String? = null
     private val appViewModel: AppViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        shownLanguage = AppText.current.lang
+        applyAppLanguage()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +55,7 @@ class MainActivity : FragmentActivity() {
                         Lifecycle.Event.ON_STOP -> appViewModel.onAppBackground()
                         Lifecycle.Event.ON_START -> {
                             appViewModel.onAppForeground()
-                            healthContentRepository.refresh()
+                            languageRepository.refresh()
                         }
                         else -> Unit
                     }
@@ -60,14 +68,12 @@ class MainActivity : FragmentActivity() {
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            // Switching language rebuilds the screen so dates and numbers follow it too.
+            // Switching language rebuilds the screen with that language's resources.
             val language by AppText.state.collectAsStateWithLifecycle()
             LaunchedEffect(language.lang) {
-                val previous = shownLanguage
-                shownLanguage = language.lang
-                if (previous != null && previous != language.lang) recreate()
+                if (shownLanguage != language.lang) recreate()
             }
-            ProvideAppText {
+            ProvideAppLocale {
                 LifePlusTheme(
                     palette = prefs.palette,
                     themeMode = prefs.themeMode,

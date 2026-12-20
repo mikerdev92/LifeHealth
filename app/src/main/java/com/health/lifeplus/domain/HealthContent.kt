@@ -1,8 +1,8 @@
 package com.health.lifeplus.domain
 
 /**
- * Advice text and health-reference values, built from the text database rows whose keys
- * start with `insights.`, `habitPage.` or `healthReference.` (see [fromFlat]).
+ * Advice text and health-reference values, built from the `insights_*`, `habit_page_*` and
+ * `health_reference_*` strings in strings.xml (see [healthContentStrings], [fromFlat]).
  *
  * Code decides *when* a message applies; the words and numbers all come from here.
  * Paths are dot-separated, e.g. `insights.habits.coffee.overGoal.title`.
@@ -62,7 +62,7 @@ class HealthContent(private val root: Map<String, Any?>) {
         private val sections = listOf("insights.", "habitPage.", "healthReference.")
 
         /**
-         * Builds the tree from flat database keys: `a.b.c` → nested maps, and numeric
+         * Builds the tree from flat keys: `a.b.c` → nested maps, and numeric
          * segments become list positions (`good.0`, `good.1` → a list).
          */
         fun fromFlat(values: Map<String, String>): HealthContent {

@@ -1,6 +1,7 @@
 package com.health.lifeplus
 
 import android.app.Application
+import android.content.res.Configuration
 import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.widget.WidgetClock
 import com.health.lifeplus.widget.WidgetLiveRefresh
@@ -16,17 +17,22 @@ import kotlinx.coroutines.launch
 @HiltAndroidApp
 class LifePlusApplication : Application() {
     @Inject lateinit var widgetLiveRefresh: WidgetLiveRefresh
-    @Inject lateinit var textRepository: com.health.lifeplus.data.text.TextRepository
+    @Inject lateinit var languageRepository: com.health.lifeplus.data.text.LanguageRepository
     @Inject lateinit var preferencesRepository: PreferencesRepository
     @Inject lateinit var remindersRepository: com.health.lifeplus.data.RemindersRepository
     @Inject lateinit var reminderScheduler: com.health.lifeplus.reminder.ReminderScheduler
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        languageRepository.refresh()
+    }
+
     override fun onCreate() {
         super.onCreate()
-        // All screen text lives in SQLite (lifeplus_text.db); load it before anything draws.
-        textRepository.startBlocking()
+        // Screens, widgets and notifications all need the chosen language before they draw.
+        languageRepository.start()
         WorkScheduler.schedule(this)
         widgetLiveRefresh.start()
         WidgetClock.schedule(this)

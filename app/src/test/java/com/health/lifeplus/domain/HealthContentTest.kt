@@ -103,14 +103,28 @@ class HealthContentTest {
     }
 
     @Test
-    fun everyScreenStringHasEnglishAndChineseRows() {
-        val file = listOf("src/main/res/values/strings.xml", "app/src/main/res/values/strings.xml").map { java.io.File(it) }.first { it.exists() }
-        val names = Regex("<(?:string|plurals) name=\"([^\"]+)\"").findAll(file.readText()).map { it.groupValues[1] }.toList()
-        val en = TestContent.raw.keys.map { it.substringBefore('#') }.toSet()
-        val zh = TestContent.rows("zh").keys.map { it.substringBefore('#') }.toSet()
-        names.forEach { name ->
-            assertTrue("missing en ui.$name", "ui.$name" in en)
-            assertTrue("missing zh ui.$name", "ui.$name" in zh)
+    fun everyPathUsesTheStringNamedAfterIt() {
+        healthContentStrings.forEach { (path, id) ->
+            val name = path.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").replace('.', '_').replace(Regex("_+"), "_").lowercase()
+            assertEquals(name, TestContent.resourceNames[id])
         }
+    }
+
+    @Test
+    fun everyStringHasChineseWithTheSamePlaceholders() {
+        val en = TestContent.strings("values").filterValues { it.getAttribute("translatable") != "false" }
+        val zh = TestContent.strings("values-zh")
+        assertEquals(en.keys, zh.keys)
+        val argument = Regex("%\\d+\\$[a-z]|%[ds]|\\{\\w+\\}")
+        en.forEach { (name, element) ->
+            fun arguments(value: String) = argument.findAll(value).map { it.value }.toSet()
+            assertEquals(name, arguments(element.text()), arguments(zh.getValue(name).text()))
+        }
+    }
+
+    /** For plurals the last, "other" form: the only one Chinese has. */
+    private fun org.w3c.dom.Element.text(): String {
+        val items = getElementsByTagName("item")
+        return if (items.length == 0) textContent else items.item(items.length - 1).textContent
     }
 }

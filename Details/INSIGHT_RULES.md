@@ -78,7 +78,7 @@ Suggestions stay practical: a steadier bedtime, winding down before the goal tim
 
 ## Today's status, actions and lately (Insights page)
 
-The Insights page also shows today's counts, actions and alerts, worked out from the last 7 days ending today. Per-habit charts are on Stats, not repeated here. The code is `domain/HabitStatus.kt`; every sentence and threshold is a `insights.*` row in the text database (`insights.thresholds.*` for numbers).
+The Insights page also shows today's counts, actions and alerts, worked out from the last 7 days ending today. Per-habit charts are on Stats, not repeated here. The code is `domain/HabitStatus.kt`; every sentence and threshold is an `insights_*` string in `values/strings.xml` and `values-zh/strings.xml` (`insights_thresholds_*` in `values/strings.xml` for numbers).
 
 - **States today.** Minimum: Done (total ≥ goal), In progress (some logged), Not started (nothing logged). Range: Done inside the range, Over above it. Maximum: Within limit (total ≤ limit), Over limit (above it), Nothing logged (no record: missing is not zero, so it is not a task and does not count as Not started). No goal: Logged / Not logged.
 - **Do next** (at most `maxActions`, in this order): habits over their limit (hold off for the rest of the day); limits at or above `nearLimitPercent` used; minimum goals behind pace; minimum goals not started; minimum goals in progress (lowest share first). Pace is the share of the day passed between `paceStartHour` and `paceEndHour`; a habit is behind when its share is more than `behindMarginPercent` below that. Sleep and duration habits have no pace. Auto-tracked habits (calls, messages, screen) are never "do" tasks, only limit warnings.

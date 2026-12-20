@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  * Everything here is a transparent rule over the user's own stored records: no score is
  * invented, missing days are kept apart from recorded zeros, and every finding says why.
  * All wording (verdicts, notes, timing advice, good / not good lists and sources) comes from
- * the `habitPage.*` rows of the text database, so it can be edited without touching code.
+ * the `habitPage` section of strings.xml, so it can be edited without touching code.
  */
 
 /** One stored record with the clock time it was logged (when that time is meaningful). */

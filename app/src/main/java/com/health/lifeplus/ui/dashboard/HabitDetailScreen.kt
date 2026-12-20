@@ -851,7 +851,7 @@ private fun GuidanceList(title: String, items: List<String>, color: Color, mark:
 
 // ---------------------------------------------------------------- health reference
 
-/** The reference-document values for this habit (healthReference in the text database). */
+/** The reference-document values for this habit (healthReference in strings.xml). */
 @Composable
 private fun ReferenceCard(reference: HabitReference, modifier: Modifier = Modifier) {
     val colors = LocalLifePlusColors.current

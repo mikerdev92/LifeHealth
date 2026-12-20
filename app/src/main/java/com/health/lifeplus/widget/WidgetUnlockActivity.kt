@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.health.lifeplus.data.preferences.PreferencesRepository
 import com.health.lifeplus.data.preferences.UserPreferences
+import com.health.lifeplus.data.text.applyAppLanguage
 import com.health.lifeplus.security.PinManager
 import com.health.lifeplus.security.verifyPattern
 import com.health.lifeplus.ui.lock.LockScreen
@@ -34,6 +35,11 @@ class WidgetUnlockActivity : FragmentActivity() {
     @Inject lateinit var deviceProfiler: com.health.lifeplus.data.DeviceProfiler
     @Inject lateinit var pinManager: PinManager
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyAppLanguage()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Keep the PIN pad out of screenshots and the recent-apps preview.
@@ -53,7 +59,7 @@ class WidgetUnlockActivity : FragmentActivity() {
         setContent {
             // Start from the already-loaded settings so the pattern pad (or PIN pad) shows at once.
             val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(loaded)
-            com.health.lifeplus.data.text.ProvideAppText { LifePlusTheme(
+            com.health.lifeplus.data.text.ProvideAppLocale { LifePlusTheme(
                 palette = prefs.palette,
                 themeMode = prefs.themeMode,
                 environment = prefs.environment,

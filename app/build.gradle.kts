@@ -37,6 +37,11 @@ android {
         }
     }
 
+    bundle {
+        // The language is chosen inside the app, so every install needs all languages.
+        language { enableSplit = false }
+    }
+
     splits {
         abi {
             isEnable = gradle.startParameter.taskNames.any { taskName ->
@@ -97,8 +102,6 @@ dependencies {
     implementation(libs.androidx.biometric)
 
     testImplementation(libs.junit)
-    // Unit tests read the bundled text database (assets/database/lifeplus_text.db).
-    testImplementation(libs.sqlite.jdbc)
     // Compose UI tests on the JVM (Robolectric): no device or app data involved.
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.androidx.compose.bom))

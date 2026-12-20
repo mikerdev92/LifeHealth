@@ -5,7 +5,7 @@ LifePlus is a private habit and health tracker for Android, with home-screen wid
 - Everything stays on the phone. There is no account and no cloud.
 - It is not a medical app. It gives no health score and no diagnosis.
 - Application id: `com.health.lifeplus`. Kotlin, Jetpack Compose, Hilt, Room, DataStore and Glance widgets.
-- Languages: English and Chinese (中文). All text is stored in `app/src/main/assets/database/lifeplus_text.db`.
+- Languages: English and Chinese (中文). All text is in `app/src/main/res/values/strings.xml` and `values-zh/strings.xml`.
 
 The full product rules are in [Details/LIFEPLUS_PROJECT_REQUIREMENTS.md](Details/LIFEPLUS_PROJECT_REQUIREMENTS.md).
 
@@ -405,5 +405,5 @@ Minimum SDK is 24, compile SDK is 37 and target SDK is 36. The Gradle wrapper us
 | `app/src/main/java/com/health/lifeplus/domain/` | Calculations: goal math, period stats, habit analysis, habit balance, device check |
 | `app/src/main/java/com/health/lifeplus/widget/` | The home-screen widget (Glance) and its effects |
 | `app/src/main/java/com/health/lifeplus/data/` | Room database, preferences, device profiler |
-| `app/src/main/assets/database/lifeplus_text.db` | All app text in English and Chinese |
+| `app/src/main/res/values/strings.xml`, `values-zh/strings.xml` | All app text in English and Chinese; the health-reference numbers are only in `values/strings.xml` |
 | `Details/` | Requirements, implementation plan, insight rules, design mockups (`Details/mockups/`) and reference art |

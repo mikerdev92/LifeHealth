@@ -45,7 +45,7 @@ class InsightsViewModel @Inject constructor(
             val today = clock.today()
             val (from, to) = periodBounds(today, StatsPeriod.WEEK)
             // One read for both: the last 7 days (today's status, recent days per habit)
-            // and this ISO week. Re-renders when records or the text database change.
+            // and this ISO week. Re-renders when records or the language change.
             val bundles = repository.observePeriodStatsMany(
                 id,
                 listOf(

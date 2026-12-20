@@ -858,6 +858,7 @@ private fun barPiece(context: Context, fraction: Float, tint: Int, widthDp: Floa
  * launcher (a view animation that starts when the new piece is first laid out). The app sends
  * this one piece once; it draws no frames. Android 12+ (needs a runtime view width).
  */
+@androidx.annotation.RequiresApi(31)
 private fun barSlidePiece(context: Context, slide: BarSlide, tint: Int, widthDp: Float, motion: Boolean): RemoteViews {
     val a = slide.from.coerceIn(0f, 1f)
     val b = slide.to.coerceIn(0f, 1f)

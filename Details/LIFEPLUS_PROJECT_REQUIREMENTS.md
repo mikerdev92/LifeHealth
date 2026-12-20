@@ -18,7 +18,7 @@
 - Use MVVM, repositories, Room, and Jetpack DataStore.
 - Use Kotlin Coroutines and Flow for asynchronous operations and reactive data.
 - A better architecture may be used if it improves maintainability without unnecessary complexity.
-- Minimum Android SDK: 19 (Android 4.4). Multidex is on, and library minSdk checks are overridden in the manifest.
+- Minimum Android SDK: 24 (Android 7.0), the lowest that Navigation Compose and Compose UI support.
 - Use a stable, compatible compile SDK and target SDK. Meet applicable distribution requirements.
 - The release APK must be smaller than 15 MB. Measure a signed, optimized APK per supported distribution ABI where applicable. Report the universal APK size separately.
 - Use R8, resource shrinking, and optimized image assets.

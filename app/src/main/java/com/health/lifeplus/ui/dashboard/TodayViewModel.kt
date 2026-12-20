@@ -200,6 +200,14 @@ class TodayViewModel @Inject constructor(
         home.value = store.snapshot()
     }
 
+    private var shellOpenedBefore = false
+
+    /** This model outlives the lock screen: after unlocking, start on today with sheets closed. */
+    fun onShellOpened() {
+        if (shellOpenedBefore) onEvent(TodayEvent.JumpToToday)
+        shellOpenedBefore = true
+    }
+
     fun onEvent(event: TodayEvent) {
         when (event) {
             TodayEvent.PreviousDay -> {

@@ -19,7 +19,7 @@ enum class InsightTone {
 
 /**
  * Insights page findings. The rules (when a finding applies) live here; every title and
- * sentence comes from [content] under `insights` in the text database.
+ * sentence comes from [content] under `insights` in strings.xml.
  */
 fun buildInsights(bundle: PeriodBundle, content: HealthContent): List<InsightFinding> {
     val findings = mutableListOf<InsightFinding>()

@@ -43,7 +43,7 @@ data class ItemPeriodStats(
     val trendReason: TrendReason,
 )
 
-/** Why a trend label was chosen; the sentence for each lives in the text database (insights.trendReason). */
+/** Why a trend label was chosen; the sentence for each lives in strings.xml (insights.trendReason). */
 enum class TrendReason(val key: String) {
     NO_RECORDS("noRecords"),
     NOT_ENOUGH_DAYS("notEnoughDays"),

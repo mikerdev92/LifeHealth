@@ -38,7 +38,7 @@ data class DeviceSpec(
     val ramGb: Double? get() = totalRamMb?.let { it / 1024.0 }
 }
 
-/** Why a level was recommended; each has a sentence in the text database (ui.effects_reason_*). */
+/** Why a level was recommended; each has a sentence in strings.xml (effects_reason_*). */
 enum class EffectsReason(val key: String) {
     LOW_RAM_DEVICE("low_ram_device"),
     OLD_ANDROID("old_android"),
