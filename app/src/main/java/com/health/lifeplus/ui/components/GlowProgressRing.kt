@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,10 +62,12 @@ fun GlowProgressRing(
     halo: Boolean = true,
     /** Color of the unfilled track; null uses [centerColor] / glass. */
     trackColor: Color? = null,
+    /** Entrance 0→1 multiplied into [fraction] while drawing (see [rememberSyncedProgress]). */
+    intro: State<Float>? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     if (com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.LOW) {
-        LowRing(fraction, color, modifier, centerColor, centerAlpha, gradient, gradientAbsolute, strokeRatio, trackColor, content)
+        LowRing(fraction, color, modifier, centerColor, centerAlpha, gradient, gradientAbsolute, strokeRatio, trackColor, intro, content)
         return
     }
     val motion = rememberMotionEnabled()
@@ -74,7 +77,7 @@ fun GlowProgressRing(
     val target = fraction.coerceIn(0f, 1f)
     // Eased in both directions with a speed-keeping spring; read only in the Canvas below,
     // so each frame redraws the ring without recomposing it or its content.
-    val animated by rememberAnimatedFraction(target, durationMillis = 720, enabled = animate && motion)
+    val eased = rememberAnimatedFraction(target, durationMillis = 720, enabled = animate && motion)
     val bounce = remember { Animatable(1f) }
     LaunchedEffect(target, plumpKey, plump, motion) {
         if (!plump || !motion || target <= 0.001f) {
@@ -196,6 +199,7 @@ fun GlowProgressRing(
                 size = arc,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
+            val animated = eased.value * (intro?.value ?: 1f)
             if (animated > 0.001f) {
                 val sweep = 360f * animated
                 val radius = diameter / 2f
@@ -273,6 +277,7 @@ private fun LowRing(
     gradientAbsolute: Boolean,
     strokeRatio: Float,
     trackColor: Color?,
+    intro: State<Float>?,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalLifePlusColors.current
@@ -283,7 +288,7 @@ private fun LowRing(
     val shown = rememberAnimatedFraction(fraction)
     Box(
         modifier.drawBehind {
-            val sweep = 360f * shown.value
+            val sweep = 360f * shown.value * (intro?.value ?: 1f)
             val stroke = size.minDimension * strokeRatio
             val diameter = size.minDimension - stroke * 1.8f
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)

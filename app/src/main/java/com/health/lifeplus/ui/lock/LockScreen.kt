@@ -49,7 +49,6 @@ import com.health.lifeplus.data.preferences.LockCredentialKind
 import com.health.lifeplus.ui.components.GlossyButtonSurface
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.glossyButtonInk
-import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.theme.LifePlusType
 
@@ -92,7 +91,7 @@ fun LockScreen(
         }
     }
     val canSwitch = pinEnabled && patternEnabled
-    GlassBackdropHost(Modifier.fillMaxSize(), background = { SunsetSky(it) }) {
+    GlassBackdropHost(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()

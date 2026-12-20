@@ -12,20 +12,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.domain.EffectsLevel
 import com.health.lifeplus.ui.theme.LocalAppEnvironment
 import com.health.lifeplus.ui.theme.LocalEffectsLevel
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
+import com.health.lifeplus.ui.theme.environmentBackgroundRes
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -36,6 +47,8 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Liquid glass (Kyant0/AndroidLiquidGlass "backdrop"): every panel blurs, saturates and
@@ -48,49 +61,85 @@ import kotlin.math.min
  * thicker tint as well.
  */
 @Immutable
-class GlassLayer internal constructor(val backdrop: Backdrop, internal val hostView: View?)
+class GlassLayer internal constructor(
+    val backdrop: Backdrop,
+    internal val hostView: View?,
+    /** The same view already blurred, when what is behind the panels stands still. */
+    internal val frosted: FrostedSkyBackdrop? = null,
+)
 
 val LocalGlassLayer = staticCompositionLocalOf { GlassLayer(emptyBackdrop(), null) }
 
 /**
- * Draws [background] into a backdrop layer and lets every glass panel in [content]
- * refract it. Glass panels must not be inside [background] (that would draw the layer
- * into itself).
+ * Draws the sky and lets every glass panel in [content] refract it. The moving
+ * [SkyAtmosphere] lies between the two and is not part of what panels refract.
  */
 @Composable
 fun GlassBackdropHost(
     modifier: Modifier = Modifier,
-    background: @Composable (Modifier) -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
     val view = LocalView.current
-    // Low effects: nothing refracts, so the background is not captured into a layer at all.
-    val capture = LocalEffectsLevel.current != EffectsLevel.LOW
-    val layer = remember(backdrop, view, capture) { GlassLayer(backdrop, view.takeIf { capture }) }
+    val capture = capturesBackdrop()
+    val frosted = remember(backdrop) { FrostedSkyBackdrop(backdrop) }
+    val layer = remember(backdrop, view, capture) { GlassLayer(backdrop, view.takeIf { capture }, frosted) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val photo = environmentBackgroundRes(LocalAppEnvironment.current)
+    val colors = LocalLifePlusColors.current
+    val resources = LocalContext.current.resources
+    val blurPx = with(LocalDensity.current) { PANEL_BLUR.toPx() }
+    LaunchedEffect(capture, photo, colors, size, blurPx) {
+        frosted.picture = if (capture) {
+            withContext(Dispatchers.Default) { bakeFrostedSky(resources, photo, colors, size, blurPx) }
+        } else {
+            null
+        }
+    }
     Box(modifier) {
-        background(Modifier.fillMaxSize().captureBackdrop(backdrop))
+        val captured = Modifier
+            .onGloballyPositioned {
+                frosted.sky = it
+                size = it.size
+            }
+            .layerBackdrop(backdrop)
+        SunsetSky(Modifier.fillMaxSize().then(if (capture) captured else Modifier))
+        SkyAtmosphere(Modifier.fillMaxSize())
         CompositionLocalProvider(LocalGlassLayer provides layer) {
             content()
         }
     }
 }
 
-/** [layerBackdrop] unless effects are Low (then glass is tint only and needs no capture). */
+/** Glass is tint only on Low effects and before Android 12: then nothing needs capturing. */
 @Composable
-fun Modifier.captureBackdrop(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop): Modifier =
-    if (LocalEffectsLevel.current == EffectsLevel.LOW) this else layerBackdrop(backdrop)
+private fun capturesBackdrop(): Boolean = renderEffects && LocalEffectsLevel.current != EffectsLevel.LOW
+
+@Composable
+fun rememberScreenBackdrop(): ScreenBackdrop {
+    val layer = rememberGraphicsLayer()
+    return remember(layer) { ScreenBackdrop(layer) }
+}
+
+/** Records this content into [backdrop] while showing it, when any glass will use it. */
+@Composable
+fun Modifier.captureBackdrop(backdrop: ScreenBackdrop): Modifier =
+    if (capturesBackdrop()) then(backdrop.capture) else this
 
 /** Provides [backdrop] (e.g. one that also holds a screen's content) to overlays in [content]. */
 @Composable
 fun ProvideGlassBackdrop(backdrop: Backdrop, content: @Composable () -> Unit) {
     val view = LocalView.current
-    val capture = LocalEffectsLevel.current != EffectsLevel.LOW
+    val capture = capturesBackdrop()
     val layer = remember(backdrop, view, capture) { GlassLayer(backdrop, view.takeIf { capture }) }
     CompositionLocalProvider(LocalGlassLayer provides layer, content = content)
 }
 
 private val renderEffects = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/** Blur of what shows through a panel, and through a popup ([liquidGlass] `strong`). */
+private val PANEL_BLUR = 8.dp
+private val STRONG_BLUR = 14.dp
 
 /** How much of the wash color shows through a panel: the environment's, or a part's own. */
 private const val ENVIRONMENT_WASH = 0.20f
@@ -149,7 +198,8 @@ fun Modifier.liquidGlass(
     val view = LocalView.current
     // A layer from another window (dialogs) cannot be placed correctly: use tint only.
     val live = renderEffects && layer.hostView != null && layer.hostView === view
-    val backdrop = if (live) layer.backdrop else emptyBackdrop()
+    val frosted = if (live && !strong) layer.frosted else null
+    val backdrop = if (live) frosted ?: layer.backdrop else emptyBackdrop()
     val tintAlpha = when {
         !live -> if (dark) 0.86f else 0.80f
         strong -> if (dark) 0.52f else 0.46f
@@ -158,14 +208,19 @@ fun Modifier.liquidGlass(
     val tint = if (live) washedFill(dark, wash, strength, tintAlpha) else flatFill(dark, wash, partColor != null, tintAlpha)
     // Lens refraction only on High; Medium keeps the frosted blur.
     val refracts = shape is CornerBasedShape && LocalEffectsLevel.current == EffectsLevel.HIGH
+    // The lens bends only the rim but runs on the whole panel: not worth it on one so tall
+    // that much of its rim is off screen.
+    val tallest = LocalWindowInfo.current.containerSize.height.takeIf { it > 0 }?.toFloat() ?: Float.MAX_VALUE
     return this
         .drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                vibrancy()
-                blur(if (strong) 14.dp.toPx() else 8.dp.toPx())
-                if (refracts) {
+                if (frosted?.ready != true) {
+                    vibrancy()
+                    blur((if (strong) STRONG_BLUR else PANEL_BLUR).toPx())
+                }
+                if (refracts && size.height <= tallest) {
                     // lens() needs height <= smallest corner radius and amount <= min side.
                     val minSide = size.minDimension
                     val corners = shape

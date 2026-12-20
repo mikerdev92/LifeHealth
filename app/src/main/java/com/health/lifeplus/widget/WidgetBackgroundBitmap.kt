@@ -94,7 +94,7 @@ object WidgetBackgroundBitmap {
     private const val FROST_RADIUS = 4
 
     /** Three box-blur passes ≈ a gaussian blur; cheap on a 72px bitmap. */
-    private fun boxBlur(bitmap: Bitmap, radius: Int, passes: Int) {
+    internal fun boxBlur(bitmap: Bitmap, radius: Int, passes: Int) {
         val w = bitmap.width
         val h = bitmap.height
         val src = IntArray(w * h)

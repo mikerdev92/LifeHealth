@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import com.health.lifeplus.R
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 
@@ -44,7 +43,7 @@ fun BrandIcon(
     val res = brandIconRes(key)
     if (res != null) {
         Image(
-            painter = painterResource(res),
+            painter = artPainter(res),
             contentDescription = contentDescription,
             modifier = modifier,
             contentScale = ContentScale.Fit,

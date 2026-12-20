@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,9 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -304,10 +301,10 @@ private fun ExampleUiPreview(environment: AppEnvironment) {
             .clip(shape)
             .border(1.dp, colors.glassBorder, shape),
     ) {
-        Image(
-            painter = painterResource(environmentBackgroundRes(environment)),
+        com.health.lifeplus.ui.components.ThumbnailImage(
+            environmentBackgroundRes(environment),
+            side = 210.dp,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
         Box(
@@ -393,10 +390,10 @@ private fun EnvironmentPicker(
                         .height(92.dp)
                         .clip(RoundedCornerShape(12.dp)),
                 ) {
-                    Image(
-                        painter = painterResource(environmentBackgroundRes(environment)),
+                    com.health.lifeplus.ui.components.ThumbnailImage(
+                        environmentBackgroundRes(environment),
+                        side = 92.dp,
                         contentDescription = environmentLabel(environment),
-                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (isSelected) {

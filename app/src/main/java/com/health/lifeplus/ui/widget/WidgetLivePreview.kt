@@ -1,5 +1,10 @@
 package com.health.lifeplus.ui.widget
 
+import com.health.lifeplus.ui.components.firePainter
+import com.health.lifeplus.ui.components.artPainter
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.ImageBitmap
 import com.health.lifeplus.ui.components.loopFloat
 import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -25,10 +30,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -150,21 +153,25 @@ fun WidgetLivePreview(state: WidgetRenderState, widthDp: Float, heightDp: Float,
     val palette = widgetPaletteColors(state.environment, com.health.lifeplus.widget.effectiveWidgetStyle(state.style, state.effects))
     val veil = palette.background.copy(alpha = palette.background.alpha * state.opacityPercent.coerceIn(40, 100) / 100f)
     val bucket = WidgetGeometry.bucket(widthDp, heightDp)
-    val background = remember(state.environment, widthDp, heightDp, bucket, state.effects) {
-        WidgetBackgroundBitmap.render(
-            context,
-            state.environment,
-            (widthDp * density).toInt(),
-            (heightDp * density).toInt(),
-            frosted = bucket == WidgetLayoutSize.SMALL,
-            effects = state.effects,
-        ).asImageBitmap()
+    // Decoding the photo and baking its glass takes a while: in the background, keeping the
+    // last picture up until the new one is ready.
+    val background by produceState<ImageBitmap?>(null, state.environment, widthDp, heightDp, bucket, state.effects) {
+        value = withContext(Dispatchers.Default) {
+            WidgetBackgroundBitmap.render(
+                context,
+                state.environment,
+                (widthDp * density).toInt(),
+                (heightDp * density).toInt(),
+                frosted = bucket == WidgetLayoutSize.SMALL,
+                effects = state.effects,
+            ).asImageBitmap()
+        }
     }
     val theme = remember(state.environment) {
         resolveLifePlusColors(state.environment.palette, state.environment.usesDarkTheme)
     }
     Box(modifier.size(widthDp.dp, heightDp.dp).clip(RoundedCornerShape(22.dp))) {
-        Image(background, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        background?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         Box(Modifier.fillMaxSize().background(veil)) {
             // The widget's own living layer (same animated vector, same layout).
             val atmosLayout = WidgetFx.atmosphereLayout(state.ambientEffect, bucket == WidgetLayoutSize.MEDIUM)
@@ -229,7 +236,7 @@ private fun PreviewLarge(
 private fun PreviewHeader(state: WidgetRenderState, ink: Color, muted: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Image(
-            painter = painterResource(R.drawable.ic_app_logo),
+            painter = artPainter(R.drawable.ic_app_logo),
             contentDescription = null,
             modifier = Modifier.size(WidgetGeometry.LOGO_DP.dp),
         )
@@ -249,7 +256,7 @@ private fun PreviewHeader(state: WidgetRenderState, ink: Color, muted: Color) {
         if (state.emergencyEnabled) {
             Spacer(Modifier.width(8.dp))
             Image(
-                painter = painterResource(R.drawable.ic_emergency_call),
+                painter = artPainter(R.drawable.ic_emergency_call),
                 contentDescription = null,
                 modifier = Modifier.size(36.dp),
             )
@@ -289,7 +296,8 @@ private fun PreviewBigClock(ink: Color, accent: Color) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
-            delay(1_000L - value % 1_000L)
+            // Shows hours and minutes only.
+            delay(60_000L - value % 60_000L)
         }
     }
     val minuteKey = now / 60_000L
@@ -593,9 +601,9 @@ private fun EmptyText(muted: Color) {
 private fun iconPainter(line: WidgetItemLine, sizeDp: Float): Painter {
     val context = LocalContext.current
     val res = WidgetGeometry.iconRes(line.iconKey)
-    if (res != null) return painterResource(res)
+    if (res != null) return artPainter(res)
     val custom = remember(line.iconKey, sizeDp) { WidgetGeometry.customIcon(context, line.iconKey, sizeDp) }
-    return if (custom != null) BitmapPainter(custom.asImageBitmap()) else painterResource(R.drawable.ic_app_logo)
+    return if (custom != null) remember(custom) { BitmapPainter(custom.asImageBitmap()) } else artPainter(R.drawable.ic_app_logo)
 }
 
 @Composable
@@ -749,16 +757,16 @@ private fun StepButtonImage(plus: Boolean, enabled: Boolean, sizeDp: Float, fx: 
             return@Box
         }
         if (fx.motion) {
-            FireLayer(R.drawable.widget_fire_glow_shape) { val s = fx.fireGlow.value; scaleX = s; scaleY = s }
-            FireLayer(R.drawable.widget_fire_sweep_shape) { rotationZ = fx.fireDeg.value }
-            FireLayer(R.drawable.widget_fire_hot_shape) { rotationZ = fx.hotDeg.value }
-            FireLayer(R.drawable.widget_fire_core_shape) { val s = fx.fireCore.value; scaleX = s; scaleY = s }
+            FireLayer(R.drawable.widget_fire_glow_shape, sizeDp) { val s = fx.fireGlow.value; scaleX = s; scaleY = s }
+            FireLayer(R.drawable.widget_fire_sweep_shape, sizeDp) { rotationZ = fx.fireDeg.value }
+            FireLayer(R.drawable.widget_fire_hot_shape, sizeDp) { rotationZ = fx.hotDeg.value }
+            FireLayer(R.drawable.widget_fire_core_shape, sizeDp) { val s = fx.fireCore.value; scaleX = s; scaleY = s }
         } else {
             // Mirrors widget_fire_button_still: the fire disk, painted once.
-            FireLayer(R.drawable.widget_fire_sweep_shape) {}
+            FireLayer(R.drawable.widget_fire_sweep_shape, sizeDp) {}
         }
         Image(
-            painterResource(if (plus) R.drawable.widget_fire_glyph_plus else R.drawable.widget_fire_glyph_minus),
+            firePainter(if (plus) R.drawable.widget_fire_glyph_plus else R.drawable.widget_fire_glyph_minus, sizeDp.dp),
             contentDescription = if (plus) "+" else "−",
             modifier = Modifier.matchParentSize(),
         )
@@ -766,9 +774,9 @@ private fun StepButtonImage(plus: Boolean, enabled: Boolean, sizeDp: Float, fx: 
 }
 
 @Composable
-private fun BoxScope.FireLayer(res: Int, layer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit) {
+private fun BoxScope.FireLayer(res: Int, sizeDp: Float, layer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit) {
     Image(
-        painterResource(res),
+        firePainter(res, sizeDp.dp),
         contentDescription = null,
         modifier = Modifier.matchParentSize().graphicsLayer(layer),
     )

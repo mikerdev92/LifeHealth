@@ -22,15 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.health.lifeplus.domain.HabitIcons
 import com.health.lifeplus.ui.theme.itemGradient
 
 @Composable
@@ -45,11 +42,11 @@ fun HabitOrb(
     val context = LocalContext.current
     val art = brandIconRes(iconKey)
     val customPainter = remember(iconKey) {
-        HabitIcons.decodeBitmap(context, iconKey)?.asImageBitmap()?.let { BitmapPainter(it) }
+        UiImages.customIcon(context, iconKey)?.let { BitmapPainter(it) }
     }
     if (com.health.lifeplus.ui.theme.LocalEffectsLevel.current == com.health.lifeplus.domain.EffectsLevel.LOW && (customPainter != null || art != null)) {
         // Low effects: one node paints the icon (no image child, gradient or graphics layer).
-        val painter = customPainter ?: painterResource(art!!)
+        val painter = customPainter ?: artPainter(art!!)
         val round = customPainter != null
         val dim = if (dimWhenUnselected && !selected) 0.55f else 1f
         Box(
@@ -120,7 +117,7 @@ fun HabitOrb(
             }
             else -> {
                 Image(
-                    painter = painterResource(art),
+                    painter = artPainter(art),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(diameter * 0.92f),

@@ -1,5 +1,9 @@
 package com.health.lifeplus.ui.widget
 
+import com.health.lifeplus.ui.components.frostedGlass
+import com.health.lifeplus.ui.components.ThumbnailImage
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.draw.drawWithContent
@@ -55,7 +59,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -131,17 +134,12 @@ fun WidgetDesignerScreen(
                 onBack = onBack,
             )
 
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .glassSurface(22.dp)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-            LifeText(stringResource(R.string.widget_preview), LifePlusType.section)
-            OnScreen(eager = true) { WidgetPreviewCard(state, previewLayer, previewShot) }
-
-                LifeText(stringResource(R.string.widget_layout), LifePlusType.section)
+            // One panel per section, built only near the screen. As a single panel the length of
+            // the page, its glass was redrawn in full on every scrolled frame.
+            DesignerSection(R.string.widget_preview, height = 320.dp, eager = true) {
+                WidgetPreviewCard(state, previewLayer, previewShot)
+            }
+            DesignerSection(R.string.widget_layout, height = 110.dp, eager = true) {
                 FullWidthChoices(
                     listOf(
                         WidgetLayoutSize.LARGE to "4×4",
@@ -151,10 +149,9 @@ fun WidgetDesignerScreen(
                         WidthChoice(label, state.layoutSize == size) { viewModel.setLayout(size) }
                     },
                 )
-
-                LifeText(stringResource(R.string.widget_style), LifePlusType.section)
+            }
+            DesignerSection(R.string.widget_style, height = 110.dp) {
                 // Low effects have no glass: the widget is always Solid, so the choice is locked.
-                val effectsLevel = com.health.lifeplus.ui.theme.LocalEffectsLevel.current
                 val styleAvailable = effectsLevel != com.health.lifeplus.domain.EffectsLevel.LOW
                 val shownStyle = com.health.lifeplus.widget.effectiveWidgetStyle(state.style, effectsLevel)
                 FullWidthChoices(
@@ -166,22 +163,20 @@ fun WidgetDesignerScreen(
                 if (!styleAvailable) {
                     LifeText(stringResource(R.string.widget_style_needs_glass), LifePlusType.caption, muted = true)
                 }
-
-                LifeText(stringResource(R.string.widget_theme), LifePlusType.section)
-                OnScreen(placeholderHeight = 110.dp) { WidgetThemeRow(
-                    selected = state.environment,
-                    onSelect = viewModel::setEnvironment,
-                ) }
-
-                LifeText(stringResource(R.string.widget_opacity), LifePlusType.section)
+            }
+            DesignerSection(R.string.widget_theme, height = 190.dp) {
+                WidgetThemeRow(selected = state.environment, onSelect = viewModel::setEnvironment)
+            }
+            DesignerSection(R.string.widget_opacity, height = 110.dp) {
                 FullWidthChoices(
                     listOf(60, 75, 88, 100).map { value ->
                         WidthChoice("$value%", state.opacityPercent == value) { viewModel.setOpacity(value) }
                     },
                 )
-
-                LifeText(stringResource(R.string.widget_display), LifePlusType.section)
-                OnScreen(placeholderHeight = 150.dp) { MultiCheckGroup(
+            }
+            DesignerSection(R.string.widget_display, height = 210.dp) {
+                CheckGroup(
+                    radio = false,
                     options = listOf(
                         CheckOption(stringResource(R.string.widget_toggle_progress), state.showProgress) {
                             viewModel.setShowProgress(!state.showProgress)
@@ -193,19 +188,20 @@ fun WidgetDesignerScreen(
                             viewModel.setShowActions(!state.showActions)
                         },
                     ),
-                ) }
-
-                LifeText(stringResource(R.string.widget_emergency), LifePlusType.section)
-                OnScreen(placeholderHeight = 140.dp) { EmergencyCallEditor(
+                )
+            }
+            DesignerSection(R.string.widget_emergency, height = 200.dp) {
+                EmergencyCallEditor(
                     enabled = state.emergencyEnabled,
                     numbers = state.emergencyNumbers,
                     onToggle = { viewModel.setEmergencyEnabled(!state.emergencyEnabled) },
                     onAdd = viewModel::addEmergencyNumber,
                     onRemove = viewModel::removeEmergencyNumber,
-                ) }
-
-                LifeText(stringResource(R.string.widget_profile), LifePlusType.section)
-                OnScreen(placeholderHeight = 100.dp) { RadioCheckGroup(
+                )
+            }
+            DesignerSection(R.string.widget_profile, height = 160.dp) {
+                CheckGroup(
+                    radio = true,
                     options = listOf(
                         CheckOption(stringResource(R.string.widget_profile_active), state.followActiveProfile) {
                             viewModel.setFollowActiveProfile(true)
@@ -214,9 +210,9 @@ fun WidgetDesignerScreen(
                             viewModel.setFollowActiveProfile(false)
                         },
                     ),
-                ) }
-
-                LifeText(stringResource(R.string.widget_items), LifePlusType.section)
+                )
+            }
+            DesignerSection(R.string.widget_items, height = (100 + 70 * state.items.size).dp) {
                 LifeText(
                     stringResource(R.string.widget_items_hint),
                     LifePlusType.caption,
@@ -236,26 +232,25 @@ fun WidgetDesignerScreen(
                         onReorder = viewModel::reorderItems,
                     )
                 }
-
-                    CompactChip(
-                    label = if (state.saving) {
-                        stringResource(R.string.widget_saving)
-                    } else {
-                        stringResource(R.string.widget_save)
-                    },
-                    filled = true,
-                    onClick = { if (!state.saving) viewModel.save() },
-                    modifier = Modifier.fillMaxWidth(),
+            }
+            CompactChip(
+                label = if (state.saving) {
+                    stringResource(R.string.widget_saving)
+                } else {
+                    stringResource(R.string.widget_save)
+                },
+                filled = true,
+                onClick = { if (!state.saving) viewModel.save() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.savedMessage != null) {
+                LifeText(
+                    stringResource(R.string.widget_saved),
+                    LifePlusType.caption,
+                    color = colors.positive,
                 )
-                if (state.savedMessage != null) {
-                    LifeText(
-                        stringResource(R.string.widget_saved),
-                        LifePlusType.caption,
-                        color = colors.positive,
-                    )
-                }
-
-                LifeText(stringResource(R.string.widget_how_title), LifePlusType.section)
+            }
+            DesignerSection(R.string.widget_how_title, height = 180.dp) {
                 LifeText(
                     stringResource(R.string.widget_how_body),
                     LifePlusType.caption,
@@ -274,6 +269,28 @@ fun WidgetDesignerScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/** A titled glass panel of the designer; [height] holds its place until it is first built. */
+@Composable
+private fun DesignerSection(
+    title: Int,
+    height: Dp,
+    eager: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    OnScreen(placeholderHeight = height, eager = eager) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .glassSurface(22.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LifeText(stringResource(title), LifePlusType.section)
+            content()
         }
     }
 }
@@ -299,24 +316,30 @@ private fun WidgetItemList(
     state.displayed(selectedIds).forEach { id ->
         val item = byId[id] ?: return@forEach
         key(id) {
-            WidgetItemRow(
-                item = item,
-                dragging = state.draggingKey == id,
-                itemModifier = Modifier.reorderItem(state, id, corner = 16.dp, highlight = highlight),
-                handleModifier = Modifier.reorderHandle(state, id),
-                onToggle = { onToggle(id) },
-            )
+            OnScreen(
+                modifier = Modifier.reorderItem(state, id, corner = 16.dp, highlight = highlight),
+                placeholderHeight = 58.dp,
+                eager = state.draggingKey == id,
+            ) {
+                WidgetItemRow(
+                    item = item,
+                    dragging = state.draggingKey == id,
+                    handleModifier = Modifier.reorderHandle(state, id),
+                    onToggle = { onToggle(id) },
+                )
+            }
         }
     }
     items.filter { !it.selected }.forEach { item ->
         key(item.id) {
-            WidgetItemRow(
-                item = item,
-                dragging = false,
-                itemModifier = Modifier,
-                handleModifier = Modifier,
-                onToggle = { onToggle(item.id) },
-            )
+            OnScreen(placeholderHeight = 58.dp) {
+                WidgetItemRow(
+                    item = item,
+                    dragging = false,
+                    handleModifier = Modifier,
+                    onToggle = { onToggle(item.id) },
+                )
+            }
         }
     }
 }
@@ -325,7 +348,6 @@ private fun WidgetItemList(
 private fun WidgetItemRow(
     item: DesignerItem,
     dragging: Boolean,
-    itemModifier: Modifier,
     handleModifier: Modifier,
     onToggle: () -> Unit,
 ) {
@@ -334,7 +356,6 @@ private fun WidgetItemRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .then(itemModifier)
             .clip(RoundedCornerShape(16.dp))
             .background(if (dark) Color(0xFF2A2440) else Color.White.copy(alpha = 0.72f))
             .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -396,12 +417,13 @@ private data class CheckOption(
     val onClick: () -> Unit,
 )
 
+/** Choices on a frosted well: it sits on a glass panel, so it has no glass of its own. */
 @Composable
-private fun MultiCheckGroup(options: List<CheckOption>) {
+private fun CheckGroup(options: List<CheckOption>, radio: Boolean) {
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(18.dp)
+            .frostedGlass(RoundedCornerShape(18.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -409,27 +431,7 @@ private fun MultiCheckGroup(options: List<CheckOption>) {
             CheckRow(
                 label = option.label,
                 checked = option.checked,
-                radio = false,
-                onClick = option.onClick,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RadioCheckGroup(options: List<CheckOption>) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .glassSurface(18.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        options.forEach { option ->
-            CheckRow(
-                label = option.label,
-                checked = option.checked,
-                radio = true,
+                radio = radio,
                 onClick = option.onClick,
             )
         }
@@ -639,10 +641,10 @@ private fun WidgetThemeRow(
                         .height(78.dp)
                         .clip(RoundedCornerShape(12.dp)),
                 ) {
-                    Image(
-                        painter = painterResource(environmentBackgroundRes(environment)),
+                    ThumbnailImage(
+                        environmentBackgroundRes(environment),
+                        side = 92.dp,
                         contentDescription = themeLabel(environment),
-                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (isSelected) {
@@ -762,7 +764,7 @@ private fun EmergencyCallEditor(
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(18.dp)
+            .frostedGlass(RoundedCornerShape(18.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

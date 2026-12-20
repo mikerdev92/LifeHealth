@@ -8,9 +8,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,8 +44,8 @@ fun CountUpText(
         LifeText(text = format(if (ready) target else 0.0), style = style, muted = muted, color = color, modifier = modifier)
         return
     }
-    val anim = remember(replayKey) { Animatable(0f) }
     var started by rememberSaveable(replayKey) { mutableStateOf(false) }
+    val anim = remember(replayKey) { Animatable(if (started) target.toFloat() else 0f) }
     var pulse by remember(replayKey) { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pulse) 1.06f else 1f,
@@ -71,10 +73,12 @@ fun CountUpText(
         delay(130)
         pulse = false
     }
-    val shown = anim.value.toDouble()
+    // Changes only when the written number does, not on every frame of the count.
+    val write by rememberUpdatedState(format)
+    val shown by remember(anim) { derivedStateOf { write(anim.value.toDouble()) } }
     val spoken = format(target)
     LifeText(
-        text = format(shown),
+        text = shown,
         style = style,
         muted = muted,
         color = color,

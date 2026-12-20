@@ -1,5 +1,15 @@
 package com.health.lifeplus.ui.dashboard
 
+import com.health.lifeplus.ui.components.artPainter
+import com.health.lifeplus.ui.components.UiImages
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.State
 import com.health.lifeplus.data.text.LocalAppLocale
 import com.health.lifeplus.ui.components.loopFloat
 import com.health.lifeplus.ui.components.OnScreen
@@ -121,6 +131,9 @@ fun TodayScreen(
 ) {
     val scroll = rememberScrollState()
     val phoneAccess by phoneAccessViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val iconKeys = remember(state.items) { state.items.map { it.iconKey }.distinct() }
+    LaunchedEffect(iconKeys) { UiImages.warm(context, iconKeys) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
@@ -159,10 +172,11 @@ fun TodayScreen(
                 // Each part below is built when it scrolls near the screen and drawn only while visible.
                 OnScreen(eager = true) { ItemCard(state, onEvent, phoneAccess.access) }
                 OnScreen(placeholderHeight = 220.dp) {
+                    val goals = remember(state.items) { state.items.filter { it.hasGoal } }
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         OverviewHeader()
                         RingRow(
-                            items = state.items.filter { it.hasGoal },
+                            items = goals,
                             selectedDate = state.selectedDate,
                         )
                     }
@@ -434,7 +448,7 @@ private fun TotalGoalsCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
-                    painter = painterResource(R.drawable.ic_art_goals),
+                    painter = artPainter(R.drawable.ic_art_goals),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(26.dp),
@@ -464,7 +478,7 @@ private fun TotalGoalsCard(
             }
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Top) {
                 Image(
-                    painter = painterResource(R.drawable.ic_art_star),
+                    painter = artPainter(R.drawable.ic_art_star),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.padding(top = 1.dp).size(14.dp),
@@ -616,7 +630,6 @@ private fun ItemRow(
         replayKey = "${item.id}|$selectedDate",
         ready = item.hasData || item.hasGoal,
     )
-    val shownTotal = item.total * progress.toDouble()
     val mode = progressMode(
         aboveGoal = item.aboveGoal,
         met = item.met,
@@ -695,9 +708,9 @@ private fun ItemRow(
                     ),
             ) {
                 if (item.hasData) {
-                    LifeText(
-                        text = formatLiveLine(
-                            shown = shownTotal,
+                    LiveText(progress, style = LifePlusType.value) { intro ->
+                        formatLiveLine(
+                            shown = item.total * intro,
                             goal = item.goalValue,
                             hasGoal = item.hasGoal,
                             duration = item.duration,
@@ -705,9 +718,8 @@ private fun ItemRow(
                             decimals = item.decimals,
                             unitLabel = item.unitLabel,
                             locale = locale,
-                        ),
-                        style = LifePlusType.value,
-                    )
+                        )
+                    }
                 } else {
                     LifeText(
                         stringResource(R.string.no_data),
@@ -799,44 +811,52 @@ private fun StepButton(
     )
 }
 
+/** Text that follows an entrance ([progress] 0→1): rewritten only when the wording changes. */
+@Composable
+private fun LiveText(
+    progress: State<Float>,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color? = null,
+    write: (Double) -> String,
+) {
+    val currentWrite by rememberUpdatedState(write)
+    val text by remember(progress) { derivedStateOf { currentWrite(progress.value.toDouble()) } }
+    LifeText(text, style, modifier, color = color)
+}
+
+/** A plain goal bar; [intro] (0→1) is read while drawing, so the entrance only redraws it. */
 @Composable
 private fun GoalBar(
     fraction: Float,
     color: Color,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
+    intro: State<Float>? = null,
 ) {
-    val colors = LocalLifePlusColors.current
+    val track = LocalLifePlusColors.current.track
     val motion = rememberMotionEnabled()
-    val animated by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = when {
-            !animate || !motion -> androidx.compose.animation.core.snap()
-            else -> androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.EaseOutCubic)
-        },
-        label = "goalBar",
-    )
+    val target = fraction.coerceIn(0f, 1f)
+    val shown = com.health.lifeplus.ui.components.rememberAnimatedFraction(target, enabled = animate && motion)
     Box(
         modifier
             .height(8.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.track)
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) },
-    ) {
-        if (animated > 0f) {
-            Box(
-                Modifier
-                    .fillMaxWidth(animated)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(color.copy(alpha = 0.72f), color, Color.White.copy(alpha = 0.85f)),
-                        ),
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(target, 0f..1f) }
+            .drawBehind {
+                val round = CornerRadius(size.height / 2f, size.height / 2f)
+                drawRoundRect(track, cornerRadius = round)
+                val width = size.width * shown.value * (intro?.value ?: 1f)
+                if (width <= 0f) return@drawBehind
+                drawRoundRect(
+                    Brush.horizontalGradient(
+                        listOf(color.copy(alpha = 0.72f), color, Color.White.copy(alpha = 0.85f)),
+                        endX = width,
                     ),
-            )
-        }
-    }
+                    size = Size(width, size.height),
+                    cornerRadius = round,
+                )
+            },
+    )
 }
 
 @Composable
@@ -1033,8 +1053,6 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
         replayKey = "steps|$selectedDate",
         ready = feature.hasData,
     )
-    val shownTotal = feature.total * progress.toDouble()
-    val shownBar = feature.barFraction * progress
     val dark = colors.ink.red + colors.ink.green + colors.ink.blue > 2.1f
     Column(
         Modifier
@@ -1051,20 +1069,23 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
                     muted = true,
                 )
                 if (feature.hasData) {
-                    LifeText(
-                        text = formatLiveLine(
-                            shown = shownTotal,
+                    val locale = LocalAppLocale.current
+                    LiveText(
+                        progress,
+                        style = LifePlusType.section.copy(fontSize = 22.sp),
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) { intro ->
+                        formatLiveLine(
+                            shown = feature.total * intro,
                             goal = null,
                             hasGoal = false,
                             duration = false,
                             grouped = true,
                             decimals = 0,
                             unitLabel = "steps",
-                            locale = LocalAppLocale.current,
-                        ),
-                        style = LifePlusType.section.copy(fontSize = 22.sp),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                            locale = locale,
+                        )
+                    }
                 } else {
                     LifeText(
                         stringResource(R.string.no_data),
@@ -1082,27 +1103,27 @@ private fun StepsCard(feature: PresentedFeature, selectedDate: LocalDate) {
                 }
             }
             GlowProgressRing(
-                fraction = shownBar,
+                fraction = feature.barFraction,
                 color = tint,
                 animate = false,
+                intro = progress,
                 gradient = listOf(lerp(tint, Color.White, 0.55f), tint),
                 halo = false,
                 trackColor = colors.ink.copy(alpha = 0.12f),
                 modifier = Modifier.size(76.dp),
             ) {
                 if (feature.percent != null) {
-                    LifeText(
-                        text = "${(feature.percent * progress).roundToInt()}%",
-                        style = LifePlusType.label,
-                        color = colors.ink,
-                    )
+                    LiveText(progress, style = LifePlusType.label, color = colors.ink) { intro ->
+                        "${(feature.percent * intro).roundToInt()}%"
+                    }
                 }
             }
         }
         GoalBar(
-            fraction = shownBar,
+            fraction = feature.barFraction,
             color = tint,
             animate = false,
+            intro = progress,
             modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
         )
     }
@@ -1117,8 +1138,6 @@ private fun SleepCard(feature: PresentedFeature, selectedDate: LocalDate) {
         replayKey = "sleep|$selectedDate",
         ready = feature.hasData,
     )
-    val shownTotal = feature.total * progress.toDouble()
-    val shownBar = feature.barFraction * progress
     Box(
         Modifier
             .fillMaxWidth()
@@ -1137,12 +1156,12 @@ private fun SleepCard(feature: PresentedFeature, selectedDate: LocalDate) {
                         color = onPhotoMuted,
                     )
                     if (feature.hasData) {
-                        LifeText(
-                            text = formatMinutes(shownTotal),
+                        LiveText(
+                            progress,
                             style = LifePlusType.section.copy(fontSize = 22.sp),
                             color = onPhoto,
                             modifier = Modifier.padding(top = 2.dp),
-                        )
+                        ) { intro -> formatMinutes(feature.total * intro) }
                     } else {
                         LifeText(
                             stringResource(R.string.no_data),
@@ -1168,27 +1187,27 @@ private fun SleepCard(feature: PresentedFeature, selectedDate: LocalDate) {
                     }
                 }
                 GlowProgressRing(
-                    fraction = shownBar,
+                    fraction = feature.barFraction,
                     color = tint,
                     animate = false,
+                    intro = progress,
                     gradient = listOf(lerp(tint, Color.White, 0.55f), tint),
                     halo = false,
                     trackColor = colors.ink.copy(alpha = 0.12f),
                     modifier = Modifier.size(76.dp),
                 ) {
                     if (feature.percent != null) {
-                        LifeText(
-                            text = "${(feature.percent * progress).roundToInt()}%",
-                            style = LifePlusType.label,
-                            color = colors.ink,
-                        )
+                        LiveText(progress, style = LifePlusType.label, color = colors.ink) { intro ->
+                            "${(feature.percent * intro).roundToInt()}%"
+                        }
                     }
                 }
             }
             GoalBar(
-                fraction = shownBar,
+                fraction = feature.barFraction,
                 color = tint,
                 animate = false,
+                intro = progress,
                 modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
             )
         }

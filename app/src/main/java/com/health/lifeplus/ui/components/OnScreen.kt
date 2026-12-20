@@ -39,15 +39,15 @@ object OnScreenStats {
  * How far around the screen parts live, as fractions of the window height, per effects level.
  * A part is built once it comes within [preload] of the screen and released once it is more
  * than [keep] away (the gap stops a part at the edge from being rebuilt on every nudge).
- * [staggered] builds at most one part per frame.
+ * [staggered] builds at most one part per frame, so a fast scroll never builds several at once.
  */
 internal data class OnScreenPolicy(val preload: Float, val keep: Float, val staggered: Boolean)
 
 internal fun onScreenPolicy(level: EffectsLevel): OnScreenPolicy = when (level) {
     // Fast phones: ready a little early and keep more, so scrolling never shows a gap.
-    EffectsLevel.HIGH -> OnScreenPolicy(preload = 0.25f, keep = 1.0f, staggered = false)
-    EffectsLevel.MEDIUM -> OnScreenPolicy(preload = 0.2f, keep = 0.6f, staggered = false)
-    // Slow phones: the fewest parts alive (memory, layout per frame), built one per frame.
+    EffectsLevel.HIGH -> OnScreenPolicy(preload = 0.25f, keep = 1.0f, staggered = true)
+    EffectsLevel.MEDIUM -> OnScreenPolicy(preload = 0.2f, keep = 0.6f, staggered = true)
+    // Slow phones: the fewest parts alive (memory, layout per frame).
     EffectsLevel.LOW -> OnScreenPolicy(preload = 0.1f, keep = 0.2f, staggered = true)
 }
 
@@ -63,7 +63,7 @@ private object OnScreenGate {
  *   [placeholderHeight] before it was ever built), so the page length and scroll
  *   position stay the same while parts come and go.
  * - How early parts are built and how long they are kept follows the effects level
- *   (Settings › Appearance): see [onScreenPolicy]. On Low they are also built one per frame.
+ *   (Settings › Appearance): see [onScreenPolicy]. They are built one per frame.
  * - State kept with `rememberSaveable` inside [content] survives being scrolled away.
  * - [eager] builds the part straight away, before its position is known (use it for the
  *   parts at the top of a page so they never flash empty). After that, position rules.

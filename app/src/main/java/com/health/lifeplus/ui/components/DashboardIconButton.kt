@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +69,8 @@ fun DashboardIconButton(
     val scope = rememberCoroutineScope()
     val punch = remember { Animatable(1f) }
     val liquidPress = rememberLiquidPress()
-    var appeared by remember { mutableStateOf(!motion) }
+    // Saved: the button does not pop in again each time its row is scrolled back.
+    var appeared by rememberSaveable { mutableStateOf(!motion) }
     LaunchedEffect(motion) {
         if (motion) appeared = true
     }
@@ -92,11 +94,12 @@ fun DashboardIconButton(
         animationSpec = tween(140),
         label = "iconTint",
     )
-    val scale = enter * press * punch.value
     Box(
         modifier = modifier
             .size(diameter)
             .graphicsLayer {
+                // Read here, so the entrance and press only move the button, never rebuild it.
+                val scale = enter * press * punch.value
                 scaleX = scale
                 scaleY = scale
                 alpha = if (enabled) enterAlpha else enterAlpha * 0.4f

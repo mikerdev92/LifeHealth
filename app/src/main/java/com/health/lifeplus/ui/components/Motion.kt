@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,7 +68,8 @@ fun InfiniteTransition.loopFloat(
 fun Modifier.riseIn(index: Int = 0): Modifier {
     val motion = rememberMotionEnabled()
     if (!motion) return this
-    var shown by remember { mutableStateOf(!motion) }
+    // Saved, so a part scrolled away and back is simply there instead of fading in again.
+    var shown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,

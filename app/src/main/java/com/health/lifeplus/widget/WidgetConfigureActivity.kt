@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.health.lifeplus.R
 import com.health.lifeplus.data.text.applyAppLanguage
 import com.health.lifeplus.ui.components.LifeText
-import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.glassSurface
 import com.health.lifeplus.ui.theme.LifePlusTheme
 import com.health.lifeplus.ui.theme.LifePlusType
@@ -68,7 +67,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                     )
                     finish()
                 }
-                GlassBackdropHost(Modifier.fillMaxSize(), background = { SunsetSky(it) }) {
+                GlassBackdropHost(Modifier.fillMaxSize()) {
                     Column(
                         Modifier
                             .fillMaxSize()

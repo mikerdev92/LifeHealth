@@ -134,7 +134,8 @@ private fun ScrollableSeriesChart(
         ),
         label = "shine",
     )
-    val shine = if (motion) shineRaw else 0f
+    // Called only while drawing: the moving light redraws the chart without rebuilding it.
+    val shine = { if (motion) shineRaw else 0f }
     val dataMax = points.mapNotNull { it.value }.maxOrNull() ?: 0f
     val top = niceCeiling(max(dataMax, goal ?: 0f).coerceAtLeast(1f))
     val density = LocalDensity.current
@@ -218,7 +219,7 @@ private fun ScrollableSeriesChart(
                         top = top,
                         progress = progress.value,
                         plump = plump.value,
-                        shine = shine,
+                        shine = shine(),
                         selectedIndex = selected,
                         plot = plot,
                     )
@@ -227,7 +228,7 @@ private fun ScrollableSeriesChart(
                         color = color,
                         top = top,
                         progress = progress.value,
-                        shine = shine,
+                        shine = shine(),
                         selectedIndex = selected,
                         plot = plot,
                     )

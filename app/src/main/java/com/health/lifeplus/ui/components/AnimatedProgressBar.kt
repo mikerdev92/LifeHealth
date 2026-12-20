@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +49,8 @@ private data class Particle(
 )
 
 /**
- * Goal progress bar driven by [fillProgress] 0→1 (usually from [rememberProgressDrive]).
+ * Goal progress bar driven by [fillProgress] 0→1 (usually from [rememberSyncedProgress]), which
+ * is read while drawing so the entrance only redraws the bar.
  * [fraction] changes (e.g. +/-) animate smoothly. Exact completion: shine + burst.
  * Over: gentle pulse. Not over: looping light-flow.
  */
@@ -56,19 +59,19 @@ fun AnimatedProgressBar(
     fraction: Float,
     color: Color,
     mode: ProgressMode,
-    fillProgress: Float,
+    fillProgress: State<Float>,
     replayKey: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLifePlusColors.current
     val motion = rememberMotionEnabled()
     val targetFill = fraction.coerceIn(0f, 1f)
+    val introDone by remember(fillProgress) { derivedStateOf { fillProgress.value >= 0.995f } }
     if (!motion) {
         // No animations: one node paints the track and the fill (no canvas child or loops).
         val track = colors.track
-        val intro = fillProgress.coerceIn(0f, 1f)
         // Low effects: still eases between values (draw-only), just without the loops.
-        val shown = rememberAnimatedFraction(targetFill, enabled = rememberSystemMotion() && intro >= 0.995f)
+        val shown = rememberAnimatedFraction(targetFill, enabled = rememberSystemMotion() && introDone)
         Box(
             modifier
                 .height(6.dp)
@@ -76,7 +79,7 @@ fun AnimatedProgressBar(
                 .drawBehind {
                     val r = CornerRadius(size.height / 2f, size.height / 2f)
                     drawRoundRect(track, cornerRadius = r)
-                    val fill = (shown.value * intro).coerceIn(0f, 1f)
+                    val fill = (shown.value * fillProgress.value.coerceIn(0f, 1f)).coerceIn(0f, 1f)
                     if (fill > 0.001f) drawRoundRect(color, size = Size(size.width * fill, size.height), cornerRadius = r)
                 },
         )
@@ -89,7 +92,7 @@ fun AnimatedProgressBar(
             return@LaunchedEffect
         }
         // Intro fill already scales 0→1; keep fraction in sync without fighting it.
-        if (fillProgress < 0.995f) {
+        if (fillProgress.value < 0.995f) {
             fractionAnim.snapTo(targetFill)
             return@LaunchedEffect
         }
@@ -97,7 +100,7 @@ fun AnimatedProgressBar(
         // so the fill glides on instead of stopping and restarting.
         fractionAnim.animateTo(targetValue = targetFill, animationSpec = progressSpring(480))
     }
-    val finished = fillProgress >= 0.995f && targetFill > 0.001f
+    val finished = introDone && targetFill > 0.001f
     var celebrateDone by rememberSaveable(replayKey) { mutableStateOf(false) }
     val shineAnim = remember(replayKey) { Animatable(0f) }
     val burstAnim = remember(replayKey) { Animatable(0f) }
@@ -159,7 +162,7 @@ fun AnimatedProgressBar(
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val fill = (fractionAnim.value * fillProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            val fill = (fractionAnim.value * fillProgress.value.coerceIn(0f, 1f)).coerceIn(0f, 1f)
             val shine = shineAnim.value
             val burst = burstAnim.value
             val barTop = 0f

@@ -72,12 +72,11 @@ import com.health.lifeplus.ui.components.BrandIcon
 import com.health.lifeplus.ui.components.GoalCelebrateOverlay
 import com.health.lifeplus.ui.components.LifeText
 import com.health.lifeplus.ui.components.ShiningQuickAddButton
-import com.health.lifeplus.ui.components.SunsetSky
 import com.health.lifeplus.ui.components.GlassBackdropHost
 import com.health.lifeplus.ui.components.ProvideGlassBackdrop
 import com.health.lifeplus.ui.components.liquidGlass
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.health.lifeplus.ui.components.rememberMotionEnabled
+import com.health.lifeplus.ui.components.rememberScreenBackdrop
 import com.health.lifeplus.ui.theme.LifePlusType
 import com.health.lifeplus.ui.theme.LocalLifePlusColors
 import com.health.lifeplus.ui.theme.readableMuted
@@ -189,11 +188,10 @@ fun LifePlusShell(
     }
     // Two glass layers: panels on a screen refract the sky; the bottom bar and overlays,
     // which float over the screen, refract the sky and the screen content together.
-    val screenBackdrop = rememberLayerBackdrop()
+    val screenBackdrop = rememberScreenBackdrop()
     Box(Modifier.fillMaxSize()) {
         GlassBackdropHost(
             modifier = Modifier.fillMaxSize().captureBackdrop(screenBackdrop),
-            background = { SunsetSky(it) },
         ) {
             NavHost(
                 navController = navController,
